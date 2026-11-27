@@ -14,7 +14,7 @@ java {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release = 25
-    options.compilerArgs.addAll(listOf("-Xlint:all,-serial,-processing", "-Werror"))
+    options.compilerArgs.addAll(listOf("-Xlint:all,-serial,-processing,-classfile,-restricted", "-Werror"))
 }
 
 val catalog = the<VersionCatalogsExtension>().named("libs")
