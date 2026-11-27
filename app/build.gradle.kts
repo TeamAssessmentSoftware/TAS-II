@@ -28,7 +28,7 @@ tasks.named<JavaExec>("run") {
     // pass -Dsa.* given to Gradle through to the app
     System.getProperties().stringPropertyNames().filter { it.startsWith("sa.") }
         .forEach { systemProperty(it, System.getProperty(it)) }
-    jvmArgs("--sun-misc-unsafe-memory-access=allow")
+    jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
 }
 
 tasks.withType<Test>().configureEach {
