@@ -86,16 +86,25 @@ public final class MapsPane {
             GlobePane g = app.activeGlobe();
 
             JPanel favBody = PaneKit.column();
+            // one section per catalogue group, in the order the groups first appear
+            java.util.Map<String, JPanel> imageryGroups = new java.util.LinkedHashMap<>();
             JPanel imageryBody = PaneKit.column();
+            imageryGroups.put("Imagery", imageryBody);
             JPanel elevationBody = PaneKit.column();
             JPanel modelBody = PaneKit.column();
+            int regionalHidden = 0;
             for (MapCatalog.Entry e : MapCatalog.ENTRIES) {
                 if (!q.isEmpty() && !e.name().toLowerCase(Locale.ROOT).contains(q)) {
                     continue;
                 }
+                // the regional list is long, so it only shows while searching
+                if (e.regional() && q.isEmpty()) {
+                    regionalHidden++;
+                    continue;
+                }
                 JComponent row = layerRow(app, e.id(), e.name(), e.keySetting(), g, favs, selected, refresh[0]);
                 JPanel target = switch (e.kind()) {
-                    case IMAGERY -> imageryBody;
+                    case IMAGERY -> imageryGroups.computeIfAbsent(e.group(), k -> PaneKit.column());
                     case SURFACE -> elevationBody;
                     case MODELS -> modelBody;
                 };
@@ -124,7 +133,21 @@ public final class MapsPane {
                 favBody.add(PaneKit.hint("Star a layer to keep it here."));
             }
             list.add(section("Favorite Layers", favBody));
-            list.add(section("Imagery Layers", imageryBody));
+            for (var grp : imageryGroups.entrySet()) {
+                if (grp.getValue().getComponentCount() == 0) {
+                    continue;
+                }
+                String title = switch (grp.getKey()) {
+                    case "Imagery" -> "Imagery Layers";
+                    case "Regional" -> "Regional Layers (OpenStreetMap Editor Layer Index)";
+                    default -> grp.getKey() + " Layers";
+                };
+                list.add(section(title, grp.getValue()));
+            }
+            if (regionalHidden > 0) {
+                list.add(PaneKit.row(PaneKit.hint("Type in Layer Filter to search " + regionalHidden
+                    + " regional layers.")));
+            }
             list.add(section("Elevation Models", elevationBody));
             list.add(section("Models", modelBody));
             list.add(section("Extra Tools", PaneKit.row(PaneKit.command("Custom layer...", "cloud",
