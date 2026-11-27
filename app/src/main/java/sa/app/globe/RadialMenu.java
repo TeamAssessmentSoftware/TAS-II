@@ -89,8 +89,8 @@ final class RadialMenu {
         double step = 360.0 / actions.size();
         for (int i = 0; i < actions.size(); i++) {
             Action act = actions.get(i);
-            // Arc2D starts at 3 o'clock and turns counter-clockwise
-            double start = 90 - i * step - step / 2;
+            // Arc2D counts degrees counter-clockwise from 3 o'clock; wedge i is centred i steps clockwise of 12
+            double start = 90 + step / 2 - i * step;
             Area wedge = new Area(new Arc2D.Double(cx - OUTER, cy - OUTER, 2 * OUTER, 2 * OUTER, start, -step, Arc2D.PIE));
             wedge.subtract(new Area(new Ellipse2D.Double(cx - INNER, cy - INNER, 2 * INNER, 2 * INNER)));
             g.setColor(i == hover && act.enabled() ? new Color(0x1E3A5F) : new Color(16, 28, 48, 235));
