@@ -21,8 +21,8 @@ public record Palette(
     Color cyan) {
 
     public static final Palette TAKX = new Palette("TAKX",
-        new Color(0x252526), new Color(0x2D2D30), new Color(0x131415), new Color(0x3F3F46),
-        new Color(0xDAD4BC), new Color(0xFFE35E), new Color(0x000000), new Color(0xDAD4BC),
+        new Color(0x252526), new Color(0x2D2D30), new Color(0x252526), new Color(0x3F3F46),
+        new Color(0xDAD4BC), new Color(0xFFE35E), new Color(0x000000), new Color(0xFFFFFF),
         new Color(0xFFFFFF), new Color(0xA8A8A8), new Color(0xF52D2D), new Color(0x6EB84B),
         new Color(0xE5C321), new Color(0x00FFFF));
 
