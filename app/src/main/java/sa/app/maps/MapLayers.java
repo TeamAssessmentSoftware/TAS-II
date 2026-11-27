@@ -85,6 +85,10 @@ public final class MapLayers {
         fire();
     }
 
+    public java.util.Optional<Layer> layer(String key) {
+        return layers.stream().filter(l -> l.key.equals(key)).findFirst();
+    }
+
     public boolean has(String key) {
         return layers.stream().anyMatch(l -> l.key.equals(key));
     }
