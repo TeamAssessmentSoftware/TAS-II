@@ -20,6 +20,7 @@
 #include <CesiumAsync/SqliteCache.h>
 #include <CesiumCurl/CurlAssetAccessor.h>
 #include <CesiumGeometry/QuadtreeTilingScheme.h>
+#include <CesiumGeometry/Transforms.h>
 #include <CesiumGeospatial/Ellipsoid.h>
 #include <CesiumGeospatial/GeographicProjection.h>
 #include <CesiumGeospatial/WebMercatorProjection.h>
@@ -237,10 +238,12 @@ void readTexCoord(const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitiv
     }
 }
 
-std::unique_ptr<MeshData> extractMesh(CesiumGltf::Model& model, const glm::dmat4& tileTransform) {
+// the loader states the up axis in the load result; the model's extras may not carry it
+std::unique_ptr<MeshData> extractMesh(CesiumGltf::Model& model, const glm::dmat4& tileTransform,
+    CesiumGeometry::Axis upAxis) {
     auto mesh = std::make_unique<MeshData>();
     glm::dmat4 root = CesiumGltfContent::GltfUtilities::applyRtcCenter(model, tileTransform);
-    root = CesiumGltfContent::GltfUtilities::applyGltfUpAxisTransform(model, root);
+    root = root * CesiumGeometry::Transforms::getUpAxisTransform(upAxis, CesiumGeometry::Axis::Z);
 
     model.forEachPrimitiveInScene(-1, [&](CesiumGltf::Model& gltf, CesiumGltf::Node&, CesiumGltf::Mesh&,
                                           CesiumGltf::MeshPrimitive& prim, const glm::dmat4& nodeTransform) {
@@ -348,7 +351,7 @@ public:
         TileLoadResult&& result, const glm::dmat4& transform, const std::any&) override {
         void* data = nullptr;
         if (auto* model = std::get_if<CesiumGltf::Model>(&result.contentKind)) {
-            data = extractMesh(*model, transform).release();
+            data = extractMesh(*model, transform, result.glTFUpAxis).release();
         }
         return asyncSystem.createResolvedFuture(TileLoadResultAndRenderResources{std::move(result), data});
     }
@@ -481,10 +484,16 @@ void Resources::freeRaster(const RasterOverlayTile&, void* loadResult, void* mai
     }
 }
 
-void Resources::attachRasterInMainThread(const Tile&, int32_t slot, const RasterOverlayTile& rasterTile,
-    void* mainResources, const glm::dvec2& translation, const glm::dvec2& scale) {
-    auto* tile = static_cast<TileRes*>(mainResources);
-    auto* raster = static_cast<RasterRes*>(rasterTile.getRendererResources());
+// the resources Cesium passes here are the raster's; the tile's come from its content
+static TileRes* tileResources(const Tile& tile) {
+    const auto* content = tile.getContent().getRenderContent();
+    return content ? static_cast<TileRes*>(content->getRenderResources()) : nullptr;
+}
+
+void Resources::attachRasterInMainThread(const Tile& t, int32_t slot, const RasterOverlayTile& rasterTile,
+    void* rasterResources, const glm::dvec2& translation, const glm::dvec2& scale) {
+    auto* tile = tileResources(t);
+    auto* raster = static_cast<RasterRes*>(rasterResources ? rasterResources : rasterTile.getRendererResources());
     if (!tile || !raster) {
         return;
     }
@@ -501,10 +510,10 @@ void Resources::attachRasterInMainThread(const Tile&, int32_t slot, const Raster
     rt_->push(std::move(e));
 }
 
-void Resources::detachRasterInMainThread(const Tile&, int32_t slot, const RasterOverlayTile& rasterTile,
-    void* mainResources) noexcept {
-    auto* tile = static_cast<TileRes*>(mainResources);
-    auto* raster = static_cast<RasterRes*>(rasterTile.getRendererResources());
+void Resources::detachRasterInMainThread(const Tile& t, int32_t slot, const RasterOverlayTile& rasterTile,
+    void* rasterResources) noexcept {
+    auto* tile = tileResources(t);
+    auto* raster = static_cast<RasterRes*>(rasterResources ? rasterResources : rasterTile.getRendererResources());
     if (!tile) {
         return;
     }
