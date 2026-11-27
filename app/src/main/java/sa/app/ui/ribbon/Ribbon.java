@@ -39,7 +39,7 @@ import sa.app.ui.Theme;
  */
 public final class Ribbon extends JPanel {
 
-    private static final int ICON = 26;
+    private static final int ICON = 30;
 
     private final JPanel tabStrip = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     private final JPanel cards = new JPanel(new CardLayout());
@@ -144,7 +144,7 @@ public final class Ribbon extends JPanel {
             JButton b = new JButton();
             style(b, label, icon, tip);
             b.addActionListener(e -> action.run());
-            JButton arrow = new JButton(Icons.get("arrow_drop_down", 16));
+            JButton arrow = new JButton(Icons.get("keyboard_arrow_down", 14, Theme.palette().textDim()));
             arrow.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
             arrow.setFocusable(false);
             arrow.setToolTipText(tip);
@@ -205,7 +205,7 @@ public final class Ribbon extends JPanel {
         b.setToolTipText(tip);
         b.setVerticalTextPosition(SwingConstants.BOTTOM);
         b.setHorizontalTextPosition(SwingConstants.CENTER);
-        b.setFont(b.getFont().deriveFont(Font.PLAIN, 11f));
+        b.setFont(b.getFont().deriveFont(Font.PLAIN, 12f));
         b.setFocusable(false);
         b.setMargin(new java.awt.Insets(2, 5, 2, 5));
         b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
@@ -222,7 +222,7 @@ public final class Ribbon extends JPanel {
             this.name = name;
             setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setFont(getFont().deriveFont(12f));
+            setFont(getFont().deriveFont(13f));
             addMouseListener(new MouseAdapter() {
                 @Override
                 public void mousePressed(MouseEvent e) {
@@ -235,12 +235,11 @@ public final class Ribbon extends JPanel {
         protected void paintComponent(Graphics g) {
             Palette p = Theme.palette();
             boolean on = name.equals(selected);
-            setForeground(on ? p.accentBold() : p.text());
+            setForeground(p.text());
             if (on) {
-                g.setColor(p.background());
-                g.fillRect(0, 0, getWidth(), getHeight());
-                g.setColor(p.accent());
-                g.fillRect(0, 0, getWidth(), 2);
+                // TAKX marks the open tab with a lighter bar under its name
+                g.setColor(p.line().brighter());
+                g.fillRect(0, getHeight() - 2, getWidth(), 2);
             }
             super.paintComponent(g);
         }
