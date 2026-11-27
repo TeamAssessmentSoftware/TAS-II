@@ -28,9 +28,9 @@ DISPLAY=:99 ./gradlew :app:run --args="--shot out.png --globes 2 --open overlays
 
 ## What it does today
 
-The window follows TAKX: the ribbon tabs in TAKX order, panes docked left and right with flaps on the edges, the globe workspace in the middle and the status bar along the bottom. Home ▸ New Globe opens a second globe; each globe keeps its own camera and layer choices, and View ▸ Link Globes moves them together.
+The window follows TAKX 5.8: its ribbon tabs and buttons in TAKX's order, panes docked left, right and along the bottom with flaps on the edges, the globe workspace in the middle and the status bar along the bottom. Home ▸ New Globe opens Globe: 2 beside the Primary Globe; each keeps its own camera and layer choices. TAS II carries the tools TAKX and WinTAK have and nothing beyond them; docs/TAKX-PARITY.md tracks each one.
 
-Maps come from Esri, OpenStreetMap and OpenTopoMap without keys, from Google Maps Platform (2D tiles and Photorealistic 3D Tiles), Bing and Cesium ion with your own keys, and from NASA GIBS as live satellite layers that refresh every 10 minutes or every day. Any XYZ, WMS, WMTS, TMS or 3D Tiles server can be added with auth headers and a refresh interval.
+Maps follow TAKX's defaults where they are public: USGS NAIP Plus, USGS Imagery, USGS Topo and OpenStreetMap. Google Maps Platform (2D tiles and Photorealistic 3D Tiles), Bing and Cesium ion work with your own keys. Maps ▸ Connect to Imagery Server adds any XYZ, WMS, WMTS, TMS or 3D Tiles server with auth headers and a refresh interval, which is how live satellite feeds are added; `{date}` and `{datetime}` in a URL are filled with the current time.
 
 On the network it joins the mesh SA group 239.2.3.1:6969, beacons your position, shows contacts and markers from XML and protobuf senders, and connects to TAK Servers over TCP or TLS with PKCS#12 client certificates, moving to TAK Protocol v1 when the server offers it. The Point Dropper places hostile, friendly, neutral and unknown points by click or typed position and shares them.
 
