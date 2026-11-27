@@ -43,6 +43,7 @@ enum {
     SA_OVERLAY_BING = 5,
     SA_OVERLAY_ION = 6,
     SA_OVERLAY_GOOGLE_2D = 7,
+    SA_OVERLAY_AZURE = 8,
 };
 
 // 8-byte fields first, so the layout has no padding on any 64-bit target
@@ -81,8 +82,8 @@ typedef struct sa_overlay_desc {
     const char* url;
     const char* headers;          // "Name: value" lines, or NULL
     const char* key;              // Bing, Google or ion token
-    const char* layer;            // WMS layers, WMTS layer, Bing style, Google map type
-    const char* style;            // WMTS style, Google layer types (comma separated)
+    const char* layer;            // WMS layers, WMTS layer, Bing style, Google map type, Azure tileset id
+    const char* style;            // WMTS style, Google layer types (comma separated), ion asset options (JSON)
     const char* tile_matrix_set;  // WMTS
     const char* format;           // image MIME type or file extension
     const char* credit;
