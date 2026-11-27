@@ -35,6 +35,8 @@ public final class Comms implements AutoCloseable {
     private final MeshTransport mesh;
     private final Map<String, TakServerConnection> servers = new ConcurrentHashMap<>();
     private final List<Runnable> statusListeners = new CopyOnWriteArrayList<>();
+    // drives the status bar's tx and rx lights: true for traffic out, false for traffic in
+    private final List<java.util.function.Consumer<Boolean>> trafficListeners = new CopyOnWriteArrayList<>();
     private final ScheduledExecutorService timer = Executors.newSingleThreadScheduledExecutor(r -> {
         Thread t = new Thread(r, "sa-beacon");
         t.setDaemon(true);
@@ -87,6 +89,10 @@ public final class Comms implements AutoCloseable {
         return servers;
     }
 
+    public void addTrafficListener(java.util.function.Consumer<Boolean> l) {
+        trafficListeners.add(l);
+    }
+
     public void addStatusListener(Runnable r) {
         statusListeners.add(r);
     }
@@ -97,6 +103,7 @@ public final class Comms implements AutoCloseable {
             mesh.send(e);
         }
         servers.values().forEach(s -> s.send(e));
+        trafficListeners.forEach(l -> SwingUtilities.invokeLater(() -> l.accept(true)));
     }
 
     public CotBuilders.Identity identity() {
@@ -132,6 +139,7 @@ public final class Comms implements AutoCloseable {
         if (e.uid().equals(self.uid())) {
             return;
         }
+        trafficListeners.forEach(l -> SwingUtilities.invokeLater(() -> l.accept(false)));
         if ("t-x-d-d".equals(e.type())) {
             e.detailChild("link").map(l -> l.attr("uid")).ifPresent(uid ->
                 SwingUtilities.invokeLater(() -> store.remove(uid)));
