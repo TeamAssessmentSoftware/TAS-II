@@ -41,7 +41,8 @@ public final class PointDropperPane {
         PaneKit.Stack stack = new PaneKit.Stack();
         Affiliation[] choice = {Affiliation.HOSTILE};
         ButtonGroup group = new ButtonGroup();
-        JPanel palette = PaneKit.row();
+        JPanel palette = new JPanel(new java.awt.GridLayout(2, 2, 4, 4));
+        palette.setOpaque(false);
         for (Affiliation a : new Affiliation[] {Affiliation.HOSTILE, Affiliation.FRIEND, Affiliation.NEUTRAL,
             Affiliation.UNKNOWN}) {
             JToggleButton b = new JToggleButton(label(a), null, a == choice[0]);
@@ -52,7 +53,7 @@ public final class PointDropperPane {
         }
         JTextField prefix = new JTextField(10);
         prefix.setToolTipText("Leave empty to name points the TAK way (R.27.072540)");
-        JTextField where = new JTextField(18);
+        JTextField where = new JTextField(13);
         JLabel status = new JLabel(" ");
 
         Runnable[] arm = new Runnable[1];
@@ -69,7 +70,7 @@ public final class PointDropperPane {
             }
         };
         JPanel body = PaneKit.column();
-        body.add(palette);
+        body.add(PaneKit.row(palette));
         body.add(PaneKit.row(new JLabel("Name prefix"), prefix));
         body.add(PaneKit.row(new JLabel("Location"), where, PaneKit.command("Place", "add_location_alt", () -> {
             try {
