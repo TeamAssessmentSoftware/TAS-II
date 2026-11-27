@@ -150,22 +150,37 @@ public final class SettingsPane {
             new JLabel(ifaces.isBlank() ? "every interface that is up" : ifaces));
     }
 
+    // map service keys, one field per provider TAS II knows, with where to get the key
     private static JComponent toolPreferences(AppContext app) {
         Settings s = app.settings;
-        JPasswordField google = new JPasswordField(s.get(Settings.GOOGLE_KEY, ""), 22);
-        JPasswordField bing = new JPasswordField(s.get(Settings.BING_KEY, ""), 22);
-        JPasswordField ion = new JPasswordField(s.get(Settings.ION_TOKEN, ""), 22);
+        java.util.List<sa.app.maps.MapCatalog.Provider> providers = sa.app.maps.MapCatalog.PROVIDERS;
+        String[] labels = new String[providers.size() * 2 + 2];
+        JComponent[] fields = new JComponent[providers.size() * 2 + 2];
+        JPasswordField[] inputs = new JPasswordField[providers.size()];
+        for (int i = 0; i < providers.size(); i++) {
+            sa.app.maps.MapCatalog.Provider p = providers.get(i);
+            inputs[i] = new JPasswordField(s.get(p.setting(), ""), 22);
+            labels[2 * i] = p.name() + " " + p.keyName();
+            fields[2 * i] = inputs[i];
+            labels[2 * i + 1] = "";
+            fields[2 * i + 1] = PaneKit.hint(p.note() + " Get one at " + p.signupUrl());
+        }
         JLabel saved = new JLabel(" ");
         JButton save = new JButton("Save");
         save.addActionListener(e -> {
-            s.set(Settings.GOOGLE_KEY, new String(google.getPassword()).trim());
-            s.set(Settings.BING_KEY, new String(bing.getPassword()).trim());
-            s.set(Settings.ION_TOKEN, new String(ion.getPassword()).trim());
-            saved.setText("Saved. Keyed layers are now available under Maps.");
+            for (int i = 0; i < providers.size(); i++) {
+                s.set(providers.get(i).setting(), new String(inputs[i].getPassword()).trim());
+            }
+            saved.setText("Saved. Keyed maps are now available under Maps.");
         });
-        return form(new String[] {"Google Maps Platform", "Bing Maps", "Cesium ion token", "", ""}, google, bing, ion,
-            PaneKit.hint("Map service keys are stored in your settings file, readable by your account only."),
-            PaneKit.row(save, saved));
+        labels[labels.length - 2] = "";
+        fields[fields.length - 2] = PaneKit.hint("Keys are stored in your settings file, readable by your account only.");
+        labels[labels.length - 1] = "";
+        fields[fields.length - 1] = PaneKit.row(save, saved);
+        JComponent form = form(labels, fields);
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(form);
+        scroll.setBorder(null);
+        return scroll;
     }
 
     private static JComponent later() {
