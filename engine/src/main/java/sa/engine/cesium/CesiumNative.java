@@ -297,8 +297,14 @@ public final class CesiumNative implements AutoCloseable {
                 }
                 case ImagerySource.Ion i -> {
                     put(call, d, 24, i.token());
+                    put(call, d, 40, i.options());
                     d.set(JAVA_LONG, 72, i.assetId());
                     ints(d, 6, 0, 0, 0, false);
+                }
+                case ImagerySource.Azure a -> {
+                    put(call, d, 24, a.key());
+                    put(call, d, 32, a.tilesetId());
+                    ints(d, 8, 0, 0, 0, false);
                 }
                 case ImagerySource.Google2D g -> {
                     put(call, d, 24, g.key());
