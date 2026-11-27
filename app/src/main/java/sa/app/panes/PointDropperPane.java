@@ -100,7 +100,7 @@ public final class PointDropperPane {
         return stack.scroller();
     }
 
-    static void drop(AppContext app, Affiliation a, String prefix, GeoPoint p) {
+    public static void drop(AppContext app, Affiliation a, String prefix, GeoPoint p) {
         Instant now = Instant.now();
         String type = "a-" + a.code() + "-G";
         String name = (prefix.isEmpty() ? letter(a) : prefix) + "." + NAME_TIME.format(now);
