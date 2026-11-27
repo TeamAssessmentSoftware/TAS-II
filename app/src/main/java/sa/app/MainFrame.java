@@ -52,11 +52,8 @@ public final class MainFrame extends JFrame {
         status = new StatusBar(CoordFormat.valueOf(app.settings.get(Settings.COORD_FORMAT, "MGRS")), f -> {
             app.settings.set(Settings.COORD_FORMAT, f.name());
             app.workspace.globes().forEach(g -> g.setCoordFormat(f));
-        }, () -> app.docks.toggle("notifications"));
-        app.addNoteListener(() -> {
-            status.notifyCount(app.notes().size());
-            app.notes().stream().findFirst().ifPresent(n -> status.flash(n.text()));
-        });
+        }, () -> app.docks.toggle("notifications"), () -> app.docks.setOpen("connections", true));
+        app.addNoteListener(() -> status.setMessageCount(app.notes().size()));
 
         registerPanes();
         ribbon = new Ribbon(Ribbon.appMenuButton(this::appMenu), null);
@@ -65,7 +62,6 @@ public final class MainFrame extends JFrame {
 
         app.workspace.onGlobe(g -> {
             g.setCoordFormat(status.format());
-            g.addPointerListener(where -> status.pointer(where, where.flatMap(g::fromSelf)));
             if (g.view() != null) {
                 app.layers.attach(g);
             }
@@ -325,13 +321,11 @@ public final class MainFrame extends JFrame {
     }
 
     private void updateLights() {
-        List<StatusBar.Light> lights = new ArrayList<>();
         MeshTransport mesh = app.comms.mesh();
-        lights.add(new StatusBar.Light("Mesh", mesh.state() == MeshTransport.State.RUNNING,
-            mesh.state() == MeshTransport.State.FAILED ? mesh.failure() : mesh.state().name().toLowerCase()));
-        app.comms.servers().values().forEach(c -> lights.add(new StatusBar.Light(c.config().label(),
-            c.state() == sa.net.TakServerConnection.State.CONNECTED, c.lastError())));
-        status.setLights(lights);
+        var servers = app.comms.servers().values();
+        status.setNetwork(servers.isEmpty() ? StatusBar.Network.NONE
+            : servers.stream().anyMatch(c -> c.state() == sa.net.TakServerConnection.State.CONNECTED)
+            ? StatusBar.Network.UP : StatusBar.Network.DOWN);
         ribbon.setLit("mesh", mesh.state() == MeshTransport.State.RUNNING);
     }
 
