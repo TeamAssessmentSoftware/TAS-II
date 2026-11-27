@@ -24,7 +24,7 @@ import sa.engine.GlobeView;
 
 /**
  * The centre of the window: Globe 1, and Globe 2 beside it when opened. Each globe has its own
- * camera and layer choices; the last one clicked is the one ribbon tools act on.
+ * camera and layer choices; the last one clicked is the one ribbon tools act on, as in TAKX.
  */
 public final class Workspace extends JPanel {
 
@@ -39,9 +39,6 @@ public final class Workspace extends JPanel {
     private final List<Consumer<GlobePane>> created = new CopyOnWriteArrayList<>();
     private final List<Runnable> changed = new CopyOnWriteArrayList<>();
     private Holder active;
-    private boolean vertical;
-    private boolean linked;
-    private boolean syncing;
 
     public Workspace(GlobeEngine engine, String failure, MapItemStore store, Self self, sa.app.model.Drawings drawings) {
         super(new BorderLayout());
@@ -75,9 +72,6 @@ public final class Workspace extends JPanel {
         GlobePane pane = new GlobePane(view, failure, store, self, drawings);
         Holder h = new Holder(globes.size() + 1, pane);
         globes.add(h);
-        if (pane.controller() != null) {
-            pane.controller().addMoveListener(s -> follow(h, s));
-        }
         pane.addMouseListener(new MouseAdapter() {
             @Override
             public void mousePressed(MouseEvent e) {
@@ -117,43 +111,10 @@ public final class Workspace extends JPanel {
         return active == null ? null : active.pane;
     }
 
-    public void setVertical(boolean v) {
-        vertical = v;
-        rebuild();
-    }
 
-    public boolean isVertical() {
-        return vertical;
-    }
 
-    /** Globe 2 follows Globe 1, and the other way round. */
-    public void setLinked(boolean on) {
-        linked = on;
-        if (on && globes.size() > 1 && globes.get(0).pane.controller() != null) {
-            follow(globes.get(0), globes.get(0).pane.controller().state());
-        }
-        fire();
-    }
 
-    public boolean isLinked() {
-        return linked;
-    }
 
-    private void follow(Holder from, CameraState s) {
-        if (!linked || syncing) {
-            return;
-        }
-        syncing = true;
-        try {
-            for (Holder h : globes) {
-                if (h != from && h.pane.controller() != null) {
-                    h.pane.controller().set(s);
-                }
-            }
-        } finally {
-            syncing = false;
-        }
-    }
 
     private void activate(Holder h) {
         active = h;
@@ -168,7 +129,7 @@ public final class Workspace extends JPanel {
         if (globes.size() == 1) {
             add(globes.get(0), BorderLayout.CENTER);
         } else {
-            JSplitPane split = new JSplitPane(vertical ? JSplitPane.VERTICAL_SPLIT : JSplitPane.HORIZONTAL_SPLIT,
+            JSplitPane split = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT,
                 globes.get(0), globes.get(1));
             split.setResizeWeight(0.5);
             split.setDividerSize(5);
