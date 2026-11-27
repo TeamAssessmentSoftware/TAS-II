@@ -98,6 +98,15 @@ public final class GpuStore implements TileEvents {
         return tiles.size();
     }
 
+    /** One line for the debug log: tiles, rasters, and attachments per overlay id. */
+    public String stats() {
+        Map<Integer, Integer> perOverlay = new java.util.TreeMap<>();
+        for (Tile t : tiles.values()) {
+            t.attachments.keySet().forEach(id -> perOverlay.merge(id, 1, Integer::sum));
+        }
+        return "tiles=" + tiles.size() + " rasters=" + rasters.size() + " attached=" + perOverlay;
+    }
+
     @Override
     public void tileReady(long id, List<NativePrimitive> prims) {
         List<Primitive> out = new ArrayList<>(prims.size());
