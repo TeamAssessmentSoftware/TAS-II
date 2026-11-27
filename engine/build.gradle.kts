@@ -21,3 +21,15 @@ dependencies {
         runtimeOnly(variantOf(libs.lwjgl.opengl) { classifier(n) })
     }
 }
+
+tasks.withType<Test>().configureEach {
+    systemProperty("sa.native.dir", rootProject.layout.projectDirectory.dir("native/build/out").asFile.absolutePath)
+    systemProperty("sa.it", System.getProperty("sa.it", "false"))
+    systemProperty("sa.it.out", layout.buildDirectory.dir("it").get().asFile.absolutePath)
+    systemProperty("org.slf4j.simpleLogger.defaultLogLevel", System.getProperty("sa.log", "info"))
+    testLogging.showStandardStreams = true
+}
+
+dependencies {
+    testRuntimeOnly(libs.slf4j.simple)
+}
