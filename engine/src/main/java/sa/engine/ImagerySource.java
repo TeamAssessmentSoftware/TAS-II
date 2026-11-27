@@ -15,7 +15,7 @@ public sealed interface ImagerySource {
 
     int refreshSeconds();
 
-    /** XYZ tiles with {x}, {y}, {z} (or {reverseY}) placeholders. */
+    /** XYZ tiles: {x}, {y} and {z} as XYZ servers use them (row 0 in the north), or {-y} for TMS rows. */
     record UrlTemplate(String name, String url, Map<String, String> headers, int minLevel, int maxLevel,
                        int tileSize, boolean geographic, String credit, int refreshSeconds) implements ImagerySource {
     }
