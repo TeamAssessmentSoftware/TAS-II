@@ -1,0 +1,32 @@
+plugins {
+    id("sa.java-conventions")
+    application
+}
+
+dependencies {
+    implementation(project(":core"))
+    implementation(project(":net"))
+    implementation(project(":engine"))
+    implementation(libs.flatlaf)
+    implementation(libs.flatlaf.extras)
+    implementation(libs.jsvg)
+    implementation(libs.slf4j.api)
+    runtimeOnly(libs.slf4j.simple)
+    testImplementation(libs.archunit)
+}
+
+// where the native shim lands after `native/build.sh`
+val nativeDir = rootProject.layout.projectDirectory.dir("native/build/out")
+
+application {
+    mainClass = "sa.app.Main"
+    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
+}
+
+tasks.named<JavaExec>("run") {
+    systemProperty("sa.native.dir", nativeDir.asFile.absolutePath)
+}
+
+tasks.withType<Test>().configureEach {
+    systemProperty("sa.native.dir", nativeDir.asFile.absolutePath)
+}
