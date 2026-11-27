@@ -58,6 +58,66 @@ public final class CotBuilders {
             CotEvent.UNKNOWN, CotEvent.UNKNOWN, detail, null, null, null);
     }
 
+    /** The emergency types ATAK, WinTAK and TAKX send, with their CoT types; names appear in the ALERT pane. */
+    public enum Emergency {
+        ALERT_911("911 Alert", "b-a-o-tbl"),
+        RING_THE_BELL("Ring The Bell", "b-a-o-pan"),
+        GEOFENCE_BREACHED("Geo-fence Breached", "b-a-g"),
+        IN_CONTACT("In Contact", "b-a-o-opn"),
+        CUSTOM("Custom", "b-a-o-c");
+
+        private final String label;
+        private final String cotType;
+
+        Emergency(String label, String cotType) {
+            this.label = label;
+            this.cotType = cotType;
+        }
+
+        public String label() {
+            return label;
+        }
+
+        public String cotType() {
+            return cotType;
+        }
+
+        @Override
+        public String toString() {
+            return label;
+        }
+    }
+
+    /** Emergency beacons use our uid plus "-9-1-1", so every client knows whose emergency it is. */
+    public static String emergencyUid(String selfUid) {
+        return selfUid + "-9-1-1";
+    }
+
+    /**
+     * The emergency beacon the ALERT pane sends while armed: shown by other TAK clients as an alert
+     * at our position, linked back to us. It is resent while armed, so it stales after 10 seconds.
+     */
+    public static CotEvent emergency(Identity id, Emergency type, String message, double lat, double lon, Instant now) {
+        List<XmlElement> d = new ArrayList<>();
+        d.add(XmlElement.of("link", ordered("uid", id.uid(), "type", "a-f-G-U-C", "relation", "p-p")));
+        d.add(XmlElement.of("contact", ordered("callsign", id.callsign() + "-Alert")));
+        d.add(new XmlElement("emergency", ordered("type", type.label()), List.of(), id.callsign()));
+        if (message != null && !message.isBlank()) {
+            d.add(new XmlElement("remarks", Map.of(), List.of(), message));
+        }
+        return new CotEvent(emergencyUid(id.uid()), type.cotType(), "h-g-i-g-o", now, now, now.plusSeconds(10), lat,
+            lon, CotEvent.UNKNOWN, CotEvent.UNKNOWN, CotEvent.UNKNOWN,
+            new XmlElement("detail", Map.of(), d, ""), null, null, null);
+    }
+
+    /** Cancels our emergency on every client that showed it; sent when ALERT is disarmed. */
+    public static CotEvent emergencyCancel(Identity id, double lat, double lon, Instant now) {
+        XmlElement detail = new XmlElement("detail", Map.of(),
+            List.of(new XmlElement("emergency", ordered("cancel", "true"), List.of(), id.callsign())), "");
+        return new CotEvent(emergencyUid(id.uid()), "b-a-o-can", "h-g-i-g-o", now, now, now.plusSeconds(10), lat, lon,
+            CotEvent.UNKNOWN, CotEvent.UNKNOWN, CotEvent.UNKNOWN, detail, null, null, null);
+    }
+
     /** Asks peers to drop an item we published. */
     public static CotEvent delete(String uid, Instant now) {
         XmlElement detail = new XmlElement("detail", Map.of(),
