@@ -28,7 +28,8 @@ import sa.engine.GlobeEngine;
 /**
  * Starts the app. Options for testing and screenshots:
  * --shot FILE (save the window as PNG and quit), --size WxH, --open pane,pane, --globes 2,
- * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off, --theme TAKX|"TAS Blue".
+ * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off, --theme TAKX|"TAS Blue",
+ * --layers id,id (catalogue ids), --link, --drop "lat lon" (a hostile point).
  */
 public final class Main {
 
@@ -84,6 +85,18 @@ public final class Main {
         int globes = Integer.parseInt(args.getOrDefault("globes", "1"));
         for (int i = 1; i < globes; i++) {
             workspace.addGlobe();
+        }
+        for (String id : args.getOrDefault("layers", "").split(",")) {
+            if (!id.isBlank()) {
+                layers.addCatalog(id.trim());
+            }
+        }
+        if (args.containsKey("link")) {
+            workspace.setLinked(true);
+        }
+        if (args.containsKey("drop")) {
+            sa.app.panes.PointDropperPane.drop(app, sa.core.cot.Affiliation.HOSTILE, "",
+                CoordParser.parse(args.get("drop")));
         }
         for (String pane : args.getOrDefault("open", "").split(",")) {
             if (!pane.isBlank()) {
