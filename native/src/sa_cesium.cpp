@@ -95,14 +95,14 @@ std::vector<IAssetAccessor::THeader> parseHeaders(const char* text) {
 }
 
 // fixed pool; Cesium hands it decode and network continuations
-class ThreadPool final : public ITaskProcessor {
+class WorkerPool final : public ITaskProcessor {
 public:
-    explicit ThreadPool(int threads) {
+    explicit WorkerPool(int threads) {
         for (int i = 0; i < threads; ++i) {
             workers_.emplace_back([this] { run(); });
         }
     }
-    ~ThreadPool() override {
+    ~WorkerPool() override {
         {
             std::lock_guard lock(mutex_);
             stopping_ = true;
@@ -374,7 +374,7 @@ private:
 };
 
 struct sa_runtime {
-    std::shared_ptr<ThreadPool> pool;
+    std::shared_ptr<WorkerPool> pool;
     AsyncSystem asyncSystem;
     std::shared_ptr<IAssetAccessor> accessor;
     std::shared_ptr<CesiumUtility::CreditSystem> credits;
@@ -389,7 +389,7 @@ struct sa_runtime {
     std::atomic<int64_t> nextId{1};
     std::vector<SharedFuture<void>> dying;
 
-    sa_runtime(std::shared_ptr<ThreadPool> p) : pool(p), asyncSystem(p) {}
+    sa_runtime(std::shared_ptr<WorkerPool> p) : pool(p), asyncSystem(p) {}
 
     void push(PendingEvent&& e) {
         std::lock_guard lock(mutex);
@@ -553,7 +553,7 @@ SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgen
 
         int threads = workerThreads > 0 ? workerThreads
                                         : std::max(2, int(std::thread::hardware_concurrency()) - 1);
-        auto rt = std::make_unique<sa_runtime>(std::make_shared<ThreadPool>(threads));
+        auto rt = std::make_unique<sa_runtime>(std::make_shared<WorkerPool>(threads));
         rt->logger = spdlog::default_logger();
         CesiumCurl::CurlAssetAccessorOptions curlOptions;
         if (userAgent && *userAgent) {
