@@ -135,7 +135,7 @@ public final class GlobeEngine implements AutoCloseable {
         LayerId id = new LayerId(nextLayerId.getAndIncrement());
         post(() -> {
             try {
-                imagery.put(id, new Imagery(source, cesium.addOverlay(base.handle, source)));
+                imagery.put(id, new Imagery(source, cesium.addOverlay(base.handle, TimeTokens.resolve(source, java.time.Instant.now()))));
             } catch (RuntimeException e) {
                 report("Could not add " + source.name() + ": " + e.getMessage());
             }
@@ -193,7 +193,7 @@ public final class GlobeEngine implements AutoCloseable {
             }
             base = next;
             for (Imagery l : imagery.values()) {
-                l.overlayId = cesium.addOverlay(base.handle, l.source);
+                l.overlayId = cesium.addOverlay(base.handle, TimeTokens.resolve(l.source, java.time.Instant.now()));
                 l.replacingId = -1;
             }
             cesium.destroyTileset(old.handle);
@@ -348,7 +348,15 @@ public final class GlobeEngine implements AutoCloseable {
             double[] vs = cam.viewStateArray();
             List<long[]> tileLists = new ArrayList<>();
             int waiting = 0;
-            for (Tileset t : all) {
+            // a globe that hides a 3D layer neither loads nor draws it
+            List<Tileset> shown = new ArrayList<>();
+            shown.add(base);
+            models.forEach((id, t) -> {
+                if (v.layerOpacity(id) > 0f) {
+                    shown.add(t);
+                }
+            });
+            for (Tileset t : shown) {
                 long nv = v.nativeViews.computeIfAbsent(t, k -> cesium.createView(t.handle));
                 tileLists.add(cesium.updateView(nv, vs, dt));
                 waiting += cesium.pending(nv);
@@ -394,7 +402,7 @@ public final class GlobeEngine implements AutoCloseable {
         for (Imagery l : imagery.values()) {
             if (l.nextRefresh > 0 && now >= l.nextRefresh && l.replacingId < 0) {
                 try {
-                    int fresh = cesium.addOverlay(base.handle, l.source);
+                    int fresh = cesium.addOverlay(base.handle, TimeTokens.resolve(l.source, java.time.Instant.now()));
                     l.replacingId = l.overlayId;
                     l.overlayId = fresh;
                     l.swapDeadline = now + 20_000;
