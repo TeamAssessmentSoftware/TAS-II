@@ -90,9 +90,10 @@ public final class MapCatalog {
         return new ImagerySource.UrlTemplate(name, url, Map.of(), 0, maxLevel, 256, false, credit, refresh);
     }
 
-    // GIBS names a product by time; {datetime} or {date} is filled at each refresh
+    // GIBS publishes GOES about an hour late; its "default" time is always the newest frame and is
+    // sent no-store, so every refresh fetches the latest instead of a cached tile
     private static ImagerySource gibs(String name, String layer, String matrixSet, String ext, int refresh) {
-        String time = refresh >= 86_400 ? "{date}" : "{datetime}";
+        String time = "default";
         int max = Integer.parseInt(matrixSet.substring(matrixSet.lastIndexOf("Level") + 5));
         return new ImagerySource.UrlTemplate(name, GIBS + layer + "/default/" + time + "/" + matrixSet
             + "/{z}/{y}/{x}." + ext, Map.of(), 0, max, 256, false, "NASA GIBS", refresh);
