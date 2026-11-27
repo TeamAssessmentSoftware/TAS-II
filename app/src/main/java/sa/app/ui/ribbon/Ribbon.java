@@ -3,7 +3,6 @@ package sa.app.ui.ribbon;
 import com.formdev.flatlaf.FlatClientProperties;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
-import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -161,12 +160,15 @@ public final class Ribbon extends JPanel {
             return this;
         }
 
-        /** A button that only opens a menu. */
+        /** A button that only opens a menu; both halves open it. */
         public Tab menu(String id, String label, String icon, String tip, Supplier<JPopupMenu> menu) {
-            JButton b = new JButton();
-            style(b, label + " ▾", icon, tip);
+            split(id, label, icon, tip, () -> { }, menu);
+            List<AbstractButton> list = byId.get(id);
+            AbstractButton b = list.get(list.size() - 1);
+            for (var l : b.getActionListeners()) {
+                b.removeActionListener(l);
+            }
             b.addActionListener(e -> menu.get().show(b, 0, b.getHeight()));
-            put(id, b);
             return this;
         }
 
@@ -254,7 +256,4 @@ public final class Ribbon extends JPanel {
         return b;
     }
 
-    static Color dim(Color c) {
-        return c.darker();
-    }
 }
