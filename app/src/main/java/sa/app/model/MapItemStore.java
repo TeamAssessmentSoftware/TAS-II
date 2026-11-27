@@ -24,6 +24,7 @@ public final class MapItemStore {
     private final Map<String, MapItem> items = new LinkedHashMap<>();
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private String selected;
+    private final java.util.Set<String> hidden = new java.util.HashSet<>();
 
     public void addListener(Listener l) {
         listeners.add(l);
@@ -71,6 +72,18 @@ public final class MapItemStore {
             }
         }
         return out;
+    }
+
+    /** Hidden items stay in the store but are not drawn; Overlays can show them again. */
+    public void setHidden(String uid, boolean hide) {
+        boolean changed = hide ? hidden.add(uid) : hidden.remove(uid);
+        if (changed) {
+            get(uid).ifPresent(i -> listeners.forEach(l -> l.changed(i, false)));
+        }
+    }
+
+    public boolean isHidden(String uid) {
+        return hidden.contains(uid);
     }
 
     public void select(String uid) {
