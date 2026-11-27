@@ -103,7 +103,7 @@ public final class MapLayers {
             return false;
         }
         switch (e.kind()) {
-            case IMAGERY, OVERLAY -> add(id, e.name(), engine.addImagery(MapCatalog.imagery(id, settings)), true);
+            case IMAGERY -> add(id, e.name(), engine.addImagery(MapCatalog.imagery(id, settings)), true);
             case MODELS -> add(id, e.name(), engine.addTileset(MapCatalog.tileset(id, settings)), false);
             case SURFACE -> setSurface(id);
         }
