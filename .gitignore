@@ -1,0 +1,10 @@
+.gradle/
+build/
+buildSrc/.kotlin/
+native/build/
+*.class
+*.log
+.idea/
+*.iml
+.vscode/
+out/
