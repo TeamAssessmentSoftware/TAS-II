@@ -28,11 +28,13 @@ public final class AppContext {
     public final MapLayers layers;
     public final Workspace workspace;
     public final DockManager docks;
+    // shapes and measure lines drawn on the globes; shared so both globes show the same drawings
+    public final sa.app.model.Drawings drawings;
     private final List<Note> notes = new ArrayList<>();
     private final List<Runnable> noteListeners = new CopyOnWriteArrayList<>();
 
     public AppContext(Settings settings, Self self, MapItemStore store, Comms comms, GlobeEngine engine,
-                      MapLayers layers, Workspace workspace, DockManager docks) {
+                      MapLayers layers, Workspace workspace, DockManager docks, sa.app.model.Drawings drawings) {
         this.settings = settings;
         this.self = self;
         this.store = store;
@@ -41,6 +43,7 @@ public final class AppContext {
         this.layers = layers;
         this.workspace = workspace;
         this.docks = docks;
+        this.drawings = drawings;
     }
 
     public GlobePane activeGlobe() {
