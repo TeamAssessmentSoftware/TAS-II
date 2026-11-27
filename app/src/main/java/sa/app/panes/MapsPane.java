@@ -95,7 +95,7 @@ public final class MapsPane {
                 }
                 JComponent row = layerRow(app, e.id(), e.name(), e.keySetting(), g, favs, selected, refresh[0]);
                 JPanel target = switch (e.kind()) {
-                    case IMAGERY, OVERLAY -> imageryBody;
+                    case IMAGERY -> imageryBody;
                     case SURFACE -> elevationBody;
                     case MODELS -> modelBody;
                 };
