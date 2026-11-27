@@ -100,14 +100,19 @@ public final class Comms implements AutoCloseable {
     }
 
     public CotBuilders.Identity identity() {
-        String host;
-        try {
-            host = InetAddress.getLocalHost().getHostName();
-        } catch (java.io.IOException e) {
-            host = "desktop";
-        }
-        return new CotBuilders.Identity(self.uid(), self.callsign(), self.team(), self.role(), host,
+        return new CotBuilders.Identity(self.uid(), self.callsign(), self.team(), self.role(), HOST,
             System.getProperty("os.name"), Product.NAME, Product.VERSION);
+    }
+
+    // looked up once: a slow resolver must not stall every beacon
+    private static final String HOST = hostName();
+
+    private static String hostName() {
+        try {
+            return InetAddress.getLocalHost().getHostName();
+        } catch (java.io.IOException e) {
+            return "desktop";
+        }
     }
 
     private void beacon() {
