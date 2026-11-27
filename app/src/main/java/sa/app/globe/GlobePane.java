@@ -12,13 +12,16 @@ import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.event.ActionEvent;
 import java.awt.event.ComponentAdapter;
 import java.awt.event.ComponentEvent;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseWheelEvent;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -26,9 +29,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.function.Consumer;
+import javax.swing.AbstractAction;
 import javax.swing.JComponent;
 import javax.swing.KeyStroke;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import sa.app.model.Drawings;
 import sa.app.model.MapItem;
 import sa.app.model.MapItemStore;
 import sa.app.model.Self;
@@ -38,12 +44,18 @@ import sa.core.coord.CoordFormat;
 import sa.core.geo.Geodesy;
 import sa.core.geo.GeoPoint;
 import sa.engine.Camera;
+import sa.engine.CameraState;
 import sa.engine.Frame;
 import sa.engine.GlobeView;
 
 /**
- * One globe on screen: the engine's frame with map items, the navigation control, the scale bar
- * and the location box drawn over it. Mouse: left drag pans, wheel zooms, right drag orbits.
+ * One globe on screen, laid out as a TAKX globe: navigation column on the left, eye altitude and
+ * pointer position at the bottom left, your position at the bottom right, a cyan border while
+ * focused. Clicking an item opens the radial menu.
+ *
+ * Input: left drag pans, right drag (or press and hold, then drag) tilts and turns, the wheel or a
+ * two-finger trackpad scroll zooms, Ctrl speeds it up, double click zooms in. Keys: arrows pan,
+ * Shift+arrows turn and tilt, + and - zoom, Esc cancels, Enter finishes a drawing.
  */
 public final class GlobePane extends JComponent {
 
@@ -51,31 +63,55 @@ public final class GlobePane extends JComponent {
         void pointer(Optional<GeoPoint> where);
     }
 
-    private static final int NAV = 74;
+    /** Receives radial menu choices. */
+    public interface RadialHandler {
+        void act(String action, MapItem item, GlobePane globe);
+    }
+
+    private static final int HOLD_MS = 600;
+    private static final int TOUCH_SLOP = 8;
 
     private final GlobeView view;
     private final String failure;
     private final CameraController controller;
     private final MapItemStore store;
     private final Self self;
+    private final Drawings drawings;
     private final List<PointerListener> pointerListeners = new ArrayList<>();
+    private final List<Hit> hits = new ArrayList<>();
     private volatile Frame frame;
     private CoordFormat format = CoordFormat.MGRS;
+    private RadialHandler radialHandler = (a, i, g) -> { };
+    private RadialMenu radial;
+    private MapItem radialItem;
+    private boolean active;
+    private Optional<GeoPoint> pointer = Optional.empty();
+
+    // one-shot pick or a drawing in progress
     private Consumer<GeoPoint> pick;
     private String banner;
-    private Point dragFrom;
+    private Drawings.Kind drawKind;
+    private boolean freehand;
+    private final List<GeoPoint> drawPoints = new ArrayList<>();
+    private Consumer<List<GeoPoint>> drawDone;
+
+    // gesture state
+    private Point pressAt;
+    private Point lastDrag;
     private boolean orbiting;
-    private boolean active;
-    private final List<Hit> hits = new ArrayList<>();
+    private boolean moved;
+    private Timer holdTimer;
+    private boolean tiltDrag;
 
     private record Hit(Rectangle box, String uid) {
     }
 
-    public GlobePane(GlobeView view, String failure, MapItemStore store, Self self) {
+    public GlobePane(GlobeView view, String failure, MapItemStore store, Self self, Drawings drawings) {
         this.view = view;
         this.failure = failure;
         this.store = store;
         this.self = self;
+        this.drawings = drawings;
         this.controller = view == null ? null : new CameraController(view);
         setOpaque(true);
         setFocusable(true);
@@ -94,18 +130,13 @@ public final class GlobePane extends JComponent {
             });
         }
         store.addListener((item, removed) -> repaint());
+        drawings.addListener(this::repaint);
         self.addListener(() -> SwingUtilities.invokeLater(this::repaint));
         Mouse m = new Mouse();
         addMouseListener(m);
         addMouseMotionListener(m);
         addMouseWheelListener(m);
-        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0), "cancel");
-        getActionMap().put("cancel", new javax.swing.AbstractAction() {
-            @Override
-            public void actionPerformed(java.awt.event.ActionEvent e) {
-                cancelPick();
-            }
-        });
+        bindKeys();
     }
 
     public CameraController controller() {
@@ -125,31 +156,65 @@ public final class GlobePane extends JComponent {
         pointerListeners.add(l);
     }
 
+    public void setRadialHandler(RadialHandler h) {
+        radialHandler = h;
+    }
+
     public void setActive(boolean on) {
         active = on;
         repaint();
     }
 
-    /** Arms a one-shot map click, with a banner telling the user what to do. Esc cancels. */
+    /** Arms a one-shot map click with a banner telling the user what to do. Esc cancels. */
     public void armPick(String prompt, Consumer<GeoPoint> onPick) {
+        cancelInteraction();
         pick = onPick;
         banner = prompt;
         requestFocusInWindow();
         repaint();
     }
 
-    public void cancelPick() {
-        pick = null;
-        banner = null;
+    /** Starts drawing a shape; {@code done} gets its points when the user finishes. */
+    public void armDraw(Drawings.Kind kind, boolean freehandStroke, String prompt, Consumer<List<GeoPoint>> done) {
+        cancelInteraction();
+        drawKind = kind;
+        freehand = freehandStroke;
+        drawDone = done;
+        banner = prompt;
+        requestFocusInWindow();
         repaint();
     }
+
+    public void cancelPick() {
+        cancelInteraction();
+    }
+
+    public void cancelInteraction() {
+        pick = null;
+        drawKind = null;
+        drawDone = null;
+        drawPoints.clear();
+        banner = null;
+        radial = null;
+        repaint();
+    }
+
+    public boolean isDrawing() {
+        return drawKind != null;
+    }
+
+    public Optional<Geodesy.Inverse> fromSelf(GeoPoint to) {
+        GeoPoint me = self.position();
+        return me == null ? Optional.empty() : Optional.of(Geodesy.inverse(me, to));
+    }
+
+    // painting
 
     @Override
     protected void paintComponent(Graphics g0) {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-        Palette p = Theme.palette();
         g.setColor(new Color(0x0B0D11));
         g.fillRect(0, 0, getWidth(), getHeight());
         Frame f = frame;
@@ -160,34 +225,113 @@ public final class GlobePane extends JComponent {
             } finally {
                 view.endPaint();
             }
+            drawShapes(g, f.camera());
             drawItems(g, f.camera());
             drawScale(g, f.camera());
         } else {
-            g.setColor(p.textDim());
+            g.setColor(Theme.palette().textDim());
             g.setFont(getFont().deriveFont(14f));
-            String msg = failure != null ? "Globe unavailable: " + failure : "Starting the globe...";
+            String msg = failure != null ? "Globe unavailable: " + failure : "Loading Globe";
             centred(g, msg, getWidth() / 2, getHeight() / 2);
         }
+        drawReadout(g);
         if (view != null) {
             drawNav(g);
         }
-        drawLocationBox(g);
+        drawPositionOverlay(g);
         if (banner != null) {
             drawBanner(g, banner);
         }
+        if (radial != null) {
+            radial.paint(g, this);
+        }
         if (active) {
-            g.setColor(p.accent());
-            g.setStroke(new BasicStroke(2));
+            g.setColor(new Color(0x00E5FF));
+            g.setStroke(new BasicStroke(3));
             g.drawRect(1, 1, getWidth() - 3, getHeight() - 3);
         }
         g.dispose();
     }
 
+    private void drawShapes(Graphics2D g, Camera cam) {
+        g.setFont(getFont().deriveFont(Font.BOLD, 12f));
+        for (Drawings.Shape s : drawings.all()) {
+            drawShape(g, cam, s.kind(), s.points(), s.color(), s.title(), false);
+        }
+        if (drawKind != null && !drawPoints.isEmpty()) {
+            List<GeoPoint> pts = new ArrayList<>(drawPoints);
+            pointer.ifPresent(p -> {
+                if (!freehand) {
+                    pts.add(p);
+                }
+            });
+            drawShape(g, cam, drawKind, pts, Theme.palette().accentBold(), null, true);
+        }
+    }
+
+    private void drawShape(Graphics2D g, Camera cam, Drawings.Kind kind, List<GeoPoint> pts, Color color, String title,
+                           boolean preview) {
+        if (pts.isEmpty()) {
+            return;
+        }
+        List<GeoPoint> outline = Shapes.outline(kind, pts);
+        Path2D.Double path = new Path2D.Double();
+        boolean penDown = false;
+        for (GeoPoint p : outline) {
+            Optional<Point2D.Double> s = cam.project(p);
+            if (s.isEmpty()) {
+                penDown = false;
+                continue;
+            }
+            if (penDown) {
+                path.lineTo(s.get().x, s.get().y);
+            } else {
+                path.moveTo(s.get().x, s.get().y);
+                penDown = true;
+            }
+        }
+        float width = kind == Drawings.Kind.MEASURE ? 2.5f : 3f;
+        g.setStroke(new BasicStroke(width + 2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(0, 0, 0, 140));
+        g.draw(path);
+        float[] dash = preview ? new float[] {8, 6} : null;
+        g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, dash, 0));
+        g.setColor(color);
+        g.draw(path);
+        if (kind == Drawings.Kind.ARROW && pts.size() >= 2) {
+            arrowHead(g, cam, pts.get(pts.size() - 2), pts.get(pts.size() - 1), color);
+        }
+        String label = Shapes.label(kind, pts, title);
+        if (label != null) {
+            GeoPoint at = Shapes.labelAnchor(kind, pts);
+            cam.project(at).ifPresent(s -> tag(g, label, s.x, s.y - 10));
+        }
+    }
+
+    private void arrowHead(Graphics2D g, Camera cam, GeoPoint from, GeoPoint to, Color color) {
+        Optional<Point2D.Double> a = cam.project(from);
+        Optional<Point2D.Double> b = cam.project(to);
+        if (a.isEmpty() || b.isEmpty()) {
+            return;
+        }
+        double ang = Math.atan2(b.get().y - a.get().y, b.get().x - a.get().x);
+        Path2D.Double head = new Path2D.Double();
+        head.moveTo(b.get().x, b.get().y);
+        head.lineTo(b.get().x - 16 * Math.cos(ang - 0.4), b.get().y - 16 * Math.sin(ang - 0.4));
+        head.lineTo(b.get().x - 16 * Math.cos(ang + 0.4), b.get().y - 16 * Math.sin(ang + 0.4));
+        head.closePath();
+        g.setColor(color);
+        g.fill(head);
+    }
+
     private void drawItems(Graphics2D g, Camera cam) {
         hits.clear();
         Instant now = Instant.now();
-        g.setFont(getFont().deriveFont(Font.BOLD, 11f));
+        g.setFont(getFont().deriveFont(Font.BOLD, 12f));
         for (MapItem item : store.all()) {
+            if (store.isHidden(item.uid())) {
+                continue;
+            }
             Optional<Point2D.Double> at = cam.project(item.position().withHeight(0));
             if (at.isEmpty()) {
                 continue;
@@ -197,90 +341,127 @@ public final class GlobePane extends JComponent {
             if (x < -40 || y < -40 || x > getWidth() + 40 || y > getHeight() + 40) {
                 continue;
             }
-            boolean stale = item.isStale(now);
-            if (stale) {
+            if (item.isStale(now)) {
                 g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
             }
-            Symbols.frame(g, item.affiliation(), x, y, 18);
-            boolean selected = store.selected().map(s -> s.uid().equals(item.uid())).orElse(false);
-            if (selected) {
-                g.setColor(Theme.palette().accentBold());
-                g.setStroke(new BasicStroke(2));
-                g.draw(new Ellipse2D.Double(x - 18, y - 18, 36, 36));
+            Symbols.frame(g, item.affiliation(), x, y, 20);
+            if (store.selected().map(s -> s.uid().equals(item.uid())).orElse(false)) {
+                g.setColor(new Color(0x00E5FF));
+                g.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[] {4, 3}, 0));
+                g.draw(new Rectangle((int) x - 17, (int) y - 17, 34, 34));
             }
-            label(g, item.title(), x, y + 24);
+            tag(g, item.title(), x, y + 28);
             g.setComposite(AlphaComposite.SrcOver);
-            hits.add(new Hit(new Rectangle((int) x - 14, (int) y - 14, 28, 28), item.uid()));
+            // touch needs a bigger target than a mouse
+            hits.add(new Hit(new Rectangle((int) x - 18, (int) y - 18, 36, 36), item.uid()));
         }
         GeoPoint me = self.position();
         if (me != null) {
             cam.project(me.withHeight(0)).ifPresent(pt -> {
-                g.setColor(Color.BLACK);
-                g.fill(new Ellipse2D.Double(pt.x - 8, pt.y - 8, 16, 16));
-                g.setColor(Theme.palette().cyan());
-                g.fill(new Ellipse2D.Double(pt.x - 6, pt.y - 6, 12, 12));
-                label(g, self.callsign(), pt.x, pt.y + 22);
+                Path2D.Double arrow = new Path2D.Double();
+                arrow.moveTo(pt.x, pt.y - 13);
+                arrow.lineTo(pt.x + 9, pt.y + 10);
+                arrow.lineTo(pt.x, pt.y + 5);
+                arrow.lineTo(pt.x - 9, pt.y + 10);
+                arrow.closePath();
+                g.setColor(new Color(0x2F7DFF));
+                g.fill(arrow);
+                g.setColor(Color.WHITE);
+                g.setStroke(new BasicStroke(1.5f));
+                g.draw(arrow);
             });
         }
     }
 
-    private void label(Graphics2D g, String text, double cx, double y) {
+    private void tag(Graphics2D g, String text, double cx, double baseline) {
         FontMetrics fm = g.getFontMetrics();
         int w = fm.stringWidth(text);
         int x = (int) (cx - w / 2.0);
         g.setColor(new Color(0, 0, 0, 170));
-        g.fillRect(x - 3, (int) y - fm.getAscent(), w + 6, fm.getHeight());
+        g.drawString(text, x + 1, (int) baseline + 1);
         g.setColor(Color.WHITE);
-        g.drawString(text, x, (int) y);
+        g.drawString(text, x, (int) baseline);
     }
 
-    // the TAKX navigation control: pan ring, zoom, rotate and tilt, top right
+    // TAKX: compass, zoom, tilt dial and tilt slider down the left edge
     private void drawNav(Graphics2D g) {
-        int x = getWidth() - NAV - 12;
-        int y = 12;
-        Color fg = new Color(255, 255, 255, 190);
-        Color bg = new Color(0, 0, 0, 90);
-        int r = 22;
-        int cx = x + NAV / 2;
-        int cy = y + r + 2;
+        Color fg = Color.WHITE;
+        Color bg = new Color(60, 60, 60, 200);
+        Rectangle compass = navCompass();
         g.setColor(bg);
-        g.fill(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
-        g.setColor(fg);
-        g.setStroke(new BasicStroke(1.5f));
-        g.draw(new Ellipse2D.Double(cx - r, cy - r, 2 * r, 2 * r));
-        // north arrow turns with heading
-        double h = view.camera().heading();
+        g.fill(new Ellipse2D.Double(compass.x, compass.y, compass.width, compass.height));
+        double heading = view.camera().heading();
+        int cx = compass.x + compass.width / 2;
+        int cy = compass.y + compass.height / 2;
         Graphics2D n = (Graphics2D) g.create();
-        n.rotate(Math.toRadians(-h), cx, cy);
-        n.setColor(Theme.palette().alert());
-        n.fillPolygon(new int[] {cx, cx - 5, cx + 5}, new int[] {cy - r + 3, cy - 4, cy - 4}, 3);
+        n.rotate(Math.toRadians(-heading), cx, cy);
         n.setColor(fg);
-        n.fillPolygon(new int[] {cx, cx - 5, cx + 5}, new int[] {cy + r - 3, cy + 4, cy + 4}, 3);
+        n.fillPolygon(new int[] {cx, cx - 4, cx + 4}, new int[] {cy - 18, cy - 12, cy - 12}, 3);
+        n.fillPolygon(new int[] {cx, cx - 4, cx + 4}, new int[] {cy + 18, cy + 12, cy + 12}, 3);
+        n.setFont(getFont().deriveFont(Font.BOLD, 15f));
+        FontMetrics fm = n.getFontMetrics();
+        n.drawString("N", cx - fm.stringWidth("N") / 2, cy + fm.getAscent() / 2 - 2);
         n.dispose();
-        // icons, not glyphs: not every system font has the arrow characters
-        String[] icons = {"add", "remove", "refresh", "3d_rotation"};
-        for (int i = 0; i < 4; i++) {
-            Rectangle b = navButton(i);
-            g.setColor(bg);
-            g.fill(b);
-            g.setColor(fg);
-            g.draw(b);
-            sa.app.ui.Icons.get(icons[i], 16, fg).paintIcon(this, g, b.x + (b.width - 16) / 2, b.y + (b.height - 16) / 2);
-        }
+
+        Rectangle zoom = navZoom();
+        g.setColor(bg);
+        g.fillRoundRect(zoom.x, zoom.y, zoom.width, zoom.height, 6, 6);
+        g.setColor(fg);
+        g.setStroke(new BasicStroke(3));
+        int zx = zoom.x + zoom.width / 2;
+        int zy1 = zoom.y + zoom.height / 4;
+        int zy2 = zoom.y + 3 * zoom.height / 4;
+        g.drawLine(zx - 7, zy1, zx + 7, zy1);
+        g.drawLine(zx, zy1 - 7, zx, zy1 + 7);
+        g.drawLine(zx - 7, zy2, zx + 7, zy2);
+        g.setStroke(new BasicStroke(1));
+        g.drawLine(zoom.x + 4, zoom.y + zoom.height / 2, zoom.x + zoom.width - 4, zoom.y + zoom.height / 2);
+
+        // tilt dial: shows how far from straight down the camera looks
+        Rectangle dial = navDial();
+        double tilt = 90 + view.camera().pitch();
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(3));
+        g.drawArc(dial.x, dial.y, dial.width * 2, dial.height * 2, 90, -90);
+        g.setColor(Theme.palette().alert());
+        g.drawArc(dial.x, dial.y, dial.width * 2, dial.height * 2, 90, (int) Math.round(-90 * (1 - tilt / 90)));
+        g.setColor(Color.WHITE);
+        g.setFont(getFont().deriveFont(Font.BOLD, 11f));
+        g.drawString(String.format(Locale.ROOT, "%.0f°", 90 - tilt), dial.x + 2, dial.y + dial.height + 4);
+
+        // tilt slider: a cone, wider at the bottom; the knob shows the tilt
+        Rectangle s = navSlider();
+        Path2D.Double cone = new Path2D.Double();
+        cone.moveTo(s.x + s.width / 2.0, s.y);
+        cone.lineTo(s.x + s.width - 2, s.y + s.height);
+        cone.lineTo(s.x + 2, s.y + s.height);
+        cone.closePath();
+        g.setColor(bg);
+        g.fill(cone);
+        g.setColor(new Color(200, 200, 200));
+        g.setStroke(new BasicStroke(1));
+        g.draw(cone);
+        int knobY = s.y + (int) (s.height * (1 - tilt / 85.0));
+        g.setColor(new Color(90, 90, 90));
+        g.fillRoundRect(s.x - 1, knobY - 7, s.width + 2, 14, 10, 10);
+        g.setColor(Color.WHITE);
+        g.drawRoundRect(s.x - 1, knobY - 7, s.width + 2, 14, 10, 10);
     }
 
-    private Rectangle navButton(int i) {
-        int x = getWidth() - NAV - 12;
-        int y = 12 + 2 * 22 + 2 + 8;
-        int size = 22;
-        int col = i % 2;
-        int row = i / 2;
-        return new Rectangle(x + 8 + col * (size + 14), y + row * (size + 6), size, size);
+    private Rectangle navCompass() {
+        return new Rectangle(12, 12, 40, 40);
     }
 
-    private Rectangle navRing() {
-        int cx = getWidth() - NAV - 12 + NAV / 2;
-        return new Rectangle(cx - 22, 12 + 2, 44, 44);
+    private Rectangle navZoom() {
+        return new Rectangle(18, 64, 28, 54);
+    }
+
+    private Rectangle navDial() {
+        return new Rectangle(16, 134, 28, 28);
+    }
+
+    private Rectangle navSlider() {
+        return new Rectangle(22, 186, 20, 110);
     }
 
     private void drawScale(Graphics2D g, Camera cam) {
@@ -288,77 +469,102 @@ public final class GlobePane extends JComponent {
         if (!(mpp > 0)) {
             return;
         }
-        double target = mpp * 120;
+        double target = mpp * 150;
         double pow = Math.pow(10, Math.floor(Math.log10(target)));
         double nice = pow * (target / pow >= 5 ? 5 : target / pow >= 2 ? 2 : 1);
         int px = (int) (nice / mpp);
-        int x = 14;
-        int y = getHeight() - 18;
-        g.setColor(new Color(0, 0, 0, 120));
-        g.fillRect(x - 4, y - 18, px + 8, 24);
+        int x = 50;
+        int y = getHeight() - 30;
         g.setColor(Color.WHITE);
-        g.setStroke(new BasicStroke(2));
+        g.setStroke(new BasicStroke(1.5f));
         g.drawLine(x, y, x + px, y);
-        g.drawLine(x, y - 5, x, y);
-        g.drawLine(x + px, y - 5, x + px, y);
-        g.setFont(getFont().deriveFont(11f));
-        String text = nice >= 1000 ? fmt(nice / 1000) + " km" : fmt(nice) + " m";
-        g.drawString(text, x + 3, y - 6);
+        g.drawLine(x, y - 6, x, y);
+        g.drawLine(x + px, y - 6, x + px, y);
+        g.setFont(getFont().deriveFont(12f));
+        String text = nice >= 1000 ? fmt(nice / 1000) + " Km" : fmt(nice) + " m";
+        g.drawString(text, x + px / 2 - g.getFontMetrics().stringWidth(text) / 2, y - 4);
     }
 
-    // bottom right, as in TAKX: who and where we are, or NO GPS
-    private void drawLocationBox(Graphics2D g) {
+    // bottom left: eye altitude, the position under the pointer and its elevation
+    private void drawReadout(Graphics2D g) {
+        if (view == null) {
+            return;
+        }
+        CameraState s = view.camera();
+        StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "Eye Alt %,d m", Math.round(s.height())));
+        if (pointer.isPresent()) {
+            sb.append("  ").append(format.format(pointer.get()).replace(" ", "")).append("  Elev N/A");
+        } else {
+            sb.append("  Off Globe");
+        }
+        g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
+        g.setColor(new Color(0, 0, 0, 150));
+        g.drawString(sb.toString(), 7, getHeight() - 7);
+        g.setColor(Color.WHITE);
+        g.drawString(sb.toString(), 6, getHeight() - 8);
+    }
+
+    // bottom right, as TAKX: NO GPS and how to set a position, or who and where we are
+    private void drawPositionOverlay(Graphics2D g) {
         Palette p = Theme.palette();
         List<String> lines = new ArrayList<>();
-        boolean noFix = self.fix() != Self.Fix.GPS;
+        List<Color> colors = new ArrayList<>();
         GeoPoint me = self.position();
-        lines.add("Callsign: " + self.callsign());
-        if (me != null) {
-            lines.add(format.format(me));
-            if (me.hasHeight()) {
-                lines.add(String.format(Locale.ROOT, "%.0f ft HAE", me.heightHae() * 3.28084));
-            }
-        } else {
-            lines.add("Click here to set your location");
+        if (self.fix() != Self.Fix.GPS) {
+            lines.add("NO GPS");
+            colors.add(p.alert());
         }
-        g.setFont(getFont().deriveFont(Font.BOLD, 12f));
+        if (me == null) {
+            lines.add("Please click here to set");
+            lines.add("your location manually");
+            colors.add(p.alert());
+            colors.add(p.alert());
+        } else {
+            lines.add("Callsign: " + self.callsign());
+            // TAKX writes MGRS as 18SUJ 23478 06483
+            lines.add(format == CoordFormat.MGRS ? format.format(me).replaceFirst(" ", "") : format.format(me));
+            lines.add((me.hasHeight() ? String.format(Locale.ROOT, "%.0f", me.heightHae() * 3.28084) : "---")
+                + " ft MSL      --- °T");
+            lines.add("--- kph        +/- ---m");
+            for (int i = 0; i < 4; i++) {
+                colors.add(p.cyan());
+            }
+        }
+        g.setFont(getFont().deriveFont(Font.PLAIN, 15f));
         FontMetrics fm = g.getFontMetrics();
         int w = 0;
         for (String l : lines) {
             w = Math.max(w, fm.stringWidth(l));
         }
         int lineH = fm.getHeight();
-        int h = lineH * lines.size() + (noFix ? lineH : 0) + 8;
-        int x = getWidth() - w - 22;
-        int y = getHeight() - h - 10;
-        g.setColor(new Color(0, 0, 0, 170));
-        g.fillRoundRect(x - 6, y, w + 12, h, 8, 8);
-        int ty = y + 4 + fm.getAscent();
-        if (noFix) {
-            g.setColor(p.alert());
-            g.drawString("NO GPS", x, ty);
-            ty += lineH;
+        int h = lineH * lines.size() + 8;
+        int x = getWidth() - w - 16;
+        int y = getHeight() - h - 8;
+        if (me != null) {
+            g.setColor(new Color(10, 20, 30, 190));
+            g.fillRoundRect(x - 8, y, w + 16, h, 8, 8);
         }
-        g.setColor(p.cyan());
-        for (String l : lines) {
-            g.drawString(l, x, ty);
+        int ty = y + 4 + fm.getAscent();
+        for (int i = 0; i < lines.size(); i++) {
+            g.setColor(colors.get(i));
+            g.drawString(lines.get(i), x, ty);
             ty += lineH;
         }
     }
 
-    private Rectangle locationBoxBounds() {
-        return new Rectangle(getWidth() - 280, getHeight() - 90, 280, 90);
+    private Rectangle positionOverlayBounds() {
+        return new Rectangle(getWidth() - 260, getHeight() - 140, 260, 140);
     }
 
     private void drawBanner(Graphics2D g, String text) {
-        g.setFont(getFont().deriveFont(Font.BOLD, 13f));
+        g.setFont(getFont().deriveFont(Font.BOLD, 14f));
         FontMetrics fm = g.getFontMetrics();
         int w = fm.stringWidth(text) + 30;
         int x = (getWidth() - w) / 2;
         g.setColor(new Color(0x2E7D32));
-        g.fillRect(x, 8, w, 28);
+        g.fillRect(x, 10, w, 30);
         g.setColor(Color.WHITE);
-        g.drawString(text, x + 15, 8 + 19);
+        g.drawString(text, x + 15, 10 + 20);
     }
 
     private static void centred(Graphics2D g, String s, int cx, int baseline) {
@@ -379,118 +585,296 @@ public final class GlobePane extends JComponent {
         return cam.pickEllipsoid(x, y);
     }
 
-    /** Range and bearing from us to a point, for the status bar. */
-    public Optional<Geodesy.Inverse> fromSelf(GeoPoint to) {
-        GeoPoint me = self.position();
-        return me == null ? Optional.empty() : Optional.of(Geodesy.inverse(me, to));
+    private Optional<String> itemAt(Point p) {
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            if (hits.get(i).box().contains(p)) {
+                return Optional.of(hits.get(i).uid());
+            }
+        }
+        return Optional.empty();
+    }
+
+    private void openRadial(MapItem item) {
+        Frame f = frame;
+        if (f == null) {
+            return;
+        }
+        f.camera().project(item.position().withHeight(0)).ifPresent(s -> {
+            radial = new RadialMenu(RadialMenu.ITEM_ACTIONS, s.x, s.y);
+            radialItem = item;
+            store.select(item.uid());
+            repaint();
+        });
+    }
+
+    // drawing input
+
+    private void addDrawPoint(GeoPoint p) {
+        drawPoints.add(p);
+        int needed = switch (drawKind) {
+            case ARROW, RECTANGLE, SQUARE, CIRCLE, RANGE_RING, MEASURE -> 2;
+            case ELLIPSE -> 3;
+            case LABEL -> 1;
+            default -> Integer.MAX_VALUE;
+        };
+        if (drawPoints.size() >= needed) {
+            finishDrawing();
+        }
+        repaint();
+    }
+
+    private void finishDrawing() {
+        if (drawKind == null) {
+            return;
+        }
+        int min = drawKind == Drawings.Kind.POLYGON ? 3 : drawKind == Drawings.Kind.LABEL ? 1 : 2;
+        if (drawPoints.size() < min) {
+            return;
+        }
+        List<GeoPoint> pts = List.copyOf(drawPoints);
+        Consumer<List<GeoPoint>> done = drawDone;
+        cancelInteraction();
+        done.accept(pts);
+    }
+
+    // keyboard: TAKX's arrows, Shift+arrows, plus and minus
+
+    private void bindKeys() {
+        key("ESCAPE", this::cancelInteraction);
+        key("ENTER", this::finishDrawing);
+        key("BACK_SPACE", () -> {
+            if (!drawPoints.isEmpty()) {
+                drawPoints.remove(drawPoints.size() - 1);
+                repaint();
+            }
+        });
+        key("LEFT", () -> panBy(-0.1, 0));
+        key("RIGHT", () -> panBy(0.1, 0));
+        key("UP", () -> panBy(0, -0.1));
+        key("DOWN", () -> panBy(0, 0.1));
+        key("shift LEFT", () -> orbit(-5, 0));
+        key("shift RIGHT", () -> orbit(5, 0));
+        key("shift UP", () -> orbit(0, -5));
+        key("shift DOWN", () -> orbit(0, 5));
+        key("PLUS", () -> zoomCentre(0.7));
+        key("EQUALS", () -> zoomCentre(0.7));
+        key("ADD", () -> zoomCentre(0.7));
+        key("MINUS", () -> zoomCentre(1.4));
+        key("SUBTRACT", () -> zoomCentre(1.4));
+    }
+
+    private void key(String stroke, Runnable r) {
+        String name = "sa-" + stroke;
+        getInputMap(WHEN_FOCUSED).put(KeyStroke.getKeyStroke(stroke), name);
+        getActionMap().put(name, new AbstractAction() {
+            @Override
+            public void actionPerformed(ActionEvent e) {
+                r.run();
+            }
+        });
+    }
+
+    private void panBy(double fx, double fy) {
+        if (controller != null) {
+            double cx = getWidth() / 2.0;
+            double cy = getHeight() / 2.0;
+            controller.pan(cx + fx * getWidth(), cy + fy * getHeight(), cx, cy);
+        }
+    }
+
+    private void orbit(double dh, double dp) {
+        if (controller != null) {
+            controller.orbit(dh, dp);
+        }
+    }
+
+    private void zoomCentre(double factor) {
+        if (controller != null) {
+            controller.zoom(factor, getWidth() / 2.0, getHeight() / 2.0);
+        }
     }
 
     private final class Mouse extends MouseAdapter {
         @Override
         public void mousePressed(MouseEvent e) {
             requestFocusInWindow();
-            dragFrom = e.getPoint();
+            pressAt = e.getPoint();
+            lastDrag = e.getPoint();
+            moved = false;
+            tiltDrag = view != null && navSlider().contains(e.getPoint());
             orbiting = SwingUtilities.isRightMouseButton(e) || SwingUtilities.isMiddleMouseButton(e);
+            if (drawKind != null && freehand && SwingUtilities.isLeftMouseButton(e)) {
+                geoAt(e.getX(), e.getY()).ifPresent(drawPoints::add);
+            }
+            // press and hold turns a touch or a left button into the right button
+            stopHold();
+            if (SwingUtilities.isLeftMouseButton(e) && drawKind == null) {
+                holdTimer = new Timer(HOLD_MS, ev -> {
+                    if (!moved) {
+                        orbiting = true;
+                        itemAt(pressAt).flatMap(store::get).ifPresent(GlobePane.this::openRadial);
+                    }
+                });
+                holdTimer.setRepeats(false);
+                holdTimer.start();
+            }
         }
 
         @Override
         public void mouseReleased(MouseEvent e) {
-            dragFrom = null;
+            stopHold();
+            if (drawKind != null && freehand && drawPoints.size() > 1) {
+                finishDrawing();
+            }
+            pressAt = null;
+            lastDrag = null;
+            tiltDrag = false;
         }
 
         @Override
         public void mouseDragged(MouseEvent e) {
-            if (dragFrom == null || controller == null) {
+            if (lastDrag == null || controller == null) {
                 return;
             }
-            if (orbiting) {
-                controller.orbit((e.getX() - dragFrom.x) * 0.25, -(e.getY() - dragFrom.y) * 0.25);
-            } else {
-                controller.pan(dragFrom.x, dragFrom.y, e.getX(), e.getY());
+            if (pressAt != null && pressAt.distance(e.getPoint()) > TOUCH_SLOP) {
+                moved = true;
+                if (holdTimer != null && holdTimer.isRunning()) {
+                    stopHold();
+                }
             }
-            dragFrom = e.getPoint();
+            if (!moved) {
+                return;
+            }
+            if (tiltDrag) {
+                Rectangle s = navSlider();
+                double frac = Math.max(0, Math.min(1, (e.getY() - s.y) / (double) s.height));
+                CameraState st = controller.state();
+                controller.orbit(0, (-90 + 85 * (1 - frac)) - st.pitch());
+            } else if (drawKind != null && freehand) {
+                geoAt(e.getX(), e.getY()).ifPresent(drawPoints::add);
+                repaint();
+            } else if (orbiting) {
+                controller.orbit((e.getX() - lastDrag.x) * 0.25, -(e.getY() - lastDrag.y) * 0.25);
+            } else {
+                controller.pan(lastDrag.x, lastDrag.y, e.getX(), e.getY());
+            }
+            lastDrag = e.getPoint();
             pointerMoved(e);
         }
 
         @Override
         public void mouseMoved(MouseEvent e) {
+            if (radial != null) {
+                radial.hover(e.getX(), e.getY());
+                repaint();
+            }
             pointerMoved(e);
+            if (drawKind != null) {
+                repaint();
+            }
         }
 
         @Override
         public void mouseExited(MouseEvent e) {
+            pointer = Optional.empty();
             pointerListeners.forEach(l -> l.pointer(Optional.empty()));
+            repaint();
         }
 
         @Override
         public void mouseWheelMoved(MouseWheelEvent e) {
-            if (controller != null) {
-                controller.zoom(Math.pow(1.25, e.getPreciseWheelRotation()), e.getX(), e.getY());
+            if (controller == null) {
+                return;
             }
+            // precise rotation keeps trackpad scrolling smooth; Ctrl speeds zooming up as in TAKX
+            double base = (e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0 ? 1.6 : 1.15;
+            controller.zoom(Math.pow(base, e.getPreciseWheelRotation()), e.getX(), e.getY());
         }
 
         @Override
         public void mouseClicked(MouseEvent e) {
-            if (!SwingUtilities.isLeftMouseButton(e)) {
+            if (!SwingUtilities.isLeftMouseButton(e) || moved) {
                 return;
             }
-            if (controller != null && navClick(e.getPoint())) {
+            Point p = e.getPoint();
+            if (radial != null) {
+                RadialMenu.Action a = radial.at(p.x, p.y);
+                MapItem item = radialItem;
+                if (a != null && a.enabled()) {
+                    radial = null;
+                    radialHandler.act(a.id(), item, GlobePane.this);
+                } else if (!radial.contains(p.x, p.y)) {
+                    radial = null;
+                }
+                repaint();
+                return;
+            }
+            if (controller != null && navClick(p)) {
+                return;
+            }
+            if (drawKind != null) {
+                if (!freehand) {
+                    if (e.getClickCount() == 2) {
+                        finishDrawing();
+                    } else {
+                        geoAt(p.x, p.y).ifPresent(GlobePane.this::addDrawPoint);
+                    }
+                }
                 return;
             }
             if (pick != null) {
-                Optional<GeoPoint> g = geoAt(e.getX(), e.getY());
+                Optional<GeoPoint> g = geoAt(p.x, p.y);
                 if (g.isPresent()) {
                     Consumer<GeoPoint> done = pick;
-                    cancelPick();
+                    cancelInteraction();
                     done.accept(g.get());
                 }
                 return;
             }
-            if (self.position() == null && locationBoxBounds().contains(e.getPoint())) {
-                armPick("Click on the map to set your location", self::setManualPosition);
+            if (self.position() == null && positionOverlayBounds().contains(p)) {
+                armPick("Click on the globe to set your location", self::setManualPosition);
                 return;
             }
-            for (int i = hits.size() - 1; i >= 0; i--) {
-                if (hits.get(i).box().contains(e.getPoint())) {
-                    store.select(hits.get(i).uid());
-                    return;
-                }
+            Optional<String> hit = itemAt(p);
+            if (hit.isPresent()) {
+                store.get(hit.get()).ifPresent(GlobePane.this::openRadial);
+                return;
             }
             if (e.getClickCount() == 2 && controller != null) {
-                controller.zoom(0.5, e.getX(), e.getY());
+                controller.zoom(0.5, p.x, p.y);
             } else {
                 store.select(null);
             }
         }
 
         private boolean navClick(Point p) {
-            if (navRing().contains(p)) {
+            if (navCompass().contains(p)) {
                 controller.resetHeading();
                 return true;
             }
-            for (int i = 0; i < 4; i++) {
-                if (navButton(i).contains(p)) {
-                    switch (i) {
-                        case 0 -> controller.zoom(0.5, getWidth() / 2.0, getHeight() / 2.0);
-                        case 1 -> controller.zoom(2.0, getWidth() / 2.0, getHeight() / 2.0);
-                        case 2 -> controller.orbit(45, 0);
-                        default -> {
-                            if (controller.state().pitch() > -80) {
-                                controller.resetTilt();
-                            } else {
-                                controller.orbit(0, 45);
-                            }
-                        }
-                    }
-                    return true;
-                }
+            Rectangle z = navZoom();
+            if (z.contains(p)) {
+                controller.zoom(p.y < z.y + z.height / 2 ? 0.5 : 2.0, getWidth() / 2.0, getHeight() / 2.0);
+                return true;
             }
-            return false;
+            if (navDial().contains(p)) {
+                controller.resetTilt();
+                return true;
+            }
+            return navSlider().contains(p);
         }
 
         private void pointerMoved(MouseEvent e) {
-            Optional<GeoPoint> g = geoAt(e.getX(), e.getY());
-            pointerListeners.forEach(l -> l.pointer(g));
+            pointer = geoAt(e.getX(), e.getY());
+            pointerListeners.forEach(l -> l.pointer(pointer));
+            repaint(0, getHeight() - 30, getWidth(), 30);
+        }
+
+        private void stopHold() {
+            if (holdTimer != null) {
+                holdTimer.stop();
+                holdTimer = null;
+            }
         }
     }
 }
