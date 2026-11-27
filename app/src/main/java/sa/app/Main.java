@@ -1,0 +1,158 @@
+package sa.app;
+
+import java.awt.image.BufferedImage;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import javax.imageio.ImageIO;
+import javax.swing.SwingUtilities;
+import javax.swing.Timer;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import sa.app.comms.Comms;
+import sa.app.maps.MapLayers;
+import sa.app.model.MapItemStore;
+import sa.app.model.Self;
+import sa.app.ui.Palette;
+import sa.app.ui.Theme;
+import sa.app.ui.Workspace;
+import sa.app.ui.dock.DockManager;
+import sa.core.coord.CoordParser;
+import sa.engine.CameraState;
+import sa.engine.EngineException;
+import sa.engine.GlobeEngine;
+
+/**
+ * Starts the app. Options for testing and screenshots:
+ * --shot FILE (save the window as PNG and quit), --size WxH, --open pane,pane, --globes 2,
+ * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off, --theme TAKX|"TAS Blue".
+ */
+public final class Main {
+
+    private static final Logger LOG = LoggerFactory.getLogger(Main.class);
+
+    private Main() {
+    }
+
+    public static void main(String[] argv) {
+        Map<String, String> args = parse(argv);
+        Settings settings = Settings.load();
+        Theme.install(Palette.byName(args.getOrDefault("theme", settings.get(Settings.THEME, "TAKX"))));
+
+        GlobeEngine engine = null;
+        String failure = null;
+        try {
+            engine = GlobeEngine.start(Product.cacheDir().resolve("tiles.sqlite"), Product.userAgent());
+        } catch (EngineException e) {
+            failure = e.getMessage();
+            LOG.error("globe unavailable", e);
+        }
+        GlobeEngine finalEngine = engine;
+        String finalFailure = failure;
+        SwingUtilities.invokeLater(() -> start(settings, finalEngine, finalFailure, args));
+    }
+
+    private static void start(Settings settings, GlobeEngine engine, String failure, Map<String, String> args) {
+        Self self = new Self(settings.get(Settings.UID, ""), settings.get(Settings.CALLSIGN, ""),
+            settings.get(Settings.TEAM, "Cyan"), settings.get(Settings.ROLE, "Team Member"));
+        MapItemStore store = new MapItemStore();
+        Comms comms = new Comms(self, store);
+        Workspace workspace = new Workspace(engine, failure, store, self);
+        MapLayers layers = new MapLayers(engine, settings);
+        AppContext app = new AppContext(settings, self, store, comms, engine, layers, workspace, new DockManager());
+        if (engine != null) {
+            engine.addErrorListener(app::notify);
+        }
+
+        MainFrame frame = new MainFrame(app);
+        workspace.addGlobe();
+        layers.addCatalog("esri-imagery");
+        if (args.containsKey("at")) {
+            double[] v = Arrays.stream(args.get("at").trim().split("[ ,]+")).mapToDouble(Double::parseDouble).toArray();
+            workspace.globes().forEach(g -> {
+                if (g.controller() != null) {
+                    g.controller().set(CameraState.lookingDown(v[0], v[1], v.length > 2 ? v[2] : 2_000_000));
+                }
+            });
+        }
+        if (args.containsKey("location")) {
+            self.setManualPosition(CoordParser.parse(args.get("location")));
+        }
+        int globes = Integer.parseInt(args.getOrDefault("globes", "1"));
+        for (int i = 1; i < globes; i++) {
+            workspace.addGlobe();
+        }
+        for (String pane : args.getOrDefault("open", "").split(",")) {
+            if (!pane.isBlank()) {
+                app.docks.setOpen(pane.trim(), true);
+            }
+        }
+        if (args.containsKey("tab")) {
+            frame.ribbon().select(args.get("tab"));
+        }
+        boolean shot = args.containsKey("shot");
+        boolean mesh = args.containsKey("mesh") ? "on".equals(args.get("mesh"))
+            : !shot && settings.getBool(Settings.MESH_ENABLED, true);
+        comms.setMeshEnabled(mesh);
+
+        String[] size = args.getOrDefault("size", "1600x900").split("x");
+        frame.setSize(Integer.parseInt(size[0]), Integer.parseInt(size[1]));
+        frame.setLocationRelativeTo(null);
+        frame.setVisible(true);
+        if (shot) {
+            capture(frame, Path.of(args.get("shot")), Integer.parseInt(args.getOrDefault("wait", "8")));
+        }
+    }
+
+    // waits for tiles, paints the window into an image and quits
+    private static void capture(MainFrame frame, Path out, int seconds) {
+        Timer t = new Timer(seconds * 1000, e -> {
+            BufferedImage img = new BufferedImage(frame.getRootPane().getWidth(), frame.getRootPane().getHeight(),
+                BufferedImage.TYPE_INT_RGB);
+            frame.getRootPane().paint(img.getGraphics());
+            try {
+                if (out.getParent() != null) {
+                    Files.createDirectories(out.getParent());
+                }
+                ImageIO.write(img, "png", out.toFile());
+                LOG.info("screenshot saved to {}", out.toAbsolutePath());
+            } catch (java.io.IOException ex) {
+                LOG.error("screenshot failed", ex);
+            }
+            frame.quit();
+        });
+        t.setRepeats(false);
+        t.start();
+    }
+
+    static void shutdown(AppContext app) {
+        Thread exit = new Thread(() -> {
+            try {
+                app.comms.close();
+                if (app.engine != null) {
+                    app.engine.close();
+                }
+            } finally {
+                System.exit(0);
+            }
+        }, "sa-exit");
+        exit.start();
+    }
+
+    static Map<String, String> parse(String[] argv) {
+        Map<String, String> m = new HashMap<>();
+        List<String> list = Arrays.asList(argv);
+        for (int i = 0; i < list.size(); i++) {
+            String a = list.get(i);
+            if (a.startsWith("--")) {
+                String key = a.substring(2);
+                String value = i + 1 < list.size() && !list.get(i + 1).startsWith("--") ? list.get(++i) : "true";
+                m.put(key, value);
+            }
+        }
+        return m;
+    }
+}

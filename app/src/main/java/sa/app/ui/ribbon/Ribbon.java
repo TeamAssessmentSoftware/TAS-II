@@ -1,0 +1,260 @@
+package sa.app.ui.ribbon;
+
+import com.formdev.flatlaf.FlatClientProperties;
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Color;
+import java.awt.Cursor;
+import java.awt.Dimension;
+import java.awt.FlowLayout;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Consumer;
+import java.util.function.Supplier;
+import javax.swing.AbstractButton;
+import javax.swing.BorderFactory;
+import javax.swing.Box;
+import javax.swing.BoxLayout;
+import javax.swing.JButton;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JScrollPane;
+import javax.swing.JToggleButton;
+import javax.swing.ScrollPaneConstants;
+import javax.swing.SwingConstants;
+import sa.app.ui.Icons;
+import sa.app.ui.Palette;
+import sa.app.ui.Theme;
+
+/**
+ * The TAKX-style ribbon: a row of tab names over a row of icon-and-label buttons for the selected tab.
+ * Buttons that open panes are toggles and stay lit while the pane is open.
+ */
+public final class Ribbon extends JPanel {
+
+    private static final int ICON = 26;
+
+    private final JPanel tabStrip = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+    private final JPanel cards = new JPanel(new CardLayout());
+    private final Map<String, TabLabel> tabs = new LinkedHashMap<>();
+    private final Map<String, JPanel> rows = new LinkedHashMap<>();
+    private final Map<String, List<AbstractButton>> byId = new LinkedHashMap<>();
+    private String selected;
+
+    public Ribbon(JComponent appMenuButton, JComponent trailing) {
+        super(new BorderLayout());
+        Palette p = Theme.palette();
+        setBackground(p.chrome());
+        JPanel top = new JPanel(new BorderLayout());
+        top.setBackground(p.chrome());
+        tabStrip.setOpaque(false);
+        top.add(appMenuButton, BorderLayout.WEST);
+        top.add(tabStrip, BorderLayout.CENTER);
+        if (trailing != null) {
+            top.add(trailing, BorderLayout.EAST);
+        }
+        add(top, BorderLayout.NORTH);
+        cards.setBackground(p.chrome());
+        cards.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, p.line()));
+        add(cards, BorderLayout.CENTER);
+    }
+
+    public Tab tab(String name) {
+        if (!tabs.containsKey(name)) {
+            TabLabel label = new TabLabel(name);
+            tabs.put(name, label);
+            tabStrip.add(label);
+            JPanel row = new JPanel();
+            row.setLayout(new BoxLayout(row, BoxLayout.X_AXIS));
+            row.setBackground(Theme.palette().chrome());
+            row.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
+            rows.put(name, row);
+            JScrollPane scroll = new JScrollPane(row, ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+            scroll.setBorder(null);
+            scroll.getHorizontalScrollBar().setPreferredSize(new Dimension(0, 6));
+            scroll.getViewport().setBackground(Theme.palette().chrome());
+            cards.add(scroll, name);
+            if (selected == null) {
+                select(name);
+            }
+        }
+        return new Tab(name);
+    }
+
+    public void select(String name) {
+        selected = name;
+        ((CardLayout) cards.getLayout()).show(cards, name);
+        tabs.values().forEach(TabLabel::repaint);
+    }
+
+    public String selectedTab() {
+        return selected;
+    }
+
+    /** Lights or dims every toggle registered under id, without firing its action. */
+    public void setLit(String id, boolean lit) {
+        for (AbstractButton b : byId.getOrDefault(id, List.of())) {
+            if (b instanceof JToggleButton t && t.isSelected() != lit) {
+                t.setSelected(lit);
+            }
+        }
+    }
+
+    public void setEnabled(String id, boolean enabled) {
+        for (AbstractButton b : byId.getOrDefault(id, List.of())) {
+            b.setEnabled(enabled);
+        }
+    }
+
+    /** Adds buttons to one tab, left to right. */
+    public final class Tab {
+        private final String name;
+
+        private Tab(String name) {
+            this.name = name;
+        }
+
+        public Tab button(String id, String label, String icon, String tip, Runnable action) {
+            JButton b = new JButton();
+            style(b, label, icon, tip);
+            b.addActionListener(e -> action.run());
+            put(id, b);
+            return this;
+        }
+
+        /** A toggle; the action receives the new state. */
+        public Tab toggle(String id, String label, String icon, String tip, Consumer<Boolean> action) {
+            JToggleButton b = new JToggleButton();
+            style(b, label, icon, tip);
+            b.addActionListener(e -> action.accept(b.isSelected()));
+            put(id, b);
+            return this;
+        }
+
+        /** A button whose label runs the main action and whose arrow opens a menu. */
+        public Tab split(String id, String label, String icon, String tip, Runnable action, Supplier<JPopupMenu> menu) {
+            JButton b = new JButton();
+            style(b, label, icon, tip);
+            b.addActionListener(e -> action.run());
+            JButton arrow = new JButton(Icons.get("arrow_drop_down", 16));
+            arrow.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+            arrow.setFocusable(false);
+            arrow.setToolTipText(tip);
+            arrow.setMargin(new java.awt.Insets(0, 0, 0, 0));
+            arrow.addActionListener(e -> menu.get().show(arrow, 0, arrow.getHeight()));
+            JPanel pair = new JPanel();
+            pair.setOpaque(false);
+            pair.setLayout(new BoxLayout(pair, BoxLayout.X_AXIS));
+            pair.add(b);
+            pair.add(arrow);
+            byId.computeIfAbsent(id, k -> new ArrayList<>()).add(b);
+            rows.get(name).add(pair);
+            return this;
+        }
+
+        /** A button that only opens a menu. */
+        public Tab menu(String id, String label, String icon, String tip, Supplier<JPopupMenu> menu) {
+            JButton b = new JButton();
+            style(b, label + " ▾", icon, tip);
+            b.addActionListener(e -> menu.get().show(b, 0, b.getHeight()));
+            put(id, b);
+            return this;
+        }
+
+        public Tab separator() {
+            JComponent sep = new JComponent() {
+                @Override
+                protected void paintComponent(Graphics g) {
+                    g.setColor(Theme.palette().line());
+                    g.drawLine(getWidth() / 2, 6, getWidth() / 2, getHeight() - 6);
+                }
+            };
+            Dimension d = new Dimension(13, 56);
+            sep.setPreferredSize(d);
+            sep.setMaximumSize(d);
+            rows.get(name).add(sep);
+            return this;
+        }
+
+        public Tab glue() {
+            rows.get(name).add(Box.createHorizontalGlue());
+            return this;
+        }
+
+        private void put(String id, AbstractButton b) {
+            byId.computeIfAbsent(id, k -> new ArrayList<>()).add(b);
+            rows.get(name).add(b);
+        }
+    }
+
+    private static void style(AbstractButton b, String label, String icon, String tip) {
+        b.setIcon(Icons.get(icon, ICON));
+        b.setDisabledIcon(Icons.get(icon, ICON, Theme.palette().line()));
+        b.setText(label);
+        b.setToolTipText(tip);
+        b.setVerticalTextPosition(SwingConstants.BOTTOM);
+        b.setHorizontalTextPosition(SwingConstants.CENTER);
+        b.setFont(b.getFont().deriveFont(Font.PLAIN, 11f));
+        b.setFocusable(false);
+        b.setMargin(new java.awt.Insets(2, 5, 2, 5));
+        b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        b.putClientProperty(FlatClientProperties.STYLE,
+            "selectedBackground: " + Palette.hex(Theme.palette().line()) + "; toolbar.hoverBackground: "
+                + Palette.hex(Theme.palette().backgroundLighter()));
+    }
+
+    private final class TabLabel extends JLabel {
+        private final String name;
+
+        TabLabel(String name) {
+            super(name);
+            this.name = name;
+            setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
+            setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            setFont(getFont().deriveFont(12f));
+            addMouseListener(new MouseAdapter() {
+                @Override
+                public void mousePressed(MouseEvent e) {
+                    select(TabLabel.this.name);
+                }
+            });
+        }
+
+        @Override
+        protected void paintComponent(Graphics g) {
+            Palette p = Theme.palette();
+            boolean on = name.equals(selected);
+            setForeground(on ? p.accentBold() : p.text());
+            if (on) {
+                g.setColor(p.background());
+                g.fillRect(0, 0, getWidth(), getHeight());
+                g.setColor(p.accent());
+                g.fillRect(0, 0, getWidth(), 2);
+            }
+            super.paintComponent(g);
+        }
+    }
+
+    /** The square button at the far left that opens the application menu. */
+    public static JButton appMenuButton(Supplier<JPopupMenu> menu) {
+        JButton b = new JButton(Icons.get("menu", 18));
+        b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        b.setFocusable(false);
+        b.setToolTipText("Application menu");
+        b.addActionListener(e -> menu.get().show(b, 0, b.getHeight()));
+        return b;
+    }
+
+    static Color dim(Color c) {
+        return c.darker();
+    }
+}

@@ -1,0 +1,187 @@
+package sa.app.maps;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
+import sa.app.Settings;
+import sa.app.globe.GlobePane;
+import sa.engine.GlobeEngine;
+import sa.engine.ImagerySource;
+import sa.engine.LayerId;
+import sa.engine.TilesetSource;
+
+/**
+ * The layers on the globes and which globe shows each. Imagery is loaded once and shared; each
+ * globe chooses its own visibility and opacity. EDT only.
+ */
+public final class MapLayers {
+
+    /** A layer as the Maps pane lists it. */
+    public static final class Layer {
+        final String key;
+        final String name;
+        final LayerId id;
+        final boolean imagery;
+        final Map<Integer, Float> opacity = new LinkedHashMap<>();
+
+        Layer(String key, String name, LayerId id, boolean imagery) {
+            this.key = key;
+            this.name = name;
+            this.id = id;
+            this.imagery = imagery;
+        }
+
+        public String key() {
+            return key;
+        }
+
+        public String name() {
+            return name;
+        }
+
+        public boolean isImagery() {
+            return imagery;
+        }
+    }
+
+    private final GlobeEngine engine;
+    private final Settings settings;
+    private final List<Layer> layers = new ArrayList<>();
+    private final List<GlobePane> globes = new ArrayList<>();
+    private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
+    private String surface = "ellipsoid";
+
+    public MapLayers(GlobeEngine engine, Settings settings) {
+        this.engine = engine;
+        this.settings = settings;
+    }
+
+    public boolean available() {
+        return engine != null;
+    }
+
+    public void addListener(Runnable r) {
+        listeners.add(r);
+    }
+
+    public List<Layer> layers() {
+        return List.copyOf(layers);
+    }
+
+    /** New globes start showing every layer at full opacity. */
+    public void attach(GlobePane globe) {
+        globes.add(globe);
+        for (Layer l : layers) {
+            l.opacity.put(globe.view().id(), 1f);
+            globe.view().setLayerOpacity(l.id, 1f);
+        }
+        fire();
+    }
+
+    public void detach(GlobePane globe) {
+        globes.remove(globe);
+        fire();
+    }
+
+    public boolean has(String key) {
+        return layers.stream().anyMatch(l -> l.key.equals(key));
+    }
+
+    /** Adds a catalogue entry, unless it needs a key that is not set. Returns false when skipped. */
+    public boolean addCatalog(String id) {
+        if (engine == null || has(id)) {
+            return false;
+        }
+        MapCatalog.Entry e = MapCatalog.entry(id);
+        if (e.keySetting() != null && settings.get(e.keySetting(), "").isBlank()) {
+            return false;
+        }
+        switch (e.kind()) {
+            case IMAGERY, OVERLAY -> add(id, e.name(), engine.addImagery(MapCatalog.imagery(id, settings)), true);
+            case MODELS -> add(id, e.name(), engine.addTileset(MapCatalog.tileset(id, settings)), false);
+            case SURFACE -> setSurface(id);
+        }
+        return true;
+    }
+
+    public void addCustom(ImagerySource src) {
+        if (engine != null) {
+            add("custom:" + src.name() + ":" + System.nanoTime(), src.name(), engine.addImagery(src), true);
+        }
+    }
+
+    public void addCustomTileset(TilesetSource src) {
+        if (engine != null) {
+            add("custom3d:" + src.name() + ":" + System.nanoTime(), src.name(), engine.addTileset(src), false);
+        }
+    }
+
+    private void add(String key, String name, LayerId id, boolean imagery) {
+        Layer l = new Layer(key, name, id, imagery);
+        layers.add(l);
+        for (GlobePane g : globes) {
+            l.opacity.put(g.view().id(), 1f);
+        }
+        fire();
+    }
+
+    public void remove(Layer l) {
+        layers.remove(l);
+        if (l.imagery) {
+            engine.removeImagery(l.id);
+        } else {
+            engine.removeTileset(l.id);
+        }
+        fire();
+    }
+
+    /** Moves an imagery layer up (toward the top of the draw order) or down. */
+    public void move(Layer l, int delta) {
+        int i = layers.indexOf(l);
+        int j = Math.max(0, Math.min(layers.size() - 1, i + delta));
+        if (i < 0 || i == j) {
+            return;
+        }
+        layers.remove(i);
+        layers.add(j, l);
+        engine.orderImagery(layers.stream().filter(x -> x.imagery).map(x -> x.id).toList());
+        fire();
+    }
+
+    public float opacity(Layer l, GlobePane g) {
+        return l.opacity.getOrDefault(g.view().id(), 1f);
+    }
+
+    public void setOpacity(Layer l, GlobePane g, float a) {
+        l.opacity.put(g.view().id(), a);
+        g.view().setLayerOpacity(l.id, a);
+        fire();
+    }
+
+    public String surface() {
+        return surface;
+    }
+
+    public void setSurface(String id) {
+        if (engine == null) {
+            return;
+        }
+        if ("ellipsoid".equals(id)) {
+            engine.setSurface(new TilesetSource.Ellipsoid("Ellipsoid"));
+        } else {
+            engine.setSurface(MapCatalog.tileset(id, settings));
+        }
+        surface = id;
+        fire();
+    }
+
+    public List<GlobePane> globes() {
+        return List.copyOf(globes);
+    }
+
+    private void fire() {
+        listeners.forEach(Runnable::run);
+    }
+}
