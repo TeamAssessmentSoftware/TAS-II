@@ -121,7 +121,7 @@ public final class PaneKit {
         public void setOpen(boolean o) {
             open = o;
             body.setVisible(o);
-            chevron.setIcon(Icons.get(o ? "keyboard_arrow_up" : "keyboard_arrow_down", 16, Theme.palette().onAccent()));
+            chevron.setIcon(Icons.get(o ? "keyboard_double_arrow_up" : "keyboard_double_arrow_down", 16, Theme.palette().onAccent()));
             revalidate();
         }
 
@@ -131,8 +131,84 @@ public final class PaneKit {
         }
     }
 
+    public static final String LATER = "Not built yet: arrives in a later phase (docs/TAKX-PARITY.md)";
+
+    /**
+     * Makes the buttons along the top of a pane, like Maps' Add, Delete, Go To and Properties.
+     * With a label the icon sits over the text, as TAKX draws them; a null action greys the button
+     * and its tooltip says the feature is still to come.
+     */
+    public static JButton tool(String icon, String label, String tip, Runnable action) {
+        JButton b = new JButton(label, Icons.get(icon, label == null ? 18 : 22));
+        b.setToolTipText(action == null ? tip + ". " + LATER : tip);
+        b.putClientProperty(com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE,
+            com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
+        b.setFocusable(false);
+        if (label != null) {
+            b.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
+            b.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
+            b.setFont(b.getFont().deriveFont(12f));
+        }
+        if (action == null) {
+            b.setEnabled(false);
+        } else {
+            b.addActionListener(e -> action.run());
+        }
+        return b;
+    }
+
+    public static JPanel toolbar(JComponent... parts) {
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
+        p.setOpaque(false);
+        for (JComponent c : parts) {
+            p.add(c);
+        }
+        p.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return p;
+    }
+
+    /** Builds the column-headed tables TAKX panes list things in (Routes, Files, Media); starts empty. */
+    public static JScrollPane table(String... columns) {
+        javax.swing.JTable t = new javax.swing.JTable(new javax.swing.table.DefaultTableModel(columns, 0));
+        t.setFillsViewportHeight(true);
+        JScrollPane s = new JScrollPane(t);
+        s.setBorder(BorderFactory.createLineBorder(Theme.palette().line()));
+        s.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return s;
+    }
+
+    /** Lays out a whole pane: its toolbar (if any) across the top and its main content filling the rest. */
+    public static JPanel pane(JComponent top, JComponent centre) {
+        // a plain column of rows sits at the top; tables and scroll panes fill the pane
+        if (centre instanceof JPanel col && col.getLayout() instanceof javax.swing.BoxLayout) {
+            JPanel holder = new JPanel(new BorderLayout());
+            holder.setOpaque(false);
+            holder.add(col, BorderLayout.NORTH);
+            centre = holder;
+        }
+        JPanel p = new JPanel(new BorderLayout());
+        p.setBackground(Theme.palette().background());
+        p.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+        if (top != null) {
+            p.add(top, BorderLayout.NORTH);
+        }
+        if (centre != null) {
+            p.add(centre, BorderLayout.CENTER);
+        }
+        return p;
+    }
+
+    /**
+     * One line of controls in a pane. Its height is capped at what it needs, so a column of rows packs
+     * at the top of the pane instead of spreading over its whole height.
+     */
     public static JPanel row(JComponent... parts) {
-        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2)) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
         p.setOpaque(false);
         for (JComponent c : parts) {
             p.add(c);
