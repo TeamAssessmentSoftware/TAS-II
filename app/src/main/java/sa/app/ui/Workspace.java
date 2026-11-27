@@ -158,7 +158,7 @@ public final class Workspace extends JPanel {
     private void activate(Holder h) {
         active = h;
         for (Holder g : globes) {
-            g.setActive(g == h && globes.size() > 1);
+            g.setActive(g == h);
         }
         fire();
     }
