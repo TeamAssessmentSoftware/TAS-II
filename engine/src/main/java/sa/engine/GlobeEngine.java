@@ -386,6 +386,10 @@ public final class GlobeEngine implements AutoCloseable {
             v.lastRender = System.currentTimeMillis();
             v.publish(cam, loading);
         }
+        if (LOG.isDebugEnabled()) {
+            LOG.debug("frame: {} layers={} pending={}", store.stats(),
+                imagery.values().stream().map(l -> l.overlayId).toList(), pending.values());
+        }
     }
 
     private void drainEvents() {
