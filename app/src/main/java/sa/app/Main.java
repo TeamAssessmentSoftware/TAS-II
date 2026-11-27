@@ -61,9 +61,11 @@ public final class Main {
             settings.get(Settings.TEAM, "Cyan"), settings.get(Settings.ROLE, "Team Member"));
         MapItemStore store = new MapItemStore();
         Comms comms = new Comms(self, store);
-        Workspace workspace = new Workspace(engine, failure, store, self, new sa.app.model.Drawings());
+        sa.app.model.Drawings drawings = new sa.app.model.Drawings();
+        Workspace workspace = new Workspace(engine, failure, store, self, drawings);
         MapLayers layers = new MapLayers(engine, settings);
-        AppContext app = new AppContext(settings, self, store, comms, engine, layers, workspace, new DockManager());
+        AppContext app = new AppContext(settings, self, store, comms, engine, layers, workspace, new DockManager(),
+            drawings);
         if (engine != null) {
             engine.addErrorListener(app::notify);
         }
