@@ -28,6 +28,7 @@
 #include <CesiumGltf/AccessorView.h>
 #include <CesiumGltf/Model.h>
 #include <CesiumGltfContent/GltfUtilities.h>
+#include <CesiumRasterOverlays/AzureMapsRasterOverlay.h>
 #include <CesiumRasterOverlays/BingMapsRasterOverlay.h>
 #include <CesiumRasterOverlays/GoogleMapTilesRasterOverlay.h>
 #include <CesiumRasterOverlays/IonRasterOverlay.h>
@@ -746,9 +747,22 @@ SA_API int32_t sa_tileset_add_overlay(sa_tileset* ts, const sa_overlay_desc* d) 
             overlay = new BingMapsRasterOverlay(name, d->url ? d->url : "https://dev.virtualearth.net", str(d->key),
                 d->layer ? d->layer : BingMapsStyle::AERIAL, "", ro);
             break;
-        case SA_OVERLAY_ION:
-            overlay = new IonRasterOverlay(name, d->ion_asset_id, str(d->key), ro);
+        case SA_OVERLAY_ION: {
+            auto ion = new IonRasterOverlay(name, d->ion_asset_id, str(d->key), ro);
+            // ion's Google assets take options such as {"mapType":"roadmap"}
+            if (d->style && *d->style) {
+                ion->setAssetOptions(std::string(d->style));
+            }
+            overlay = ion;
             break;
+        }
+        case SA_OVERLAY_AZURE: {
+            AzureMapsSessionParameters p;
+            p.key = str(d->key);
+            if (d->layer) p.tilesetId = d->layer;
+            overlay = new AzureMapsRasterOverlay(name, p, ro);
+            break;
+        }
         case SA_OVERLAY_GOOGLE_2D: {
             GoogleMapTilesNewSessionParameters p;
             p.key = str(d->key);
