@@ -1,0 +1,197 @@
+package sa.app.panes;
+
+import java.awt.BorderLayout;
+import java.awt.CardLayout;
+import java.awt.Cursor;
+import java.awt.Font;
+import java.awt.GridBagConstraints;
+import java.awt.GridBagLayout;
+import java.awt.Insets;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import javax.swing.BorderFactory;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
+import javax.swing.JPasswordField;
+import javax.swing.JTextField;
+import sa.app.AppContext;
+import sa.app.Settings;
+import sa.app.model.Self;
+import sa.app.ui.Icons;
+import sa.app.ui.Palette;
+import sa.app.ui.PaneKit;
+import sa.app.ui.Theme;
+
+/**
+ * The Settings pane, docked as in TAKX: a list of preference pages, each opening in place with a
+ * back arrow. Changes save as soon as Save is pressed on a page.
+ */
+public final class SettingsPane {
+
+    private record Page(String title, String blurb, String icon, JComponent body) {
+    }
+
+    private SettingsPane() {
+    }
+
+    public static JComponent create(AppContext app) {
+        CardLayout cards = new CardLayout();
+        JPanel deck = new JPanel(cards);
+        JLabel heading = new JLabel("Preferences");
+        heading.setFont(heading.getFont().deriveFont(Font.PLAIN, 18f));
+        JButton back = new JButton(Icons.get("arrow_back", 16));
+        back.setEnabled(false);
+        back.addActionListener(e -> {
+            cards.show(deck, "list");
+            heading.setText("Preferences");
+            back.setEnabled(false);
+        });
+
+        Page[] pages = {
+            new Page("My Preferences", "Adjust how this device is seen on the network", "person", myPreferences(app)),
+            new Page("Display Preferences", "Adjust settings controlling the visual look & feel and data display",
+                "desktop_windows", displayPreferences(app)),
+            new Page("Network Preferences", "Adjust network parameters", "lan", networkPreferences(app)),
+            new Page("Tool Preferences", "Adjust preferences related to tools and plugins, including map service keys",
+                "build", toolPreferences(app)),
+            new Page("Control Preferences", "Adjust control options", "settings", later()),
+            new Page("File & Directory Preferences", "Adjust file associations and directory locations", "folder",
+                later()),
+            new Page("Track Preferences", "Adjust how trails and tracks are recorded and displayed", "timeline",
+                later()),
+            new Page("Device Track Preferences", "Adjust device track styling options", "conversion_path", later()),
+        };
+        PaneKit.Stack list = new PaneKit.Stack();
+        for (Page p : pages) {
+            deck.add(p.body(), p.title());
+            list.add(entry(p, () -> {
+                cards.show(deck, p.title());
+                heading.setText(p.title());
+                back.setEnabled(true);
+            }));
+        }
+        deck.add(list.scroller(), "list");
+        cards.show(deck, "list");
+
+        JPanel top = PaneKit.row(back, heading);
+        return PaneKit.pane(top, deck);
+    }
+
+    // one line of the page list: icon, bold title and a one-line description, as TAKX lists them
+    private static JComponent entry(Page p, Runnable open) {
+        JPanel row = new JPanel(new BorderLayout(8, 0));
+        row.setOpaque(false);
+        row.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.palette().line()),
+            BorderFactory.createEmptyBorder(6, 4, 6, 4)));
+        row.add(new JLabel(Icons.get(p.icon(), 26)), BorderLayout.WEST);
+        JLabel text = new JLabel("<html><b>" + p.title() + "</b><br>" + p.blurb() + "</html>");
+        row.add(text, BorderLayout.CENTER);
+        row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        row.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                open.run();
+            }
+        });
+        return row;
+    }
+
+    private static JComponent myPreferences(AppContext app) {
+        Settings s = app.settings;
+        JTextField callsign = new JTextField(s.get(Settings.CALLSIGN, ""), 16);
+        JComboBox<String> team = new JComboBox<>(Self.TEAMS.toArray(String[]::new));
+        team.setSelectedItem(s.get(Settings.TEAM, "Cyan"));
+        JComboBox<String> role = new JComboBox<>(Self.ROLES.toArray(String[]::new));
+        role.setSelectedItem(s.get(Settings.ROLE, "Team Member"));
+        JLabel saved = new JLabel(" ");
+        JButton save = new JButton("Save");
+        save.addActionListener(e -> {
+            String cs = callsign.getText().trim();
+            if (cs.isEmpty()) {
+                saved.setText("A callsign is needed.");
+                return;
+            }
+            s.set(Settings.CALLSIGN, cs);
+            s.set(Settings.TEAM, (String) team.getSelectedItem());
+            s.set(Settings.ROLE, (String) role.getSelectedItem());
+            app.self.setIdentity(cs, (String) team.getSelectedItem(), (String) role.getSelectedItem());
+            saved.setText("Saved.");
+        });
+        return form(new String[] {"Callsign", "Team", "Role", ""}, callsign, team, role, PaneKit.row(save, saved));
+    }
+
+    private static JComponent displayPreferences(AppContext app) {
+        Settings s = app.settings;
+        JComboBox<String> theme = new JComboBox<>(new String[] {Palette.TAKX.name(), Palette.TAS_BLUE.name()});
+        theme.setSelectedItem(s.get(Settings.THEME, Palette.TAKX.name()));
+        JLabel saved = new JLabel(" ");
+        JButton save = new JButton("Save");
+        save.addActionListener(e -> {
+            s.set(Settings.THEME, (String) theme.getSelectedItem());
+            saved.setText("Saved. The theme applies at the next start.");
+        });
+        return form(new String[] {"Theme", ""}, theme, PaneKit.row(save, saved));
+    }
+
+    private static JComponent networkPreferences(AppContext app) {
+        JCheckBox mesh = new JCheckBox("Mesh SA on the local network (239.2.3.1:6969)",
+            app.settings.getBool(Settings.MESH_ENABLED, true));
+        mesh.addActionListener(e -> {
+            app.comms.setMeshEnabled(mesh.isSelected());
+            app.settings.set(Settings.MESH_ENABLED, Boolean.toString(mesh.isSelected()));
+        });
+        String ifaces = System.getProperty("sa.mesh.interfaces", "");
+        return form(new String[] {"", "Interfaces"}, mesh,
+            new JLabel(ifaces.isBlank() ? "every interface that is up" : ifaces));
+    }
+
+    private static JComponent toolPreferences(AppContext app) {
+        Settings s = app.settings;
+        JPasswordField google = new JPasswordField(s.get(Settings.GOOGLE_KEY, ""), 22);
+        JPasswordField bing = new JPasswordField(s.get(Settings.BING_KEY, ""), 22);
+        JPasswordField ion = new JPasswordField(s.get(Settings.ION_TOKEN, ""), 22);
+        JLabel saved = new JLabel(" ");
+        JButton save = new JButton("Save");
+        save.addActionListener(e -> {
+            s.set(Settings.GOOGLE_KEY, new String(google.getPassword()).trim());
+            s.set(Settings.BING_KEY, new String(bing.getPassword()).trim());
+            s.set(Settings.ION_TOKEN, new String(ion.getPassword()).trim());
+            saved.setText("Saved. Keyed layers are now available under Maps.");
+        });
+        return form(new String[] {"Google Maps Platform", "Bing Maps", "Cesium ion token", "", ""}, google, bing, ion,
+            PaneKit.hint("Map service keys are stored in your settings file, readable by your account only."),
+            PaneKit.row(save, saved));
+    }
+
+    private static JComponent later() {
+        return PaneKit.pane(null, PaneKit.hint(PaneKit.LATER));
+    }
+
+    // label-and-field grid used by every preference page
+    private static JComponent form(String[] labels, JComponent... fields) {
+        JPanel f = new JPanel(new GridBagLayout());
+        f.setOpaque(false);
+        for (int i = 0; i < fields.length; i++) {
+            GridBagConstraints c = new GridBagConstraints();
+            c.gridy = i;
+            c.gridx = 0;
+            c.anchor = GridBagConstraints.WEST;
+            c.insets = new Insets(3, 0, 3, 8);
+            f.add(new JLabel(labels[i]), c);
+            c.gridx = 1;
+            c.weightx = 1;
+            c.fill = GridBagConstraints.HORIZONTAL;
+            f.add(fields[i], c);
+        }
+        JPanel wrap = new JPanel(new BorderLayout());
+        wrap.setOpaque(false);
+        wrap.setBorder(BorderFactory.createEmptyBorder(8, 6, 8, 6));
+        wrap.add(f, BorderLayout.NORTH);
+        return wrap;
+    }
+}
