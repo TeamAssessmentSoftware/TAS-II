@@ -45,7 +45,19 @@ public sealed interface ImagerySource {
         }
     }
 
-    record Ion(String name, long assetId, String token) implements ImagerySource {
+    /** A Cesium ion imagery asset; options is the asset's JSON options, such as {"mapType":"roadmap"}, or null. */
+    record Ion(String name, long assetId, String token, String options) implements ImagerySource {
+        public Map<String, String> headers() {
+            return Map.of();
+        }
+
+        public int refreshSeconds() {
+            return 0;
+        }
+    }
+
+    /** Azure Maps with your own subscription key; tilesetId is e.g. microsoft.imagery or microsoft.base.road. */
+    record Azure(String name, String key, String tilesetId) implements ImagerySource {
         public Map<String, String> headers() {
             return Map.of();
         }
