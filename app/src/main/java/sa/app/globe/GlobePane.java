@@ -131,6 +131,7 @@ public final class GlobePane extends JComponent {
         }
         store.addListener((item, removed) -> repaint());
         drawings.addListener(this::repaint);
+        Widgets.addListener(this::repaint);
         self.addListener(() -> SwingUtilities.invokeLater(this::repaint));
         Mouse m = new Mouse();
         addMouseListener(m);
@@ -227,18 +228,24 @@ public final class GlobePane extends JComponent {
             }
             drawShapes(g, f.camera());
             drawItems(g, f.camera());
-            drawScale(g, f.camera());
+            if (Widgets.on(Widgets.Widget.MAP_SCALE)) {
+                drawScale(g, f.camera());
+            }
         } else {
             g.setColor(Theme.palette().textDim());
             g.setFont(getFont().deriveFont(14f));
             String msg = failure != null ? "Globe unavailable: " + failure : "Loading Globe";
             centred(g, msg, getWidth() / 2, getHeight() / 2);
         }
-        drawReadout(g);
+        if (Widgets.on(Widgets.Widget.CURSOR_READOUT)) {
+            drawReadout(g);
+        }
         if (view != null) {
             drawNav(g);
         }
-        drawPositionOverlay(g);
+        if (Widgets.on(Widgets.Widget.POSITION_OVERLAY)) {
+            drawPositionOverlay(g);
+        }
         if (banner != null) {
             drawBanner(g, banner);
         }
@@ -356,7 +363,7 @@ public final class GlobePane extends JComponent {
             hits.add(new Hit(new Rectangle((int) x - 18, (int) y - 18, 36, 36), item.uid()));
         }
         GeoPoint me = self.position();
-        if (me != null) {
+        if (me != null && Widgets.on(Widgets.Widget.SELF_LOCATION)) {
             cam.project(me.withHeight(0)).ifPresent(pt -> {
                 Path2D.Double arrow = new Path2D.Double();
                 arrow.moveTo(pt.x, pt.y - 13);
@@ -388,6 +395,9 @@ public final class GlobePane extends JComponent {
         Color fg = Color.WHITE;
         Color bg = new Color(60, 60, 60, 200);
         Rectangle compass = navCompass();
+        if (!Widgets.on(Widgets.Widget.COMPASS) && !Widgets.on(Widgets.Widget.NAVIGATION)) {
+            return;
+        }
         g.setColor(bg);
         g.fill(new Ellipse2D.Double(compass.x, compass.y, compass.width, compass.height));
         double heading = view.camera().heading();
@@ -420,14 +430,19 @@ public final class GlobePane extends JComponent {
         // tilt dial: shows how far from straight down the camera looks
         Rectangle dial = navDial();
         double tilt = 90 + view.camera().pitch();
+        // a quarter circle pivoting on its bottom left corner; the red tick sits at the camera's angle
+        int r = dial.width;
+        int ax = dial.x - r;
+        int ay = dial.y;
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(3));
-        g.drawArc(dial.x, dial.y, dial.width * 2, dial.height * 2, 90, -90);
+        g.drawArc(ax, ay, 2 * r, 2 * r, 0, 90);
         g.setColor(Theme.palette().alert());
-        g.drawArc(dial.x, dial.y, dial.width * 2, dial.height * 2, 90, (int) Math.round(-90 * (1 - tilt / 90)));
+        double down = 90 - tilt;
+        g.drawArc(ax, ay, 2 * r, 2 * r, (int) Math.round(down) - 12, 24);
         g.setColor(Color.WHITE);
         g.setFont(getFont().deriveFont(Font.BOLD, 11f));
-        g.drawString(String.format(Locale.ROOT, "%.0f°", 90 - tilt), dial.x + 2, dial.y + dial.height + 4);
+        g.drawString(String.format(Locale.ROOT, "%.0f°", down), dial.x + 1, dial.y + r - 2);
 
         // tilt slider: a cone, wider at the bottom; the knob shows the tilt
         Rectangle s = navSlider();
