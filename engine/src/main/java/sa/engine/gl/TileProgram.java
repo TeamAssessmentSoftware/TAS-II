@@ -55,7 +55,7 @@ final class TileProgram implements AutoCloseable {
         }
         """;
 
-    // rasters come in rows north first while their uvs grow northward, hence 1 - v
+    // raster rows run north first while overlay uvs grow northward, hence 1 - v
     private static final String FRAGMENT = """
         #version 410 core
         in vec2 v_uv0;
