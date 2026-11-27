@@ -57,7 +57,10 @@ public final class PropertiesPane {
             grid.removeAll();
             MapItem item = app.store.selected().orElse(null);
             if (item == null) {
-                grid.add(PaneKit.hint("Select an item on the map or in Overlays."));
+                // TAKX's empty state: a warning sign and "Nothing Selected"
+                JLabel none = new JLabel("Nothing Selected", sa.app.ui.Icons.get("warning", 16), JLabel.LEFT);
+                none.setFont(none.getFont().deriveFont(java.awt.Font.BOLD));
+                grid.add(none);
                 raw.setText("");
                 delete.setVisible(false);
             } else {
