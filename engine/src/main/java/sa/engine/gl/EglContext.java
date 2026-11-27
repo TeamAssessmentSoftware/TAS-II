@@ -5,7 +5,7 @@ import org.lwjgl.PointerBuffer;
 import org.lwjgl.egl.EGL;
 import org.lwjgl.egl.EGL10;
 import org.lwjgl.egl.EGL12;
-import org.lwjgl.egl.EGL15;
+import org.lwjgl.egl.EXTPlatformBase;
 import org.lwjgl.egl.EGLCapabilities;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
@@ -50,8 +50,9 @@ final class EglContext implements GlContext {
         String platform = "default";
         long dpy = 0;
         String clientExt = EGL10.eglQueryString(0L, EGL_EXTENSIONS);
-        if (client.EGL15 && clientExt != null && clientExt.contains("EGL_MESA_platform_surfaceless")) {
-            dpy = EGL15.eglGetPlatformDisplay(EGL_PLATFORM_SURFACELESS_MESA, 0L, (PointerBuffer) null);
+        // surfaceless needs no X or Wayland display at all, so it works headless and under any compositor
+        if (client.EGL_EXT_platform_base && clientExt != null && clientExt.contains("EGL_MESA_platform_surfaceless")) {
+            dpy = EXTPlatformBase.eglGetPlatformDisplayEXT(EGL_PLATFORM_SURFACELESS_MESA, 0L, (IntBuffer) null);
             platform = "surfaceless";
         }
         try (MemoryStack stack = MemoryStack.stackPush()) {
