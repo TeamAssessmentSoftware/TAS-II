@@ -126,6 +126,17 @@ public final class MeshTransport implements AutoCloseable {
 
     static List<NetworkInterface> usableInterfaces() throws SocketException {
         List<NetworkInterface> out = new ArrayList<>();
+        // -Dsa.mesh.interfaces=eth0,wlan0 picks interfaces by name, as a radio or test setup may need
+        String chosen = System.getProperty("sa.mesh.interfaces", "").trim();
+        if (!chosen.isEmpty()) {
+            for (String name : chosen.split(",")) {
+                NetworkInterface nic = NetworkInterface.getByName(name.trim());
+                if (nic != null && nic.isUp()) {
+                    out.add(nic);
+                }
+            }
+            return out;
+        }
         for (NetworkInterface nic : Collections.list(NetworkInterface.getNetworkInterfaces())) {
             if (nic.isUp() && nic.supportsMulticast() && !nic.isLoopback() && !nic.isPointToPoint()
                 && nic.getInetAddresses().hasMoreElements()) {
