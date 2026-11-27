@@ -34,6 +34,7 @@ public final class Workspace extends JPanel {
     private final String failure;
     private final MapItemStore store;
     private final Self self;
+    private final sa.app.model.Drawings drawings;
     private final List<Holder> globes = new ArrayList<>();
     private final List<Consumer<GlobePane>> created = new CopyOnWriteArrayList<>();
     private final List<Runnable> changed = new CopyOnWriteArrayList<>();
@@ -42,12 +43,13 @@ public final class Workspace extends JPanel {
     private boolean linked;
     private boolean syncing;
 
-    public Workspace(GlobeEngine engine, String failure, MapItemStore store, Self self) {
+    public Workspace(GlobeEngine engine, String failure, MapItemStore store, Self self, sa.app.model.Drawings drawings) {
         super(new BorderLayout());
         this.engine = engine;
         this.failure = failure;
         this.store = store;
         this.self = self;
+        this.drawings = drawings;
         setBackground(Theme.palette().chrome());
     }
 
@@ -70,7 +72,7 @@ public final class Workspace extends JPanel {
             : active.pane.controller() == null ? CameraState.lookingDown(39.5, -98.35, 9_000_000)
             : active.pane.controller().state();
         GlobeView view = engine == null ? null : engine.createView(start);
-        GlobePane pane = new GlobePane(view, failure, store, self);
+        GlobePane pane = new GlobePane(view, failure, store, self, drawings);
         Holder h = new Holder(globes.size() + 1, pane);
         globes.add(h);
         if (pane.controller() != null) {
@@ -188,19 +190,27 @@ public final class Workspace extends JPanel {
         final GlobePane pane;
         private final JLabel title = new JLabel();
         private final JPanel bar = new JPanel(new BorderLayout());
+        private final JPanel tab = new JPanel(new FlowLayout(FlowLayout.LEFT, 6, 0));
+        private JLabel closeLabel;
         private int number;
 
         Holder(int number, GlobePane pane) {
             super(new BorderLayout());
             this.pane = pane;
             Palette p = Theme.palette();
-            bar.setBackground(p.backgroundLighter());
-            bar.setBorder(BorderFactory.createEmptyBorder(2, 8, 2, 4));
-            title.setFont(title.getFont().deriveFont(Font.BOLD, 12f));
-            bar.add(title, BorderLayout.WEST);
+            // a sand tab on a dark strip, as TAKX heads each globe
+            bar.setBackground(p.chrome());
+            bar.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 4));
+            tab.setBackground(p.accent());
+            tab.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 8));
+            title.setFont(title.getFont().deriveFont(Font.PLAIN, 12f));
+            title.setForeground(p.onAccent());
+            title.setIcon(Icons.get("public", 14, p.onAccent()));
+            tab.add(title);
+            bar.add(tab, BorderLayout.WEST);
             JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
             right.setOpaque(false);
-            JLabel close = new JLabel(Icons.get("close", 14, p.textDim()));
+            JLabel close = new JLabel(Icons.get("close", 13, p.onAccent()));
             close.setToolTipText("Close this globe");
             close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             close.addMouseListener(new MouseAdapter() {
@@ -209,7 +219,7 @@ public final class Workspace extends JPanel {
                     closeGlobe(pane);
                 }
             });
-            right.add(close);
+            tab.add(close);
             bar.add(right, BorderLayout.EAST);
             bar.addMouseListener(new MouseAdapter() {
                 @Override
@@ -219,21 +229,17 @@ public final class Workspace extends JPanel {
             });
             add(bar, BorderLayout.NORTH);
             add(pane, BorderLayout.CENTER);
+            closeLabel = close;
             setNumber(number);
-            close.setVisible(number > 1);
         }
 
         void setNumber(int n) {
             number = n;
-            title.setText("Globe " + n);
-            JComponent close = (JComponent) ((JPanel) bar.getComponent(1)).getComponent(0);
-            close.setVisible(n > 1);
+            title.setText(n == 1 ? "Primary Globe" : "Globe: " + n);
+            closeLabel.setVisible(n > 1);
         }
 
         void setActive(boolean on) {
-            Palette p = Theme.palette();
-            bar.setBackground(on ? p.accent() : p.backgroundLighter());
-            title.setForeground(on ? p.onAccent() : p.text());
             pane.setActive(on);
         }
     }
