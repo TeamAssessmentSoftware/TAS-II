@@ -11,6 +11,7 @@ dependencies {
     implementation(libs.flatlaf.extras)
     implementation(libs.jsvg)
     implementation(libs.slf4j.api)
+    implementation(libs.gson)
     runtimeOnly(libs.slf4j.simple)
     testImplementation(libs.archunit)
 }
