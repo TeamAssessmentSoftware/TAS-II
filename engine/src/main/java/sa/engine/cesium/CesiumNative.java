@@ -264,7 +264,7 @@ public final class CesiumNative implements AutoCloseable {
             put(call, d, 16, headerLines(src.headers()));
             switch (src) {
                 case ImagerySource.UrlTemplate u -> {
-                    put(call, d, 8, u.url());
+                    put(call, d, 8, toCesiumTemplate(u.url()));
                     put(call, d, 64, u.credit());
                     ints(d, 1, u.minLevel(), u.maxLevel(), u.tileSize(), u.geographic());
                 }
@@ -408,6 +408,14 @@ public final class CesiumNative implements AutoCloseable {
         } catch (Throwable t) {
             return "(no message: " + t + ")";
         }
+    }
+
+    /**
+     * We take XYZ placeholders as everyone writes them: {y} counts rows from the north, {-y} from the
+     * south. Cesium's {y} counts from the south and {reverseY} from the north.
+     */
+    static String toCesiumTemplate(String url) {
+        return url.replace("{-y}", "\u0000").replace("{y}", "{reverseY}").replace("\u0000", "{y}");
     }
 
     private static MemorySegment seg(long address) {
