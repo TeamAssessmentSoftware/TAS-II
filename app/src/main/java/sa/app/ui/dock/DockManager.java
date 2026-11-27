@@ -1,6 +1,5 @@
 package sa.app.ui.dock;
 
-import java.awt.BasicStroke;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Cursor;
@@ -16,8 +15,10 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.BiConsumer;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
@@ -31,8 +32,9 @@ import sa.app.ui.Palette;
 import sa.app.ui.Theme;
 
 /**
- * Left and right docks. Every registered pane has a flap on its edge; open panes share the dock
- * with a sand title tab each, as TAKX shows them.
+ * Left, right and bottom docks, behaving as TAKX's do: open panes sit in a sand frame with a tab
+ * each; a pane that has been opened keeps a flap on its edge; minimising leaves the flap, the tab's
+ * close button removes it.
  */
 public final class DockManager {
 
@@ -42,17 +44,25 @@ public final class DockManager {
     private final List<BiConsumer<String, Boolean>> listeners = new ArrayList<>();
 
     public DockManager() {
-        sides.put(Pane.Side.LEFT, new SideDock(Pane.Side.LEFT));
-        sides.put(Pane.Side.RIGHT, new SideDock(Pane.Side.RIGHT));
+        for (Pane.Side s : Pane.Side.values()) {
+            sides.put(s, new SideDock(s));
+        }
     }
 
     public JComponent side(Pane.Side side) {
         return sides.get(side);
     }
 
-    public void register(Pane pane) {
+    /** {@code flap} shows the pane's flap before it is first opened, as TAKX does for Overlays and Maps. */
+    public void register(Pane pane, boolean flap) {
         panes.put(pane.id(), pane);
-        sides.get(pane.side()).addFlap(pane);
+        if (flap) {
+            sides.get(pane.side()).pin(pane.id());
+        }
+    }
+
+    public void register(Pane pane) {
+        register(pane, false);
     }
 
     public void addListener(BiConsumer<String, Boolean> l) {
@@ -64,67 +74,140 @@ public final class DockManager {
         return p != null && sides.get(p.side()).open.contains(id);
     }
 
+    /** The ribbon's toggle: opens, or minimises to the flap. */
     public void toggle(String id) {
         setOpen(id, !isOpen(id));
     }
 
     public void setOpen(String id, boolean open) {
-        Pane p = panes.get(id);
-        if (p == null) {
-            throw new IllegalArgumentException("no pane " + id);
-        }
+        Pane p = pane(id);
         SideDock dock = sides.get(p.side());
         if (open) {
+            dock.pin(id);
             dock.open(p, built.computeIfAbsent(id, k -> p.content().get()));
         } else {
-            dock.close(id);
+            dock.minimise(id);
         }
         listeners.forEach(l -> l.accept(id, open));
     }
 
-    public List<String> openPanes() {
-        List<String> out = new ArrayList<>();
-        sides.values().forEach(s -> out.addAll(s.open));
-        return out;
+    /** Closes the pane and takes its flap away. */
+    public void close(String id) {
+        Pane p = pane(id);
+        SideDock dock = sides.get(p.side());
+        dock.minimise(id);
+        dock.unpin(id);
+        listeners.forEach(l -> l.accept(id, false));
+    }
+
+    private Pane pane(String id) {
+        Pane p = panes.get(id);
+        if (p == null) {
+            throw new IllegalArgumentException("no pane " + id);
+        }
+        return p;
     }
 
     private final class SideDock extends JPanel {
         private final Pane.Side side;
         private final JPanel flaps = new JPanel();
-        private final JPanel host = new JPanel(new BorderLayout());
-        private final JPanel titles = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        private final JPanel frame = new JPanel(new BorderLayout());
+        private final JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
         private final JPanel body = new JPanel(new CardLayout());
+        private final Set<String> pinned = new LinkedHashSet<>();
         private final List<String> open = new ArrayList<>();
-        private final Map<String, Flap> flapById = new HashMap<>();
         private String shown;
-        private int width = 330;
+        private int size;
 
         SideDock(Pane.Side side) {
             super(new BorderLayout());
             this.side = side;
+            this.size = side == Pane.Side.BOTTOM ? 220 : 340;
             Palette p = Theme.palette();
             setBackground(p.chrome());
-            flaps.setLayout(new BoxLayout(flaps, BoxLayout.Y_AXIS));
+            boolean vertical = side != Pane.Side.BOTTOM;
+            flaps.setLayout(new BoxLayout(flaps, vertical ? BoxLayout.Y_AXIS : BoxLayout.X_AXIS));
             flaps.setBackground(p.chrome());
             flaps.setBorder(BorderFactory.createEmptyBorder(2, 1, 2, 1));
-            titles.setBackground(p.chrome());
-            host.setBackground(p.background());
-            host.add(titles, BorderLayout.NORTH);
-            host.add(body, BorderLayout.CENTER);
+
+            JPanel header = new JPanel(new BorderLayout());
+            header.setBackground(p.chrome());
+            tabs.setOpaque(false);
+            header.add(tabs, BorderLayout.CENTER);
+            JPanel windowButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 2));
+            windowButtons.setOpaque(false);
+            windowButtons.add(windowButton("open_in_new", "Float (not available yet)", null));
+            windowButtons.add(windowButton("minimize", "Minimise", () -> {
+                if (shown != null) {
+                    setOpen(shown, false);
+                }
+            }));
+            windowButtons.add(windowButton("crop_square", "Maximise (not available yet)", null));
+            header.add(windowButtons, BorderLayout.EAST);
+            frame.add(header, BorderLayout.NORTH);
+            JPanel bordered = new JPanel(new BorderLayout());
+            bordered.setBorder(BorderFactory.createLineBorder(p.accent(), 1));
+            bordered.setBackground(p.background());
+            bordered.add(body, BorderLayout.CENTER);
+            frame.add(bordered, BorderLayout.CENTER);
+            frame.setVisible(false);
+
             JComponent grip = new Grip();
-            JPanel hostWithGrip = new JPanel(new BorderLayout());
-            hostWithGrip.add(host, BorderLayout.CENTER);
-            hostWithGrip.add(grip, side == Pane.Side.LEFT ? BorderLayout.EAST : BorderLayout.WEST);
-            add(flaps, side == Pane.Side.LEFT ? BorderLayout.WEST : BorderLayout.EAST);
-            add(hostWithGrip, BorderLayout.CENTER);
-            hostWithGrip.setVisible(false);
+            JPanel host = new JPanel(new BorderLayout());
+            host.add(frame, BorderLayout.CENTER);
+            switch (side) {
+                case LEFT -> {
+                    host.add(grip, BorderLayout.EAST);
+                    add(flaps, BorderLayout.WEST);
+                }
+                case RIGHT -> {
+                    host.add(grip, BorderLayout.WEST);
+                    add(flaps, BorderLayout.EAST);
+                }
+                case BOTTOM -> {
+                    host.add(grip, BorderLayout.NORTH);
+                    add(flaps, BorderLayout.SOUTH);
+                }
+            }
+            add(host, BorderLayout.CENTER);
         }
 
-        void addFlap(Pane p) {
-            Flap f = new Flap(p);
-            flapById.put(p.id(), f);
-            flaps.add(f);
-            flaps.add(Box.createVerticalStrut(2));
+        private JLabel windowButton(String icon, String tip, Runnable action) {
+            JLabel l = new JLabel(Icons.get(icon, 14, action == null ? Theme.palette().line() : Theme.palette().textDim()));
+            l.setToolTipText(tip);
+            if (action != null) {
+                l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                l.addMouseListener(new MouseAdapter() {
+                    @Override
+                    public void mouseClicked(MouseEvent e) {
+                        action.run();
+                    }
+                });
+            }
+            return l;
+        }
+
+        void pin(String id) {
+            if (pinned.add(id)) {
+                rebuildFlaps();
+            }
+        }
+
+        void unpin(String id) {
+            if (pinned.remove(id)) {
+                rebuildFlaps();
+            }
+        }
+
+        private void rebuildFlaps() {
+            flaps.removeAll();
+            for (String id : pinned) {
+                flaps.add(new Flap(panes.get(id)));
+                flaps.add(side == Pane.Side.BOTTOM ? Box.createHorizontalStrut(4) : Box.createVerticalStrut(2));
+            }
+            flaps.revalidate();
+            flaps.repaint();
+            revalidate();
         }
 
         void open(Pane p, JComponent content) {
@@ -135,7 +218,7 @@ public final class DockManager {
             showPane(p.id());
         }
 
-        void close(String id) {
+        void minimise(String id) {
             if (!open.remove(id)) {
                 return;
             }
@@ -148,46 +231,49 @@ public final class DockManager {
 
         private void showPane(String id) {
             shown = id;
-            titles.removeAll();
+            tabs.removeAll();
             for (String o : open) {
-                titles.add(new TitleTab(panes.get(o)));
+                tabs.add(new Tab(panes.get(o)));
             }
-            JComponent hostWithGrip = (JComponent) getComponent(1);
-            hostWithGrip.setVisible(id != null);
+            frame.setVisible(id != null);
             if (id != null) {
                 ((CardLayout) body.getLayout()).show(body, id);
             }
-            flapById.values().forEach(Flap::repaint);
+            flaps.repaint();
             revalidate();
             repaint();
         }
 
         @Override
         public Dimension getPreferredSize() {
-            Dimension flapSize = flaps.getPreferredSize();
-            return new Dimension(flapSize.width + (shown == null ? 0 : width), 100);
+            Dimension f = flaps.getPreferredSize();
+            if (side == Pane.Side.BOTTOM) {
+                return new Dimension(100, (pinned.isEmpty() ? 0 : f.height) + (shown == null ? 0 : size));
+            }
+            return new Dimension(f.width + (shown == null ? 0 : size), 100);
         }
 
-        private final class TitleTab extends JPanel {
-            TitleTab(Pane p) {
-                super(new FlowLayout(FlowLayout.LEFT, 4, 2));
+        // sand tab with icon, title and close, as on TAKX panes
+        private final class Tab extends JPanel {
+            Tab(Pane p) {
+                super(new FlowLayout(FlowLayout.LEFT, 5, 2));
                 boolean on = p.id().equals(shown);
                 Palette pal = Theme.palette();
                 setBackground(on ? pal.accent() : pal.backgroundLighter());
                 JLabel name = new JLabel(p.title(), Icons.get(p.icon(), 14, on ? pal.onAccent() : pal.icon()), JLabel.LEFT);
                 name.setForeground(on ? pal.onAccent() : pal.text());
-                name.setFont(name.getFont().deriveFont(Font.BOLD, 12f));
-                JLabel close = new JLabel(Icons.get("close", 14, on ? pal.onAccent() : pal.textDim()));
-                close.setToolTipText("Close " + p.title());
-                close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                close.addMouseListener(new MouseAdapter() {
+                name.setFont(name.getFont().deriveFont(Font.PLAIN, 12f));
+                JLabel x = new JLabel(Icons.get("close", 13, on ? pal.onAccent() : pal.textDim()));
+                x.setToolTipText("Close " + p.title());
+                x.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+                x.addMouseListener(new MouseAdapter() {
                     @Override
                     public void mouseClicked(MouseEvent e) {
-                        setOpen(p.id(), false);
+                        close(p.id());
                     }
                 });
                 add(name);
-                add(close);
+                add(x);
                 setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
                 addMouseListener(new MouseAdapter() {
                     @Override
@@ -198,7 +284,7 @@ public final class DockManager {
             }
         }
 
-        // vertical tab with the pane's icon and its name turned on its side
+        // the edge tab: icon and name, turned on its side for the left and right docks
         private final class Flap extends JComponent {
             private final Pane pane;
 
@@ -206,15 +292,11 @@ public final class DockManager {
                 this.pane = pane;
                 setToolTipText(pane.title());
                 setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                setFont(new JLabel().getFont().deriveFont(11f));
+                setFont(new JLabel().getFont().deriveFont(12f));
                 addMouseListener(new MouseAdapter() {
                     @Override
                     public void mousePressed(MouseEvent e) {
-                        if (pane.id().equals(shown)) {
-                            setOpen(pane.id(), false);
-                        } else {
-                            setOpen(pane.id(), true);
-                        }
+                        setOpen(pane.id(), !pane.id().equals(shown));
                     }
                 });
             }
@@ -222,7 +304,8 @@ public final class DockManager {
             @Override
             public Dimension getPreferredSize() {
                 FontMetrics fm = getFontMetrics(getFont());
-                return new Dimension(22, 26 + fm.stringWidth(pane.title()));
+                int len = 24 + fm.stringWidth(pane.title());
+                return side == Pane.Side.BOTTOM ? new Dimension(len, 20) : new Dimension(20, len);
             }
 
             @Override
@@ -236,41 +319,46 @@ public final class DockManager {
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 Palette p = Theme.palette();
                 boolean on = pane.id().equals(shown);
-                boolean isOpen = open.contains(pane.id());
-                if (on) {
-                    g.setColor(p.backgroundLighter());
-                    g.fillRect(0, 0, getWidth(), getHeight());
-                }
                 Icon icon = Icons.get(pane.icon(), 14, on ? p.accentBold() : p.icon());
-                icon.paintIcon(this, g, (getWidth() - 14) / 2, 4);
-                g.setColor(on ? p.accentBold() : isOpen ? p.accent() : p.text());
+                g.setColor(on ? p.accentBold() : p.text());
                 g.setFont(getFont());
                 FontMetrics fm = g.getFontMetrics();
-                g.rotate(-Math.PI / 2);
-                g.drawString(pane.title(), -(getHeight() - 2), (getWidth() + fm.getAscent()) / 2 - 2);
+                if (side == Pane.Side.BOTTOM) {
+                    icon.paintIcon(this, g, 2, 3);
+                    g.drawString(pane.title(), 20, (getHeight() + fm.getAscent()) / 2 - 2);
+                } else {
+                    icon.paintIcon(this, g, 3, 3);
+                    g.rotate(-Math.PI / 2);
+                    g.drawString(pane.title(), -(getHeight() - 2), (getWidth() + fm.getAscent()) / 2 - 2);
+                }
                 g.dispose();
             }
         }
 
-        // drag to resize the dock
         private final class Grip extends JComponent {
-            private int startX;
-            private int startW;
+            private int start;
+            private int startSize;
 
             Grip() {
-                setPreferredSize(new Dimension(4, 10));
-                setCursor(Cursor.getPredefinedCursor(Cursor.E_RESIZE_CURSOR));
+                boolean bottom = side == Pane.Side.BOTTOM;
+                setPreferredSize(new Dimension(4, 4));
+                setCursor(Cursor.getPredefinedCursor(bottom ? Cursor.N_RESIZE_CURSOR : Cursor.E_RESIZE_CURSOR));
                 MouseAdapter m = new MouseAdapter() {
                     @Override
                     public void mousePressed(MouseEvent e) {
-                        startX = e.getXOnScreen();
-                        startW = width;
+                        start = bottom ? e.getYOnScreen() : e.getXOnScreen();
+                        startSize = size;
                     }
 
                     @Override
                     public void mouseDragged(MouseEvent e) {
-                        int dx = e.getXOnScreen() - startX;
-                        width = Math.max(220, Math.min(900, startW + (side == Pane.Side.LEFT ? dx : -dx)));
+                        int now = bottom ? e.getYOnScreen() : e.getXOnScreen();
+                        int d = now - start;
+                        int grow = switch (side) {
+                            case LEFT -> d;
+                            case RIGHT, BOTTOM -> -d;
+                        };
+                        size = Math.max(160, Math.min(1000, startSize + grow));
                         SideDock.this.revalidate();
                     }
                 };
@@ -280,8 +368,7 @@ public final class DockManager {
 
             @Override
             protected void paintComponent(Graphics g) {
-                ((Graphics2D) g).setStroke(new BasicStroke(1));
-                g.setColor(Theme.palette().line());
+                g.setColor(Theme.palette().chrome());
                 g.fillRect(0, 0, getWidth(), getHeight());
             }
         }
