@@ -73,7 +73,7 @@ public final class Main {
         MainFrame frame = new MainFrame(app);
         workspace.addGlobe();
         // TAKX starts on USGS imagery; this is its public equivalent
-        layers.addCatalog("usgs-imagery");
+        layers.addCatalog("usgsImagery");
         if (args.containsKey("at")) {
             double[] v = Arrays.stream(args.get("at").trim().split("[ ,]+")).mapToDouble(Double::parseDouble).toArray();
             workspace.globes().forEach(g -> {
