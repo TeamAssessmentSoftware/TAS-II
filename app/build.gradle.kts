@@ -25,6 +25,10 @@ application {
 
 tasks.named<JavaExec>("run") {
     systemProperty("sa.native.dir", nativeDir.asFile.absolutePath)
+    // pass -Dsa.* given to Gradle through to the app
+    System.getProperties().stringPropertyNames().filter { it.startsWith("sa.") }
+        .forEach { systemProperty(it, System.getProperty(it)) }
+    jvmArgs("--sun-misc-unsafe-memory-access=allow")
 }
 
 tasks.withType<Test>().configureEach {
