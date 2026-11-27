@@ -29,7 +29,7 @@ import sa.engine.GlobeEngine;
  * Starts the app. Options for testing and screenshots:
  * --shot FILE (save the window as PNG and quit), --size WxH, --open pane,pane, --globes 2,
  * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off, --theme TAKX|"TAS Blue",
- * --layers id,id (catalogue ids), --link, --drop "lat lon" (a hostile point).
+ * --layers id,id (catalogue ids), --drop "lat lon" (a hostile point).
  */
 public final class Main {
 
@@ -72,7 +72,8 @@ public final class Main {
 
         MainFrame frame = new MainFrame(app);
         workspace.addGlobe();
-        layers.addCatalog("esri-imagery");
+        // TAKX starts on USGS imagery; this is its public equivalent
+        layers.addCatalog("usgs-imagery");
         if (args.containsKey("at")) {
             double[] v = Arrays.stream(args.get("at").trim().split("[ ,]+")).mapToDouble(Double::parseDouble).toArray();
             workspace.globes().forEach(g -> {
@@ -92,9 +93,6 @@ public final class Main {
             if (!id.isBlank()) {
                 layers.addCatalog(id.trim());
             }
-        }
-        if (args.containsKey("link")) {
-            workspace.setLinked(true);
         }
         if (args.containsKey("drop")) {
             sa.app.panes.PointDropperPane.drop(app, sa.core.cot.Affiliation.HOSTILE, "",
