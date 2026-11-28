@@ -148,20 +148,25 @@ public final class SettingsPane {
             new JLabel(ifaces.isBlank() ? "every interface that is up" : ifaces));
     }
 
-    // map service keys, one field per provider TAS II knows, with where to get the key
+    // map service keys, one block per provider TAS II knows: name, key field, what the key needs and a link to
+    // get one; stacked rather than in two columns, so it reads in a narrow pane
     private static JComponent toolPreferences(AppContext app) {
         Settings s = app.settings;
         java.util.List<sa.app.maps.MapCatalog.Provider> providers = sa.app.maps.MapCatalog.PROVIDERS;
-        String[] labels = new String[providers.size() * 2 + 2];
-        JComponent[] fields = new JComponent[providers.size() * 2 + 2];
         JPasswordField[] inputs = new JPasswordField[providers.size()];
+        PaneKit.Stack page = new PaneKit.Stack();
+        page.setBorder(BorderFactory.createEmptyBorder(8, 6, 8, 6));
         for (int i = 0; i < providers.size(); i++) {
             sa.app.maps.MapCatalog.Provider p = providers.get(i);
-            inputs[i] = new JPasswordField(s.key(p.setting()), 22);
-            labels[2 * i] = p.name() + " " + p.keyName();
-            fields[2 * i] = inputs[i];
-            labels[2 * i + 1] = "";
-            fields[2 * i + 1] = PaneKit.hint(p.note() + " Get one at " + p.signupUrl());
+            inputs[i] = new JPasswordField(s.key(p.setting()));
+            JPanel block = PaneKit.column();
+            block.setBorder(BorderFactory.createEmptyBorder(0, 0, 10, 0));
+            for (JComponent c : new JComponent[] {new JLabel(p.name() + " " + p.keyName()), inputs[i],
+                PaneKit.hint(p.note()), PaneKit.link("Get a key", p.signupUrl())}) {
+                c.setAlignmentX(Component.LEFT_ALIGNMENT);
+                block.add(c);
+            }
+            page.add(block);
         }
         JLabel saved = new JLabel(" ");
         java.awt.Color normal = saved.getForeground();
