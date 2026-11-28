@@ -29,7 +29,7 @@ add opensuse-leap-15.6 registry.opensuse.org/opensuse/leap:15.6 '*.rpm' \
 add opensuse-tumbleweed registry.opensuse.org/opensuse/tumbleweed '*.rpm' \
     'zypper -q -n --no-gpg-checks install --allow-unsigned-rpm ./p/PKG xvfb-run Mesa-dri >/dev/null'
 add arch docker.io/library/archlinux:latest '*.pkg.tar.zst' \
-    'pacman -Syu --noconfirm -q >/dev/null && pacman -U --noconfirm -q ./p/PKG && pacman -S --noconfirm -q xorg-server-xvfb mesa >/dev/null'
+    'pacman -Syu --noconfirm >/dev/null && pacman -U --noconfirm ./p/PKG >/dev/null && pacman -S --noconfirm xorg-server-xvfb mesa >/dev/null'
 
 distros=("$@")
 [ ${#distros[@]} -gt 0 ] || distros=(ubuntu-22.04 ubuntu-24.04 debian-12 debian-13 fedora-43 rocky-9 alma-8 \
