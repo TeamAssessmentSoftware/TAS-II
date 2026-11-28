@@ -32,6 +32,8 @@ public final class AppContext {
     public final sa.app.model.Drawings drawings;
     // KML and KMZ files imported onto the map, for Overlays ▸ File Overlays
     public final sa.app.model.FileOverlays files = new sa.app.model.FileOverlays();
+    // the project file the map's own and imported items live in between runs
+    public final ProjectFiles projects;
     private final List<Note> notes = new ArrayList<>();
     private final List<Runnable> noteListeners = new CopyOnWriteArrayList<>();
 
@@ -46,6 +48,7 @@ public final class AppContext {
         this.workspace = workspace;
         this.docks = docks;
         this.drawings = drawings;
+        this.projects = new ProjectFiles(this, settings);
     }
 
     public GlobePane activeGlobe() {

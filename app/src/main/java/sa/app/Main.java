@@ -97,6 +97,8 @@ public final class Main {
                 layers.addCatalog(id.trim());
             }
         }
+        // last run's markers, shapes, routes and imported files come back before anything new is added
+        app.projects.loadCurrent();
         if (args.containsKey("drop")) {
             sa.app.panes.PointDropperPane.drop(app, sa.core.cot.Affiliation.HOSTILE, "",
                 CoordParser.parse(args.get("drop")));
@@ -174,6 +176,20 @@ public final class Main {
 
     // stops networking and the globe engine; Quit runs it, then the shutdown hook again, which finds it done
     private static void release(AppContext app) {
+        // the project is EDT state; save it there, but never wait long on an exit path
+        java.util.concurrent.CountDownLatch saved = new java.util.concurrent.CountDownLatch(1);
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            try {
+                app.projects.saveNow();
+            } finally {
+                saved.countDown();
+            }
+        });
+        try {
+            saved.await(3, java.util.concurrent.TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
         app.comms.close();
         if (app.engine != null) {
             app.engine.close();

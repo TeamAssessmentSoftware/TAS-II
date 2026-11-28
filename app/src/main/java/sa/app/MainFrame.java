@@ -86,6 +86,8 @@ public final class MainFrame extends JFrame {
     public MainFrame(AppContext app) {
         super(Product.NAME);
         this.app = app;
+        // the title names the open project, as TAKX's does
+        app.projects.onName(n -> setTitle(Product.NAME + " - " + n));
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         setMinimumSize(new Dimension(900, 560));
         // the TAS eagle, the one thing TAS II carries over from TAS; desktops pick the size they need
@@ -589,8 +591,17 @@ public final class MainFrame extends JFrame {
     // the application menu behind the ≡ button, in TAKX's order
     private JPopupMenu appMenu() {
         JPopupMenu m = new JPopupMenu();
-        for (String[] s : new String[][] {{"New", "add"}, {"Open", "folder_open"}, {"Save", "download"},
-            {"Save As", "download"}, {"Package", "inventory_2"}, {"Project Cleaner", "cleaning_services"}}) {
+        // projects: what is on the map is saved on its own; these switch and copy project files
+        Runnable[] project = {() -> app.projects.newProject(this), () -> app.projects.open(this), app.projects::save,
+            () -> app.projects.saveAs(this)};
+        String[][] projectItems = {{"New", "add"}, {"Open", "folder_open"}, {"Save", "download"}, {"Save As", "download"}};
+        for (int i = 0; i < projectItems.length; i++) {
+            JMenuItem item = new JMenuItem(projectItems[i][0], Icons.get(projectItems[i][1], 16));
+            Runnable action = project[i];
+            item.addActionListener(e -> action.run());
+            m.add(item);
+        }
+        for (String[] s : new String[][] {{"Package", "inventory_2"}, {"Project Cleaner", "cleaning_services"}}) {
             JMenuItem item = new JMenuItem(s[0], Icons.get(s[1], 16));
             item.setEnabled(false);
             item.setToolTipText(LATER);
@@ -674,6 +685,7 @@ public final class MainFrame extends JFrame {
     }
 
     public void quit() {
+        app.projects.saveNow();
         dispose();
         Main.shutdown(app);
     }

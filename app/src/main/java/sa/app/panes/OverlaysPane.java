@@ -105,8 +105,9 @@ public final class OverlaysPane {
         tree.setSelectionRow(0);
         app.store.addListener((item, removed) -> model.refresh());
 
-        // one entry per imported file under File Overlays, rebuilt when a file is added or removed
-        app.files.addListener(() -> {
+        // one entry per imported file under File Overlays, built now for files a project brought back and
+        // rebuilt when a file is added or removed
+        Runnable fileEntries = () -> {
             files.removeAllChildren();
             for (FileOverlays.Overlay o : app.files.all()) {
                 Set<String> uids = Set.copyOf(o.uids());
@@ -119,7 +120,9 @@ public final class OverlaysPane {
                 tree.setSelectionPath(new TreePath(files.getPath()));
             }
             model.refresh();
-        });
+        };
+        app.files.addListener(fileEntries);
+        fileEntries.run();
         // right click on an imported file: fly to all of it, or take it off the map
         tree.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override

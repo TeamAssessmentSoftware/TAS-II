@@ -74,11 +74,15 @@ public final class Project {
         }
     }
 
-    /** Reads a project; a line that does not parse is skipped and logged, since files can come from others. */
-    public static Content read(Path file) throws IOException {
+    /**
+     * Reads a project; a line that does not parse is skipped and logged, since files can come from others. An
+     * item stays ours only if its CoT names {@code selfUid} as creator; others load as file items, so deleting
+     * them never sends a delete for someone else's item.
+     */
+    public static Content read(Path file, String selfUid) throws IOException {
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
         if (lines.isEmpty() || !lines.get(0).equals(MAGIC)) {
-            throw new IOException(file.getFileName() + " is not a " + "TAS II project");
+            throw new IOException(file.getFileName() + " is not a TAS II project");
         }
         List<MapItem> items = new ArrayList<>();
         Set<String> hidden = new HashSet<>();
@@ -91,6 +95,9 @@ public final class Project {
                 } else if (f[0].equals("item") && f.length == 4) {
                     MapItem.Origin origin = MapItem.Origin.valueOf(f[1]);
                     CotEvent e = CotXml.parse(unb64(f[3]));
+                    if (origin == MapItem.Origin.MINE && !createdBy(e, selfUid)) {
+                        origin = MapItem.Origin.FILE;
+                    }
                     items.add(MapItem.from(e, origin));
                     if (f[2].equals("1")) {
                         hidden.add(e.uid());
@@ -101,6 +108,15 @@ public final class Project {
             }
         }
         return new Content(items, hidden, overlays);
+    }
+
+    // shapes and routes name their creator in <creator>, markers in their parent link
+    private static boolean createdBy(CotEvent e, String uid) {
+        if (e.detailChild("creator").map(c -> uid.equals(c.attr("uid"))).orElse(false)) {
+            return true;
+        }
+        return e.detail().children().stream().anyMatch(c -> c.name().equals("link") && "p-p".equals(c.attr("relation"))
+            && uid.equals(c.attr("uid")));
     }
 
     private static String b64(String s) {
