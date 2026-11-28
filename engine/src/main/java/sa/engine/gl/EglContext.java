@@ -171,6 +171,8 @@ final class EglContext implements GlContext {
             EGL10.eglDestroySurface(display, surface);
         }
         EGL10.eglDestroyContext(display, context);
-        GL.destroy();
+        // not GL.destroy(): it frees the function provider, which is EGL's own library, and unloading libEGL
+        // while driver threads still hold thread-locals made the app crash on exit on glibc before 2.36
+        GL.setCapabilities(null);
     }
 }
