@@ -440,6 +440,28 @@ public final class MainFrame extends JFrame {
                     app.comms.publish(CotBuilders.delete(item.uid(), Instant.now()));
                 }
             }
+            case "drop-hostile", "drop-friend", "drop-neutral", "drop-unknown" -> {
+                GeoPoint at = g.radialPoint();
+                if (at != null) {
+                    sa.app.panes.PointDropperPane.drop(app,
+                        sa.core.cot.Affiliation.valueOf(action.substring(5).toUpperCase(java.util.Locale.ROOT)), "", at);
+                }
+            }
+            case "copylocation" -> {
+                GeoPoint at = g.radialPoint();
+                if (at != null) {
+                    String text = CoordFormat.valueOf(app.settings.get(Settings.COORD_FORMAT, "MGRS")).format(at);
+                    java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+                        .setContents(new java.awt.datatransfer.StringSelection(text), null);
+                    app.notify("Copied " + text);
+                }
+            }
+            case "move" -> {
+                GeoPoint to = g.radialPoint();
+                if (to != null && item != null && item.lastEvent() != null) {
+                    app.store.put(item.movedTo(to, Instant.now()));
+                }
+            }
             default -> app.notify(action + ": " + LATER);
         }
     }

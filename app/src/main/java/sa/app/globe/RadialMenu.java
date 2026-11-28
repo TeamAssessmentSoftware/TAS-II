@@ -39,15 +39,31 @@ final class RadialMenu {
     static final int INNER = 58;
     static final int OUTER = 118;
 
+    // TAKX's right-click menu on empty map: drop one of the four affiliations right there, or copy the place;
+    // the ring is turned half a wedge so Neutral and Hostile sit either side of 12 o'clock, as in TAKX
+    static final List<Action> MAP_ACTIONS = List.of(
+        new Action("drop-hostile", "frame:HOSTILE", "Hostile", true),
+        new Action("drop-friend", "frame:FRIEND", "Friendly", true),
+        new Action("copylocation", "", "Copy Location", true),
+        new Action("drop-unknown", "frame:UNKNOWN", "Unknown", true),
+        new Action("drop-neutral", "frame:NEUTRAL", "Neutral", true));
+
     private final List<Action> actions;
     private final double cx;
     private final double cy;
+    private final double turn;
     private int hover = -1;
 
     RadialMenu(List<Action> actions, double cx, double cy) {
+        this(actions, cx, cy, 0);
+    }
+
+    /** {@code turnDegrees} turns the whole ring clockwise, so wedge 0 is centred that far from 12 o'clock. */
+    RadialMenu(List<Action> actions, double cx, double cy, double turnDegrees) {
         this.actions = actions;
         this.cx = cx;
         this.cy = cy;
+        this.turn = turnDegrees;
     }
 
     double cx() {
@@ -79,7 +95,7 @@ final class RadialMenu {
             return -1;
         }
         // angle clockwise from straight up
-        double a = Math.toDegrees(Math.atan2(x - cx, -(y - cy)));
+        double a = Math.toDegrees(Math.atan2(x - cx, -(y - cy))) - turn;
         double step = 360.0 / actions.size();
         a = (a + step / 2 + 360) % 360;
         return (int) (a / step);
@@ -90,7 +106,7 @@ final class RadialMenu {
         for (int i = 0; i < actions.size(); i++) {
             Action act = actions.get(i);
             // Arc2D counts degrees counter-clockwise from 3 o'clock; wedge i is centred i steps clockwise of 12
-            double start = 90 + step / 2 - i * step;
+            double start = 90 + step / 2 - i * step - turn;
             Area wedge = new Area(new Arc2D.Double(cx - OUTER, cy - OUTER, 2 * OUTER, 2 * OUTER, start, -step, Arc2D.PIE));
             wedge.subtract(new Area(new Ellipse2D.Double(cx - INNER, cy - INNER, 2 * INNER, 2 * INNER)));
             g.setColor(i == hover && act.enabled() ? new Color(0x1E3A5F) : new Color(16, 28, 48, 235));
@@ -98,12 +114,22 @@ final class RadialMenu {
             g.setColor(new Color(255, 255, 255, 40));
             g.setStroke(new BasicStroke(1.5f));
             g.draw(wedge);
-            double mid = Math.toRadians(i * step);
+            double mid = Math.toRadians(i * step + turn);
             double r = (INNER + OUTER) / 2.0;
-            int ix = (int) (cx + Math.sin(mid) * r) - 13;
-            int iy = (int) (cy - Math.cos(mid) * r) - 13;
+            double mx = cx + Math.sin(mid) * r;
+            double my = cy - Math.cos(mid) * r;
             Color fg = act.enabled() ? Color.WHITE : new Color(255, 255, 255, 70);
-            Icons.get(act.icon(), 26, fg).paintIcon(c, g, ix, iy);
+            if (act.icon().startsWith("frame:")) {
+                Symbols.frame(g, sa.core.cot.Affiliation.valueOf(act.icon().substring(6)), mx, my, 20);
+            } else if (act.icon().isEmpty()) {
+                // a wedge with no icon carries its name, like TAKX's Copy Location
+                g.setFont(g.getFont().deriveFont(java.awt.Font.PLAIN, 11f));
+                int w = g.getFontMetrics().stringWidth(act.label());
+                g.setColor(fg);
+                g.drawString(act.label(), (int) (mx - w / 2.0), (int) (my + 4));
+            } else {
+                Icons.get(act.icon(), 26, fg).paintIcon(c, g, (int) mx - 13, (int) my - 13);
+            }
         }
         if (hover >= 0) {
             Action act = actions.get(hover);

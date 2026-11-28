@@ -34,6 +34,15 @@ public record MapItem(
         return Optional.ofNullable(shapeOrNull);
     }
 
+    /** The same item at a new place, as Quick Move leaves it; the newest time makes it replace the old one. */
+    public MapItem movedTo(GeoPoint p, Instant now) {
+        CotEvent e = lastEvent;
+        CotEvent moved = new CotEvent(e.uid(), e.type(), e.how(), now, now, e.stale().isAfter(now) ? e.stale() : now,
+            p.latitude(), p.longitude(), p.hasHeight() ? p.heightHae() : CotEvent.UNKNOWN, e.ce(), e.le(), e.detail(),
+            e.access(), e.qos(), e.opex());
+        return from(moved, origin);
+    }
+
     public Affiliation affiliation() {
         return Affiliation.of(cotType).orElse(Affiliation.UNKNOWN);
     }

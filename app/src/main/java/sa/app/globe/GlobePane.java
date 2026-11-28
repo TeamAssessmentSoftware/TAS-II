@@ -100,6 +100,7 @@ public final class GlobePane extends JComponent {
     private Point lastDrag;
     private boolean orbiting;
     private boolean moved;
+    private GeoPoint radialPoint;
     private Timer holdTimer;
     private boolean tiltDrag;
 
@@ -623,6 +624,42 @@ public final class GlobePane extends JComponent {
         return Optional.empty();
     }
 
+    // TAKX's right click: on a point it starts Quick Move, on a shape it opens the item menu, on empty map
+    // the quick-drop menu; while a tool is waiting for clicks it does nothing, so a slip cannot end a drawing
+    private void rightClick(Point p) {
+        if (radial != null) {
+            radial = null;
+            repaint();
+            return;
+        }
+        if (drawKind != null || pick != null) {
+            return;
+        }
+        Optional<MapItem> item = itemAt(p).flatMap(store::get);
+        if (item.isPresent() && item.get().shape().isEmpty()) {
+            MapItem it = item.get();
+            store.select(it.uid());
+            armPick("Click anywhere on the map to move " + it.title() + ". Esc to cancel.", np -> {
+                radialPoint = np;
+                radialHandler.act("move", it, this);
+            });
+        } else if (item.isPresent()) {
+            openRadial(item.get());
+        } else {
+            geoAt(p.x, p.y).ifPresent(g -> {
+                radialPoint = g;
+                radial = new RadialMenu(RadialMenu.MAP_ACTIONS, p.x, p.y, 36);
+                radialItem = null;
+                repaint();
+            });
+        }
+    }
+
+    /** Where the last map menu was opened, or where Quick Move was told to go. */
+    public GeoPoint radialPoint() {
+        return radialPoint;
+    }
+
     private void openRadial(MapItem item) {
         Frame f = frame;
         if (f == null) {
@@ -822,6 +859,10 @@ public final class GlobePane extends JComponent {
 
         @Override
         public void mouseClicked(MouseEvent e) {
+            if (SwingUtilities.isRightMouseButton(e) && !moved) {
+                rightClick(e.getPoint());
+                return;
+            }
             if (!SwingUtilities.isLeftMouseButton(e) || moved) {
                 return;
             }
