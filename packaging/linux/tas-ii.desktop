@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=TAS II
+GenericName=TAK client
+Comment=TAK client with two globe workspaces
+Exec=/opt/tas-ii/bin/tas-ii
+Icon=/opt/tas-ii/lib/tas-ii.png
+Terminal=false
+Categories=Network;Geography;
+StartupWMClass=sa-app-Main

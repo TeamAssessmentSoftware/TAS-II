@@ -15,6 +15,10 @@ native/build.sh          # once: builds Cesium Native (about an hour) and the sa
 ./gradlew :engine:test -Dsa.it=true   # renders real tiles headless and checks the picture
 ```
 
+## Install on Linux
+
+`./gradlew :app:packageDeb` builds `app/build/package/tas-ii_<version>_amd64.deb` with its own Java runtime and the native shim (run `native/build.sh` first). Install it with `sudo apt install ./tas-ii_0.1.0_amd64.deb`. TAS II then lives in `/opt/tas-ii`, starts from the TAS II menu entry or `/opt/tas-ii/bin/tas-ii`, and comes off again with `sudo apt remove tas-ii`. Windows and macOS installers are not built yet.
+
 Settings live in `~/.config/tas2` on Linux, `%APPDATA%\Team Assessment Software\TAS II` on Windows and `~/Library/Application Support/TAS II` on macOS. Map tiles are cached in `~/.cache/tas2` (or under the settings folder).
 
 For screenshots without a window on your desktop, run under Xvfb and use the shot mode:
