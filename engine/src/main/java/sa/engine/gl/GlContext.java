@@ -19,6 +19,7 @@ public interface GlContext extends AutoCloseable {
         String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
         GlContext ctx;
         if (os.contains("win")) {
+            WglContext.chooseLibrary();
             ctx = WglContext.create();
         } else if (os.contains("mac")) {
             ctx = CglContext.create();

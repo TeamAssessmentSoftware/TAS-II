@@ -31,6 +31,39 @@ final class WglContext implements GlContext {
         this.proc = proc;
     }
 
+    // Uses the bundled Mesa software renderer when the system OpenGL cannot make a 4.1 core context.
+    static void chooseLibrary() {
+        String dir = System.getProperty("sa.native.dir");
+        java.nio.file.Path mesa = dir == null ? null : java.nio.file.Path.of(dir, "mesa", "opengl32.dll");
+        if (mesa == null || !java.nio.file.Files.isRegularFile(mesa) || Boolean.getBoolean("sa.gl.probe")) {
+            return;
+        }
+        if (Boolean.getBoolean("sa.gl.software") || !systemWorks()) {
+            org.lwjgl.system.Configuration.OPENGL_LIBRARY_NAME.set(mesa.toString());
+        }
+    }
+
+    // Tries the system OpenGL in a child JVM, so a driver that cannot do 4.1 never loads into this process.
+    private static boolean systemWorks() {
+        java.nio.file.Path exe = java.nio.file.Path.of(System.getProperty("java.home"), "bin", "java.exe");
+        ProcessBuilder pb = new ProcessBuilder(exe.toString(), "--enable-native-access=ALL-UNNAMED",
+            "-Dsa.gl.probe=true", "-cp", System.getProperty("java.class.path"), GlProbe.class.getName());
+        pb.redirectErrorStream(true).redirectOutput(ProcessBuilder.Redirect.DISCARD);
+        try {
+            Process p = pb.start();
+            if (!p.waitFor(20, java.util.concurrent.TimeUnit.SECONDS)) {
+                p.destroyForcibly();
+                return false;
+            }
+            return p.exitValue() == 0;
+        } catch (java.io.IOException e) {
+            return true;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return true;
+        }
+    }
+
     static WglContext create() {
         long instance = WinBase.GetModuleHandle(null, (CharSequence) null);
         WindowProc proc = WindowProc.create(User32::DefWindowProc);

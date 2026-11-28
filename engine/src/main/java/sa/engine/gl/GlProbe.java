@@ -8,6 +8,7 @@ public final class GlProbe {
 
     public static void main(String[] args) {
         try (GlContext ctx = GlContext.createOffscreen()) {
+            System.out.println(ctx.describe());
             System.exit(0);
         } catch (Throwable t) {
             System.exit(1);

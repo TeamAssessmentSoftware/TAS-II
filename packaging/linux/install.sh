@@ -15,12 +15,12 @@ get() {
 
 # Downloads the one package this computer needs, checks it against SHA256SUMS and installs it.
 fetch() {
-    case "$(uname -s)" in
-        Linux) ;;
-        Darwin) echo "The macOS build of TAS II is not published yet." >&2; exit 1 ;;
-        *) echo "This installer is for Linux and macOS; on Windows use install.ps1." >&2; exit 1 ;;
+    [ "$(uname -s)" = Linux ] || { echo "This installer is for Linux and macOS; on Windows use install.ps1." >&2; exit 1; }
+    case "$(uname -m)" in
+        x86_64) ;;
+        aarch64|arm64) echo "The ARM64 Linux build of TAS II is not published yet." >&2; exit 1 ;;
+        *) echo "TAS II needs a 64-bit computer; Java 25 has no 32-bit builds." >&2; exit 1 ;;
     esac
-    [ "$(uname -m)" = x86_64 ] || { echo "TAS II needs a 64-bit x86 computer." >&2; exit 1; }
     if command -v apt-get >/dev/null 2>&1; then want='tas-ii_*_amd64.deb'
     elif command -v dnf >/dev/null 2>&1 || command -v zypper >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then
         want='tas-ii-*.x86_64.rpm'
@@ -45,8 +45,40 @@ fetch() {
     rm -rf "$dir"
 }
 
+# Installs the macOS app into Applications, through Rosetta 2 on Apple Silicon.
+fetch_mac() {
+    if [ "$(uname -m)" = arm64 ] && ! /usr/bin/pgrep -q oahd; then
+        echo "TAS II runs through Rosetta 2 on this Mac. Install it with: softwareupdate --install-rosetta --agree-to-license" >&2
+        exit 1
+    fi
+    dir="$(mktemp -d)"
+    get "$BASE/SHA256SUMS" "$dir/SHA256SUMS"
+    name="$(awk '$2 ~ /^tas-ii-.*-macos-x86_64[.]tar[.]gz$/ {print $2; exit}' "$dir/SHA256SUMS")"
+    [ -n "$name" ] || { echo "The macOS build of TAS II is not published yet." >&2; exit 1; }
+    echo "Downloading $name"
+    get "$BASE/$name" "$dir/$name"
+    (cd "$dir" && awk -v a="$name" '$2 == a' SHA256SUMS | shasum -a 256 -c >/dev/null) \
+        || { echo "The download does not match SHA256SUMS; nothing was installed." >&2; exit 1; }
+    apps=/Applications
+    [ -w "$apps" ] || { apps="$HOME/Applications"; mkdir -p "$apps"; }
+    rm -rf "$apps/TAS II.app"
+    tar -xzf "$dir/$name" -C "$apps"
+    xattr -dr com.apple.quarantine "$apps/TAS II.app" 2>/dev/null || true
+    rm -rf "$dir"
+    echo "TAS II installed in $apps. Start it from Launchpad or Finder."
+}
+
 main() {
 ACTION="${1:-install}"
+if [ "$(uname -s)" = Darwin ]; then
+    if [ "$ACTION" = remove ]; then
+        rm -rf "/Applications/TAS II.app" "$HOME/Applications/TAS II.app"
+        echo "TAS II removed."
+    else
+        fetch_mac
+    fi
+    return
+fi
 HERE="$(cd "$(dirname "$0")" 2>/dev/null && pwd || pwd)"
 if [ "$ACTION" = install ] && ! ls "$HERE"/tas-ii[-_]*.* >/dev/null 2>&1; then
     fetch

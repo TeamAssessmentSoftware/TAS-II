@@ -5,6 +5,9 @@
     $repo = 'TeamAssessmentSoftware/TAS-II'
     $base = if ($env:TAS_II_BASE_URL) { $env:TAS_II_BASE_URL } else { "https://github.com/$repo/releases/latest/download" }
 
+    if (-not [Environment]::Is64BitOperatingSystem) {
+        throw 'TAS II needs 64-bit Windows; Java 25 has no 32-bit builds.'
+    }
     $sums = (Invoke-WebRequest -UseBasicParsing "$base/SHA256SUMS").Content
     if ($sums -is [byte[]]) { $sums = [Text.Encoding]::UTF8.GetString($sums) }
     $line = ($sums -split "`r?`n") | Where-Object { $_ -match '\stas-ii-.+-windows-x64\.zip$' } | Select-Object -First 1
