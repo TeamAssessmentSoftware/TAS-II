@@ -28,6 +28,20 @@ class GeoChatTest {
     }
 
     @Test
+    void readsAtakAllChatRoomsMessage() throws java.io.IOException {
+        // sent from ATAK 5.6's All Chat Rooms on 2026-11-28 and caught on the chat group 224.10.10.1:17012
+        byte[] b;
+        try (java.io.InputStream in = GeoChatTest.class.getResourceAsStream("/atak56/chat-all-rooms.bin")) {
+            b = in.readAllBytes();
+        }
+        GeoChat.Message m = GeoChat.read(TakProtocol.decodeMesh(b, b.length)).orElseThrow();
+        assertThat(m.text()).isEqualTo("Direct test two from ATAK");
+        assertThat(m.senderCallsign()).isEqualTo("BADER");
+        assertThat(m.conversationId()).isEqualTo(GeoChat.ALL_CHAT_ROOMS);
+        assertThat(m.senderUid()).isEqualTo("ANDROID-45e586ae9f55195b");
+    }
+
+    @Test
     void receiptsAreChatTrafficButNotMessages() {
         CotEvent e = GeoChat.message(ME, "ANDROID-1", "BADER", "hi", 0, 0, Instant.now());
         CotEvent receipt = new CotEvent(e.uid(), "b-t-f-d", e.how(), e.time(), e.start(), e.stale(), 0, 0,

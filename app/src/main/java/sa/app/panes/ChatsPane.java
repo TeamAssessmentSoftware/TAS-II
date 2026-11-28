@@ -16,6 +16,7 @@ import javax.swing.JTextField;
 import javax.swing.ListSelectionModel;
 import sa.app.AppContext;
 import sa.app.comms.ChatLog;
+import sa.app.ui.PaneKit;
 import sa.core.cot.GeoChat;
 
 /**

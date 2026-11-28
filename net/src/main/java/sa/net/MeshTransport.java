@@ -99,7 +99,7 @@ public final class MeshTransport implements AutoCloseable {
         return rejected.get();
     }
 
-    /** Sends to the SA group on every usable interface. */
+    /** Sends on every usable interface: chat to the chat group, as ATAK does, everything else to the SA group. */
     public void send(CotEvent e) {
         MulticastSocket s;
         synchronized (this) {
@@ -109,10 +109,11 @@ public final class MeshTransport implements AutoCloseable {
             return;
         }
         byte[] bytes = TakProtocol.encodeMesh(e, 0);
+        InetSocketAddress group = e.type().startsWith("b-t-f") ? CHAT_GROUP : SA_GROUP;
         try {
             for (NetworkInterface nic : usableInterfaces()) {
                 s.setNetworkInterface(nic);
-                s.send(new DatagramPacket(bytes, bytes.length, SA_GROUP));
+                s.send(new DatagramPacket(bytes, bytes.length, group));
             }
         } catch (IOException ex) {
             LOG.debug("mesh send failed: {}", ex.getMessage());

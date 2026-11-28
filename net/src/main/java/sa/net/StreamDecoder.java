@@ -28,6 +28,11 @@ final class StreamDecoder {
         awaitingResponse = true;
     }
 
+    /** For a direct link that opened with TAK Protocol's 0xBF: no negotiation happens there. */
+    void protobufFromStart() {
+        protobuf = true;
+    }
+
     boolean isProtobuf() {
         return protobuf;
     }

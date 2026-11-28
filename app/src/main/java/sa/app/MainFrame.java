@@ -34,6 +34,7 @@ import sa.app.globe.GlobePane;
 import sa.app.model.Drawings;
 import sa.app.model.MapItem;
 import sa.app.panes.AlertPane;
+import sa.app.panes.ChatsPane;
 import sa.app.panes.CitySearchPane;
 import sa.app.panes.ConnectionsPane;
 import sa.app.panes.ContactsPane;
@@ -161,7 +162,7 @@ public final class MainFrame extends JFrame {
         reg("alert", "ALERT", "warning", Pane.Side.RIGHT, false, () -> AlertPane.create(app));
         reg("pointdropper", "Point Dropper", "add_location", Pane.Side.RIGHT, false, () -> PointDropperPane.create(app));
         reg("routes", "Routes", "route", Pane.Side.RIGHT, false, LayoutPanes::routes);
-        reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, LayoutPanes::chats);
+        reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, () -> ChatsPane.create(app));
         reg("properties", "Properties", "settings", Pane.Side.RIGHT, false, () -> PropertiesPane.create(app));
         reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false, LayoutPanes::dataPackages);
         reg("datasync", "Data Sync", "sync", Pane.Side.RIGHT, false, LayoutPanes::dataSync);

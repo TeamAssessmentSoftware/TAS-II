@@ -29,10 +29,16 @@ public final class CotBuilders {
      * take it for a GPS fix.
      */
     public static CotEvent selfSa(Identity id, double lat, double lon, double hae, boolean manual, Instant now) {
+        return selfSa(id, "*:-1:stcp", lat, lon, hae, manual, now);
+    }
+
+    /** As above, with the endpoint other clients reach us on directly, such as 10.0.0.14:4242:tcp. */
+    public static CotEvent selfSa(Identity id, String endpoint, double lat, double lon, double hae, boolean manual,
+                                  Instant now) {
         List<XmlElement> d = new ArrayList<>();
         d.add(XmlElement.of("takv", ordered("device", id.device(), "platform", id.appName(), "os", id.os(),
             "version", id.appVersion())));
-        d.add(XmlElement.of("contact", ordered("endpoint", "*:-1:stcp", "callsign", id.callsign())));
+        d.add(XmlElement.of("contact", ordered("endpoint", endpoint, "callsign", id.callsign())));
         d.add(XmlElement.of("uid", ordered("Droid", id.callsign())));
         String src = manual ? "USER" : "GPS";
         d.add(XmlElement.of("precisionlocation", ordered("geopointsrc", src, "altsrc", Double.isNaN(hae) ? "???" : src)));

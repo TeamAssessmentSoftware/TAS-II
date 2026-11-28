@@ -32,6 +32,10 @@ public final class Comms implements AutoCloseable {
 
     private final Self self;
     private final MapItemStore store;
+    private final ChatLog chat = new ChatLog();
+    // ATAK and TAKX send chat and alerts straight to the endpoint our beacon gives, not to the mesh groups
+    private final sa.net.DirectLink direct = new sa.net.DirectLink(this::received);
+    private final int directPort;
     private final MeshTransport mesh;
     private final Map<String, TakServerConnection> servers = new ConcurrentHashMap<>();
     private final List<Runnable> statusListeners = new CopyOnWriteArrayList<>();
@@ -47,10 +51,54 @@ public final class Comms implements AutoCloseable {
         this.self = self;
         this.store = store;
         this.mesh = new MeshTransport(self.uid(), this::received);
+        this.directPort = direct.start();
         timer.scheduleAtFixedRate(this::beacon, 2, BEACON_SECONDS, TimeUnit.SECONDS);
         timer.scheduleAtFixedRate(() -> SwingUtilities.invokeLater(() -> store.sweep(Instant.now())),
             60, 60, TimeUnit.SECONDS);
         self.addListener(() -> timer.execute(this::beacon));
+    }
+
+    /** The conversations the Chats pane shows. */
+    public ChatLog chat() {
+        return chat;
+    }
+
+    /** Sends a chat message from us to a conversation and files it there; with no position yet it goes from 0,0. */
+    public void sendChat(String conversationId, String room, String text) {
+        sa.core.geo.GeoPoint p = self.position();
+        CotEvent e = sa.core.cot.GeoChat.message(identity(), conversationId, room, text,
+            p == null ? 0 : p.latitude(), p == null ? 0 : p.longitude(), Instant.now());
+        // All Chat Rooms goes to everyone we know, a direct chat to that one user, as ATAK sends them
+        java.util.List<String> to = sa.core.cot.GeoChat.ALL_CHAT_ROOMS.equals(conversationId)
+            ? contactEndpoints(null) : contactEndpoints(conversationId);
+        publish(e);
+        sendDirect(e, to);
+        sa.core.cot.GeoChat.read(e).ifPresent(m -> SwingUtilities.invokeLater(() -> chat.add(m, self.uid())));
+    }
+
+    /** Contacts' direct endpoints (ip:port:tcp); all of them, or one user's when {@code uid} is set. EDT only. */
+    private java.util.List<String> contactEndpoints(String uid) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        for (sa.app.model.MapItem i : store.all()) {
+            if (i.kind() != sa.app.model.MapItem.Kind.CONTACT || i.lastEvent() == null || (uid != null && !uid.equals(i.uid()))) {
+                continue;
+            }
+            i.lastEvent().detailChild("contact").map(c -> c.attr("endpoint"))
+                .filter(ep -> ep != null && ep.endsWith(":tcp") && !ep.startsWith("*")).ifPresent(out::add);
+        }
+        return out;
+    }
+
+    private void sendDirect(CotEvent e, java.util.List<String> endpoints) {
+        if (!endpoints.isEmpty()) {
+            timer.execute(() -> endpoints.forEach(ep -> sa.net.DirectLink.send(ep, e)));
+        }
+    }
+
+    // where other clients reach us without a server: our LAN address and the direct port, as TAKX gives it
+    private String endpoint() {
+        String ip = directPort > 0 ? sa.net.DirectLink.lanAddress() : null;
+        return ip == null ? "*:-1:stcp" : ip + ":" + directPort + ":tcp";
     }
 
     public void setMeshEnabled(boolean on) {
@@ -103,6 +151,10 @@ public final class Comms implements AutoCloseable {
             mesh.send(e);
         }
         servers.values().forEach(s -> s.send(e));
+        // alerts and their cancels also go straight to each contact, which is how ATAK delivers its own
+        if (e.type().startsWith("b-a-") && SwingUtilities.isEventDispatchThread()) {
+            sendDirect(e, contactEndpoints(null));
+        }
         trafficListeners.forEach(l -> SwingUtilities.invokeLater(() -> l.accept(true)));
     }
 
@@ -128,7 +180,7 @@ public final class Comms implements AutoCloseable {
             if (p == null) {
                 return;
             }
-            publish(CotBuilders.selfSa(identity(), p.latitude(), p.longitude(), p.heightHae(),
+            publish(CotBuilders.selfSa(identity(), endpoint(), p.latitude(), p.longitude(), p.heightHae(),
                 self.fix() == Self.Fix.MANUAL, Instant.now()));
         } catch (RuntimeException e) {
             LOG.warn("SA beacon failed", e);
@@ -145,11 +197,17 @@ public final class Comms implements AutoCloseable {
                 SwingUtilities.invokeLater(() -> store.remove(uid)));
             return;
         }
+        // chat goes to the Chats pane, never the map; read and delivered receipts are not kept
+        if (sa.core.cot.GeoChat.isChatTraffic(e)) {
+            sa.core.cot.GeoChat.read(e).ifPresent(m -> SwingUtilities.invokeLater(() -> chat.add(m, self.uid())));
+            return;
+        }
         // control and ping traffic has no place on the map
         if (e.type().startsWith("t-")) {
             return;
         }
-        MapItem.Origin origin = source.startsWith("mesh") ? MapItem.Origin.MESH : MapItem.Origin.SERVER;
+        MapItem.Origin origin = source.startsWith("mesh") || source.startsWith("direct")
+            ? MapItem.Origin.MESH : MapItem.Origin.SERVER;
         store.putLater(MapItem.from(e, origin));
     }
 
@@ -160,6 +218,7 @@ public final class Comms implements AutoCloseable {
     @Override
     public void close() {
         timer.shutdownNow();
+        direct.close();
         mesh.close();
         servers.values().forEach(TakServerConnection::close);
     }
