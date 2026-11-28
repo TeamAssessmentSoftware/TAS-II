@@ -17,6 +17,8 @@ final class CameraMath {
 
     /** The most the view tilts from straight down, as in TAKX, so its centre stays on the ground. */
     static final double MAX_TILT = 85;
+    // how close to a pole a pan can take the eye; north-up panning has no way over the top
+    private static final double POLE_STOP = 89.5;
 
     private CameraMath() {
     }
@@ -74,8 +76,7 @@ final class CameraMath {
 
     /**
      * Left drag and the arrow keys: turns the globe so the ground under {@code from} comes under {@code to},
-     * keeping height and tilt. A rotation rather than a shift in latitude and longitude, so it carries on over
-     * the poles instead of sticking there. Empty when either point is off the globe.
+     * keeping height, tilt and heading, so north stays put. Empty when either point is off the globe.
      */
     static Optional<CameraState> pan(Camera cam, double fromX, double fromY, double toX, double toY) {
         Optional<GeoPoint> a = cam.pickEllipsoid(fromX, fromY);
@@ -122,18 +123,20 @@ final class CameraMath {
         return z;
     }
 
-    // the camera carried by a rotation of the globe: same height and tilt, heading turned with the ground so the
-    // view does not spin; the heading travels as a level vector, which stays meaningful looking straight down
+    // the eye carried by a rotation of the globe at the same height and tilt; north stays where it was, since
+    // only a right drag turns the view, and the eye stops short of a pole rather than flipping over it
     private static CameraState rotated(CameraState s, double[] axis, double angle) {
-        double[][] f = frame(s.latitude(), s.longitude());
-        double h = Math.toRadians(s.heading());
-        double[] ahead = add(scale(f[0], Math.sin(h)), scale(f[1], Math.cos(h)));
         double[] eye = rotate(Ecef.fromGeodetic(s.latitude(), s.longitude(), s.height()), axis, angle);
         GeoPoint g = Ecef.toGeodetic(eye[0], eye[1], eye[2]);
-        double[][] f2 = frame(g.latitude(), g.longitude());
-        double[] turned = rotate(ahead, axis, angle);
-        double heading = Math.toDegrees(Math.atan2(dot(turned, f2[0]), dot(turned, f2[1])));
-        return new CameraState(g.latitude(), g.longitude(), s.height(), heading, s.pitch(), s.fovY());
+        double lat = g.latitude();
+        double lon = g.longitude();
+        if (Math.abs(lat) > POLE_STOP) {
+            // over the top the longitude swings half way round; keep the old one there
+            boolean crossed = Math.abs(GeoPoint.normalizeLongitude(lon - s.longitude())) > 90;
+            lat = Math.copySign(POLE_STOP, lat);
+            lon = crossed ? s.longitude() : lon;
+        }
+        return new CameraState(lat, lon, s.height(), s.heading(), s.pitch(), s.fovY());
     }
 
     /** The camera state for an eye at {@code eye} looking along {@code dir}, with {@code up} toward the top of the view. */

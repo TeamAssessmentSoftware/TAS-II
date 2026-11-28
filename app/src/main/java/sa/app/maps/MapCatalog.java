@@ -110,8 +110,9 @@ public final class MapCatalog {
                 m.has("options") && !m.get("options").isJsonNull() ? m.get("options").getAsString() : null);
             case "wms" -> new ImagerySource.Wms(e.name(), m.get("url").getAsString(), m.get("layer").getAsString(),
                 "image/png", Map.of(), max, credit, 0);
+            // below minLevel some services answer 404 for every tile, so nothing is asked for there
             default -> new ImagerySource.UrlTemplate(e.name(), m.get("url").getAsString().replace("{key}", key),
-                Map.of(), 0, max, 256, false, credit, 0);
+                Map.of(), m.has("minLevel") ? m.get("minLevel").getAsInt() : 0, max, 256, false, credit, 0);
         };
     }
 

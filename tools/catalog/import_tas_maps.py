@@ -30,7 +30,7 @@ REGIONAL_GROUPS = {"photo": "Imagery", "historicphoto": "Historic Imagery", "map
 LIT = r'"(?:[^"\\]|\\.)*"'
 # placeholders the regional index uses, as the Cesium tags TAS II's templates take, in Web Mercator
 REGIONAL_TAGS = {"{zoom}": "{z}", "{proj}": "EPSG:3857", "{wkid}": "3857", "{width}": "256", "{height}": "256",
-                 "{bbox}": "{westProjected},{southProjected},{eastProjected},{northProjected}"}
+                 "{bbox}": "{minimumX},{minimumY},{maximumX},{maximumY}"}
 
 
 def literal(chunk):
@@ -78,7 +78,7 @@ def regional(tas, known_urls):
         url = re.sub(r"\{switch:([^,}]+)[^}]*\}", r"\1", url)
         if r.get("type") not in ("tms", "wms") or not url.startswith("http") or url in known_urls:
             continue
-        if re.search(r"\{(?!z\}|x\}|y\}|-y\}|westProjected|southProjected|eastProjected|northProjected)[^}]*\}", url):
+        if re.search(r"\{(?!z\}|x\}|y\}|-y\}|minimumX|minimumY|maximumX|maximumY)[^}]*\}", url):
             continue
         zooms = r.get("zoomExtent") or [0, 19]
         maps.append({"id": "region:" + r["id"], "name": r["name"],
@@ -97,7 +97,6 @@ def main():
     imported = {e["id"] for e in base}
     own = [m for m in catalog["maps"] if m["id"] not in imported and not m["id"].startswith("region:")
            and m["id"] not in DEAD]
-    tas_flags = {e["id"]: e for e in base}
     for m in own:
         m.setdefault("download", False)
     known = {m.get("url") for m in own + base}

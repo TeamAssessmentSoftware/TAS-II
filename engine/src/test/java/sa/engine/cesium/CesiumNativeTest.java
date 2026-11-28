@@ -12,6 +12,8 @@ class CesiumNativeTest {
     void xyzRowsMapOntoCesiumNames() {
         assertThat(CesiumNative.toCesiumTemplate("https://t/{z}/{x}/{y}.png")).isEqualTo("https://t/{z}/{x}/{reverseY}.png");
         assertThat(CesiumNative.toCesiumTemplate("https://t/{z}/{x}/{-y}.png")).isEqualTo("https://t/{z}/{x}/{y}.png");
+        assertThat(CesiumNative.toCesiumTemplate("https://t/export?bbox={bbox-epsg-3857}&bboxSR=3857"))
+            .isEqualTo("https://t/export?bbox={minimumX},{minimumY},{maximumX},{maximumY}&bboxSR=3857");
     }
 
     @Test

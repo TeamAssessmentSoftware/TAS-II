@@ -23,16 +23,19 @@ class MapCatalogTest {
                 assertThat(src.name()).isEqualTo(e.name());
                 if (src instanceof ImagerySource.UrlTemplate u) {
                     assertThat(u.url()).as(e.id()).startsWith("http").doesNotContain("{key}").doesNotContain("{zoom}");
+                    // only placeholders the engine fills in
+                    assertThat(u.url().replaceAll("\\{(z|x|y|-y|bbox-epsg-3857|minimumX|minimumY|maximumX|"
+                        + "maximumY)\\}", "")).as(e.id()).doesNotContainPattern("\\{[^}]*\\}");
                 }
             } else {
                 assertThat(MapCatalog.tileset(e.id(), s)).isNotNull();
             }
         }
-        // TAKX's public maps plus the keyed ones the owner asked for; nothing else from the old TAS list
+        // every map TAS has (owner, 2026-11-28): its basemaps, Esri's among them, and its regional index
         assertThat(MapCatalog.ENTRIES).extracting(MapCatalog.Entry::name).contains("USGS NAIP Plus", "USGS Imagery",
-            "USGS Topo", "OpenStreetMap", "Google Satellite", "Bing Aerial");
-        assertThat(MapCatalog.ENTRIES).noneMatch(MapCatalog.Entry::regional);
-        assertThat(MapCatalog.ENTRIES).extracting(MapCatalog.Entry::name).noneMatch(n -> n.contains("Esri"));
+            "USGS Topo", "OpenStreetMap", "Google Satellite", "Bing Aerial", "Esri Satellite", "Esri World Topo",
+            "NatGeo World", "OpenTopoMap", "Sentinel-2 Cloudless", "FAA VFR Sectional", "NOAA Nautical Charts (ENC)");
+        assertThat(MapCatalog.ENTRIES.stream().filter(MapCatalog.Entry::regional).count()).isGreaterThan(1000);
     }
 
     @Test

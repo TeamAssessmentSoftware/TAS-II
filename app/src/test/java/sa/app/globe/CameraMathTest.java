@@ -81,30 +81,33 @@ class CameraMathTest {
         GeoPoint grabbed = cam.pickEllipsoid(fx, fy).orElseThrow();
         CameraState moved = CameraMath.pan(cam, fx, fy, tx, ty).orElseThrow();
         assertThat(moved.height()).isCloseTo(start.height(), org.assertj.core.data.Offset.offset(1e-6));
+        // north stays where it was: panning never turns the view
+        assertThat(moved.heading()).isEqualTo(start.heading());
         var at = new Camera(moved, W, H).project(grabbed).orElseThrow();
-        // within a pixel: the ground follows the pointer
-        assertThat(Math.hypot(at.x - tx, at.y - ty)).isLessThan(1.0);
+        // the ground follows the pointer; holding north lets it slip a little where meridians converge
+        assertThat(Math.hypot(at.x - tx, at.y - ty)).isLessThan(3.0);
         // and dragging back puts the camera where it was
         CameraState back = CameraMath.pan(new Camera(moved, W, H), tx, ty, fx, fy).orElseThrow();
-        assertThat(apart(centre(back), centre(start))).isLessThan(Math.max(1, start.height() * 1e-4));
+        // within two pixels' worth of ground: with north held a round trip is not exact, but it is not visible
+        assertThat(apart(centre(back), centre(start))).isLessThan(2 * new Camera(start, W, H).groundResolution());
     }
 
     @org.junit.jupiter.api.Test
-    void leftDragCarriesOnOverThePole() {
-        // dragging the globe down from 88 north: the camera must cross the pole, not stick on it
+    void leftDragTowardAPoleStopsShortWithNorthStillUp() {
+        // dragging the globe down from 88 north again and again: the view reaches the pole and stays there
         CameraState s = CameraState.lookingDown(88, 20, 300_000);
-        double lastLat = s.latitude();
-        boolean crossed = false;
         for (int i = 0; i < 60; i++) {
             s = CameraMath.pan(new Camera(s, W, H), W / 2.0, H / 2.0 - 20, W / 2.0, H / 2.0 + 20).orElseThrow();
-            if (s.latitude() < lastLat && Math.abs(GeoPoint.normalizeLongitude(s.longitude() - 20)) > 90) {
-                crossed = true;
-            }
-            lastLat = s.latitude();
+            assertThat(s.heading()).isEqualTo(0);
+            assertThat(Math.abs(GeoPoint.normalizeLongitude(s.longitude() - 20))).isLessThan(90);
             assertThat(s.height()).isCloseTo(300_000, org.assertj.core.data.Offset.offset(1e-3));
         }
-        assertThat(crossed).as("went over the pole to the far side").isTrue();
-        assertThat(s.latitude()).isLessThan(89);
+        assertThat(s.latitude()).isGreaterThan(89.4);
+        // and dragging back brings it away again
+        for (int i = 0; i < 20; i++) {
+            s = CameraMath.pan(new Camera(s, W, H), W / 2.0, H / 2.0 + 20, W / 2.0, H / 2.0 - 20).orElseThrow();
+        }
+        assertThat(s.latitude()).isLessThan(88);
     }
 
     @ParameterizedTest

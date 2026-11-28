@@ -421,7 +421,9 @@ public final class CesiumNative implements AutoCloseable {
      * south. Cesium's {y} counts from the south and {reverseY} from the north.
      */
     static String toCesiumTemplate(String url) {
-        return url.replace("{-y}", "\u0000").replace("{y}", "{reverseY}").replace("\u0000", "{y}");
+        // ArcGIS export URLs ask for the tile's Web Mercator bounds in one placeholder; Cesium names each edge
+        return url.replace("{bbox-epsg-3857}", "{minimumX},{minimumY},{maximumX},{maximumY}")
+            .replace("{-y}", "\u0000").replace("{y}", "{reverseY}").replace("\u0000", "{y}");
     }
 
     private static MemorySegment seg(long address) {
