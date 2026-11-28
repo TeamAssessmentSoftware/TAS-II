@@ -281,6 +281,33 @@ public final class PaneKit {
         return l;
     }
 
+    /**
+     * A link that opens a web page in the browser, such as where to get a map key in Tool Preferences. Where
+     * no browser can be opened it copies the address and says so.
+     */
+    public static JButton link(String text, String url) {
+        JButton b = new JButton(text);
+        b.putClientProperty(com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE,
+            com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE_BORDERLESS);
+        b.setMargin(new java.awt.Insets(1, 2, 1, 2));
+        b.setForeground(Theme.palette().cyan());
+        b.setFont(b.getFont().deriveFont(11f));
+        b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        b.setToolTipText(url);
+        b.addActionListener(e -> Thread.ofVirtual().start(() -> {
+            try {
+                java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
+            } catch (java.io.IOException | RuntimeException ex) {
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+                        .setContents(new java.awt.datatransfer.StringSelection(url), null);
+                    b.setText("No browser opened; address copied");
+                });
+            }
+        }));
+        return b;
+    }
+
     public static Component gap(int h) {
         return Box.createVerticalStrut(h);
     }
