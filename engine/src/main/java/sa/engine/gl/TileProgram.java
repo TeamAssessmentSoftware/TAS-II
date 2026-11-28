@@ -20,10 +20,15 @@ import static org.lwjgl.opengl.GL20C.glShaderSource;
 import static org.lwjgl.opengl.GL20C.glUniform1i;
 import static org.lwjgl.opengl.GL20C.glUseProgram;
 
-/** The one program tiles draw with: base colour, up to four draped rasters, optional light, log depth. */
+/**
+ * The one program tiles draw with: base colour or the built-in world image, up to four draped rasters,
+ * optional light, log depth.
+ */
 final class TileProgram implements AutoCloseable {
 
     static final int MAX_LAYERS = 4;
+    // texture unit of the built-in world image: after the four layers and the base texture
+    static final int WORLD_UNIT = MAX_LAYERS + 1;
 
     private static final String VERTEX = """
         #version 410 core
@@ -35,7 +40,9 @@ final class TileProgram implements AutoCloseable {
         layout(location = 5) in vec2 a_uv3;
         layout(location = 6) in vec2 a_buv;
         uniform mat4 u_mvp;
+        uniform mat4 u_model;
         uniform mat3 u_normalMatrix;
+        out vec3 v_ecef;
         out vec2 v_uv0;
         out vec2 v_uv1;
         out vec2 v_uv2;
@@ -45,6 +52,7 @@ final class TileProgram implements AutoCloseable {
         out float v_logz;
         void main() {
             gl_Position = u_mvp * vec4(a_pos, 1.0);
+            v_ecef = (u_model * vec4(a_pos, 1.0)).xyz;
             v_uv0 = a_uv0;
             v_uv1 = a_uv1;
             v_uv2 = a_uv2;
@@ -58,6 +66,7 @@ final class TileProgram implements AutoCloseable {
     // raster rows run north first while overlay uvs grow northward, hence 1 - v
     private static final String FRAGMENT = """
         #version 410 core
+        in vec3 v_ecef;
         in vec2 v_uv0;
         in vec2 v_uv1;
         in vec2 v_uv2;
@@ -70,6 +79,8 @@ final class TileProgram implements AutoCloseable {
         uniform sampler2D u_tex2;
         uniform sampler2D u_tex3;
         uniform sampler2D u_base;
+        uniform sampler2D u_world;
+        uniform int u_useWorld;
         uniform vec4 u_tr[4];
         uniform int u_slot[4];
         uniform float u_alpha[4];
@@ -96,9 +107,28 @@ final class TileProgram implements AutoCloseable {
             return texture(u_tex3, st);
         }
 
+        // the built-in world image at this point of the ground: longitude across, latitude down from the north
+        vec3 world() {
+            const float PI = 3.14159265358979;
+            float lon = atan(v_ecef.y, v_ecef.x);
+            // geodetic latitude of a point on the WGS84 surface; 1 - e^2 = 0.99330562
+            float lat = atan(v_ecef.z, 0.99330562 * length(v_ecef.xy));
+            float t = 0.5 - lat / PI;
+            // the mip level comes from the gradient of a second longitude with its seam at Greenwich wherever the
+            // first jumps at the antimeridian, or a line of blur shows there; the lookup itself always uses the first
+            float a = lon / (2.0 * PI) + 0.5;
+            float b = fract(a + 0.5) - 0.5;
+            vec2 da = vec2(dFdx(a), dFdy(a));
+            vec2 db = vec2(dFdx(b), dFdy(b));
+            vec2 ds = dot(da, da) <= dot(db, db) ? da : db;
+            return textureGrad(u_world, vec2(a, t), vec2(ds.x, dFdx(t)), vec2(ds.y, dFdy(t))).rgb;
+        }
+
         void main() {
             vec4 c = u_baseColor;
-            if (u_hasBase == 1) {
+            if (u_useWorld == 1) {
+                c = vec4(world(), 1.0);
+            } else if (u_hasBase == 1) {
                 c *= texture(u_base, v_buv);
             }
             for (int i = 0; i < 4; i++) {
@@ -118,6 +148,8 @@ final class TileProgram implements AutoCloseable {
 
     final int program;
     final int uMvp;
+    final int uModel;
+    final int uUseWorld;
     final int uNormalMatrix;
     final int[] uTr = new int[MAX_LAYERS];
     final int[] uSlot = new int[MAX_LAYERS];
@@ -144,6 +176,8 @@ final class TileProgram implements AutoCloseable {
             throw new IllegalStateException("tile program link failed: " + log);
         }
         uMvp = glGetUniformLocation(program, "u_mvp");
+        uModel = glGetUniformLocation(program, "u_model");
+        uUseWorld = glGetUniformLocation(program, "u_useWorld");
         uNormalMatrix = glGetUniformLocation(program, "u_normalMatrix");
         for (int i = 0; i < MAX_LAYERS; i++) {
             uTr[i] = glGetUniformLocation(program, "u_tr[" + i + "]");
@@ -161,6 +195,7 @@ final class TileProgram implements AutoCloseable {
             glUniform1i(glGetUniformLocation(program, "u_tex" + i), i);
         }
         glUniform1i(glGetUniformLocation(program, "u_base"), MAX_LAYERS);
+        glUniform1i(glGetUniformLocation(program, "u_world"), WORLD_UNIT);
         glUseProgram(0);
     }
 

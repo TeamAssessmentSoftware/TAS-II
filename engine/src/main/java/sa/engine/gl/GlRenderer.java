@@ -47,12 +47,14 @@ public final class GlRenderer implements AutoCloseable {
 
     private final GpuStore store;
     private final TileProgram program;
+    private final WorldBackdrop world;
     private final float[] mat4 = new float[16];
     private final float[] mat3 = new float[9];
 
     public GlRenderer(GpuStore store) {
         this.store = store;
         this.program = new TileProgram();
+        this.world = new WorldBackdrop();
     }
 
     public Object createTarget(int width, int height) {
@@ -88,8 +90,12 @@ public final class GlRenderer implements AutoCloseable {
         Matrix4d mvp = new Matrix4d();
         Matrix4d model = new Matrix4d();
         Matrix3d normal = new Matrix3d();
-        for (long[] tiles : tileLists) {
-            for (long id : tiles) {
+        glActiveTexture(GL_TEXTURE0 + TileProgram.WORLD_UNIT);
+        glBindTexture(GL_TEXTURE_2D, world.texture);
+        for (int list = 0; list < tileLists.size(); list++) {
+            // GlobeEngine puts the base tileset, the ground itself, first; 3D layers after it never get the world image
+            boolean ground = list == 0 && world.texture != 0;
+            for (long id : tileLists.get(list)) {
                 GpuStore.Tile tile = store.tile(id);
                 if (tile == null) {
                     continue;
@@ -100,9 +106,13 @@ public final class GlRenderer implements AutoCloseable {
                     pv.mul(model, mvp);
                     mvp.get(mat4);
                     glUniformMatrix4fv(program.uMvp, false, mat4);
+                    model.get(mat4);
+                    glUniformMatrix4fv(program.uModel, false, mat4);
                     new Matrix4d(viewOnly).mul(model).normal(normal);
                     normal.get(mat3);
                     glUniformMatrix3fv(program.uNormalMatrix, false, mat3);
+                    boolean useWorld = ground && p.baseTexture == 0;
+                    glUniform1i(program.uUseWorld, useWorld ? 1 : 0);
                     if (p.baseTexture != 0) {
                         glActiveTexture(GL_TEXTURE0 + TileProgram.MAX_LAYERS);
                         glBindTexture(GL_TEXTURE_2D, p.baseTexture);
@@ -116,7 +126,7 @@ public final class GlRenderer implements AutoCloseable {
                             glUniform4f(program.uBaseColor, p.baseColor[0], p.baseColor[1], p.baseColor[2], 1f);
                         }
                     }
-                    glUniform1i(program.uLit, p.hasNormals && used == 0 && p.baseTexture == 0 ? 1 : 0);
+                    glUniform1i(program.uLit, !useWorld && p.hasNormals && used == 0 && p.baseTexture == 0 ? 1 : 0);
                     glBindVertexArray(p.vao);
                     glDrawElements(GL_TRIANGLES, p.indexCount, GL_UNSIGNED_INT, 0L);
                 }
@@ -154,6 +164,7 @@ public final class GlRenderer implements AutoCloseable {
 
     @Override
     public void close() {
+        world.close();
         program.close();
     }
 }

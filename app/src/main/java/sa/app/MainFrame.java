@@ -657,6 +657,7 @@ public final class MainFrame extends JFrame {
     private void about() {
         JOptionPane.showMessageDialog(this, Product.NAME + " " + Product.VERSION + "\n" + Product.ORGANIZATION
             + "\n\nGlobe: Cesium Native 0.66 with an OpenGL 4.1 renderer\n"
+            + "Offline backdrop: NASA Blue Marble\n"
             + (app.engine == null ? "" : app.engine.rendererInfo()), "About " + Product.NAME,
             JOptionPane.INFORMATION_MESSAGE);
     }
