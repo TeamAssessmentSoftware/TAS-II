@@ -22,6 +22,19 @@ jobs:
           distribution: temurin
           java-version: '25'
       - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
-      # unit and architecture tests; the globe render test needs the native build and runs locally
-      - run: ./gradlew test --console=plain
+      # on Linux the keychain test needs a Secret Service: a throwaway GNOME Keyring in its own D-Bus session
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends gnome-keyring dbus-daemon
+      # unit and architecture tests; the globe render test needs the native build and runs locally.
+      # SA_TEST_KEYCHAIN=1 also tests the runner's own keychain, which nothing else uses
+      - if: runner.os != 'Linux'
+        run: ./gradlew test --console=plain
         shell: bash
+        env:
+          SA_TEST_KEYCHAIN: '1'
+      - if: runner.os == 'Linux'
+        run: >-
+          dbus-run-session -- sh -c
+          'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && ./gradlew test --console=plain'
+        env:
+          SA_TEST_KEYCHAIN: '1'
