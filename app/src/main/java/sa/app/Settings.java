@@ -27,6 +27,8 @@ public final class Settings {
     public static final String THEME = "ui.theme";
     public static final String COORD_FORMAT = "ui.coordFormat";
     public static final String MESH_ENABLED = "net.mesh";
+    /** Saved TAK Servers, one per line: name, address, port, tls, certificate, trust store (no passwords). */
+    public static final String SERVERS = "net.servers";
     public static final String GOOGLE_KEY = "keys.google";
     public static final String BING_KEY = "keys.bing";
     public static final String ION_TOKEN = "keys.ion";

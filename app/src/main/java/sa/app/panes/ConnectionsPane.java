@@ -64,7 +64,10 @@ public final class ConnectionsPane {
                 JLabel state = new JLabel(c.config().label() + ": " + describe(c));
                 state.setForeground(c.state() == TakServerConnection.State.CONNECTED
                     ? Theme.palette().ok() : Theme.palette().text());
-                JButton remove = PaneKit.command("Remove", "delete", () -> app.comms.removeServer(c.config().label()));
+                JButton remove = PaneKit.command("Remove", "delete", () -> {
+                    app.comms.removeServer(c.config().label());
+                    save(app);
+                });
                 servers.add(PaneKit.row(state, remove));
             }
             servers.revalidate();
@@ -74,6 +77,47 @@ public final class ConnectionsPane {
         new Timer(2000, e -> refresh.run()).start();
         refresh.run();
         return stack.scroller();
+    }
+
+    /** Writes the servers in use to settings so they come back at the next start; passwords are never saved. */
+    static void save(AppContext app) {
+        StringBuilder sb = new StringBuilder();
+        for (TakServerConnection c : app.comms.servers().values()) {
+            TakServerConnection.Config k = c.config();
+            sb.append(String.join("\t", k.label(), k.host(), Integer.toString(k.port()), Boolean.toString(k.tls()),
+                k.clientCert() == null ? "" : k.clientCert().toString(),
+                k.trustStore() == null ? "" : k.trustStore().toString())).append('\n');
+        }
+        app.settings.set(Settings.SERVERS, sb.toString().strip());
+    }
+
+    /** Saved servers, oldest first. */
+    static java.util.List<String[]> saved(AppContext app) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        for (String line : app.settings.get(Settings.SERVERS, "").split("\n")) {
+            String[] f = line.split("\t", -1);
+            if (f.length == 6 && !f[1].isBlank()) {
+                out.add(f);
+            }
+        }
+        return out;
+    }
+
+    /**
+     * Reconnects saved plain TCP servers at start; a TLS server needs its certificate passwords, so it waits in
+     * the Add a TAK Server form with everything else filled in.
+     */
+    public static void restore(AppContext app) {
+        for (String[] f : saved(app)) {
+            if (!Boolean.parseBoolean(f[3])) {
+                try {
+                    app.comms.addServer(new TakServerConnection.Config(f[0], f[1], Integer.parseInt(f[2]), false,
+                        null, null, null, null));
+                } catch (IllegalArgumentException e) {
+                    // a hand-edited line that no longer makes sense is skipped; the rest still connect
+                }
+            }
+        }
     }
 
     private static String describe(TakServerConnection c) {
@@ -98,6 +142,15 @@ public final class ConnectionsPane {
         JTextField trust = new JTextField(14);
         JPasswordField trustPass = new JPasswordField(14);
         tls.addActionListener(e -> port.setValue(tls.isSelected() ? 8089 : 8087));
+        // a saved TLS server comes back here with only its passwords left to type
+        saved(app).stream().filter(s -> Boolean.parseBoolean(s[3])
+                && !app.comms.servers().containsKey(s[0])).findFirst().ifPresent(s -> {
+            name.setText(s[0]);
+            host.setText(s[1]);
+            port.setValue(Integer.parseInt(s[2]));
+            cert.setText(s[4]);
+            trust.setText(s[5]);
+        });
         int r = 0;
         r = row(f, r, "Name", name);
         r = row(f, r, "Address", host);
@@ -114,6 +167,7 @@ public final class ConnectionsPane {
                     host.getText().trim().toLowerCase(Locale.ROOT), (Integer) port.getValue(), tls.isSelected(),
                     path(cert), certPass.getPassword(), path(trust), trustPass.getPassword());
                 app.comms.addServer(cfg);
+                save(app);
                 error.setText(" ");
             } catch (IllegalArgumentException ex) {
                 error.setText(ex.getMessage());

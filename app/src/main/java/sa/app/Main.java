@@ -28,7 +28,7 @@ import sa.engine.GlobeEngine;
 /**
  * Starts the app. Options for testing and screenshots:
  * --shot FILE (save the window as PNG and quit), --size WxH, --open pane,pane, --globes 2,
- * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off,
+ * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off, --server host:port (plain TCP TAK Server),
  * --layers id,id (catalogue ids), --drop "lat lon" (a hostile point).
  */
 public final class Main {
@@ -110,6 +110,12 @@ public final class Main {
         boolean mesh = args.containsKey("mesh") ? "on".equals(args.get("mesh"))
             : !shot && settings.getBool(Settings.MESH_ENABLED, true);
         comms.setMeshEnabled(mesh);
+        sa.app.panes.ConnectionsPane.restore(app);
+        if (args.containsKey("server")) {
+            String[] hp = args.get("server").split(":");
+            comms.addServer(new sa.net.TakServerConnection.Config(hp[0], hp[0], Integer.parseInt(hp[1]), false,
+                null, null, null, null));
+        }
 
         if (args.containsKey("size")) {
             // shot mode and tests ask for an exact size; there is no window manager to fight over it

@@ -24,6 +24,11 @@ application {
     applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
 }
 
+// Product.VERSION reads this, so the SA beacon and About show the real version instead of "dev"
+tasks.jar {
+    manifest { attributes("Implementation-Version" to project.version.toString()) }
+}
+
 tasks.named<JavaExec>("run") {
     systemProperty("sa.native.dir", nativeDir.asFile.absolutePath)
     // pass -Dsa.* given to Gradle through to the app
