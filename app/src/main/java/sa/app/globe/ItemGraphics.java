@@ -17,6 +17,7 @@ import javax.swing.Icon;
 import sa.app.model.MapItem;
 import sa.app.ui.Icons;
 import sa.core.cot.TakGraphics;
+import sa.core.cot.TakRoutes;
 import sa.core.cot.TakGraphics.Glyph;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Geodesy;
@@ -65,6 +66,29 @@ final class ItemGraphics {
             String text = Shapes.distance(r.distanceMetres()) + "  "
                 + String.format(Locale.ROOT, "%.0f°T", r.initialBearing());
             cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
+            return;
+        }
+        // routes: a dot on each checkpoint and on both ends, checkpoint names under them, the route's name at its start
+        if (TakRoutes.isRoute(item.lastEvent())) {
+            TakRoutes.read(item.lastEvent()).ifPresent(r -> {
+                List<TakRoutes.Point> pts = r.points();
+                for (int i = 0; i < pts.size(); i++) {
+                    TakRoutes.Point p = pts.get(i);
+                    if (!p.checkpoint() && i != 0 && i != pts.size() - 1) {
+                        continue;
+                    }
+                    cam.project(p.at()).ifPresent(xy -> {
+                        g.setColor(OUTLINE);
+                        g.fill(new Ellipse2D.Double(xy.x - 6, xy.y - 6, 12, 12));
+                        g.setColor(stroke);
+                        g.fill(new Ellipse2D.Double(xy.x - 4.5, xy.y - 4.5, 9, 9));
+                        if (!p.name().isEmpty()) {
+                            tag(g, p.name(), xy.x, xy.y + 19);
+                        }
+                    });
+                }
+                cam.project(pts.get(0).at()).ifPresent(xy -> tag(g, item.title(), xy.x, xy.y - 10));
+            });
             return;
         }
         // ATAK marks the centre and name of closed shapes only; open lines and freehand strokes carry neither

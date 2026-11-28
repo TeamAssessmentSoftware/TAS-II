@@ -98,6 +98,9 @@ public final class TakGraphics {
         Integer fill = color(e, "fillColor").orElse(null);
         boolean labels = e.detailChild("labels_on").map(l -> "true".equals(l.attr("value"))).orElse(false);
         return switch (t) {
+            // a route draws as its line in the route's own colour and weight
+            case TakRoutes.TYPE -> TakRoutes.read(e).map(r -> new Shape(ShapeKind.POLYLINE, r.points().get(0).at(),
+                List.of(r.line()), List.of(), r.colorArgb(), r.strokeWeight(), StrokeStyle.SOLID, null, false));
             case "u-d-f" -> {
                 List<GeoPoint> pts = linkPoints(e.detail());
                 if (pts.size() < 2) {

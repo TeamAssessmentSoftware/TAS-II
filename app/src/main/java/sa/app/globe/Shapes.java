@@ -8,7 +8,7 @@ import sa.core.geo.Geodesy;
 import sa.core.geo.GeoPoint;
 
 /** Turns a drawing's defining points into the outline drawn on the globe, along true geodesics. */
-final class Shapes {
+public final class Shapes {
 
     private static final int CIRCLE_STEPS = 96;
     // a segment longer than this gets intermediate points so it follows the curve of the earth
@@ -50,7 +50,8 @@ final class Shapes {
         return pts.get(0);
     }
 
-    static String distance(double m) {
+    /** Distances as the measure tools and the Routes list show them. */
+    public static String distance(double m) {
         if (m < 1000) {
             return String.format(Locale.ROOT, "%.0f m", m);
         }

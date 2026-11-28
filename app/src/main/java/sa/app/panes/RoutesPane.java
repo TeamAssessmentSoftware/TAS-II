@@ -67,19 +67,45 @@ public final class RoutesPane {
         table.getColumnModel().getColumn(0).setMaxWidth(30);
         table.setFillsViewportHeight(true);
         table.setRowHeight(24);
+        // set while the list is rebuilt, so putting the row selection back does not reselect on the map
+        boolean[] restoring = {false};
         table.getSelectionModel().addListSelectionListener(e -> {
             int row = table.getSelectedRow();
-            if (!e.getValueIsAdjusting() && row >= 0) {
-                app.store.select(model.rows.get(row).uid());
+            if (e.getValueIsAdjusting() || row < 0 || restoring[0]) {
+                return;
+            }
+            String uid = model.rows.get(row).uid();
+            if (!uid.equals(app.store.selected().map(MapItem::uid).orElse(null))) {
+                app.store.select(uid);
             }
         });
-        app.store.addListener((item, removed) -> model.refresh());
+        // contacts and markers change every few seconds; only route changes rebuild the list. The row follows a
+        // route selected on the map, else stays where it was
+        app.store.addListener((item, removed) -> {
+            if (item != null && !TakRoutes.TYPE.equals(item.cotType())) {
+                return;
+            }
+            String keep = app.store.selected().filter(i -> TakRoutes.TYPE.equals(i.cotType())).map(MapItem::uid)
+                .orElse(selected(table, model).map(MapItem::uid).orElse(null));
+            restoring[0] = true;
+            try {
+                model.refresh();
+                for (int i = 0; keep != null && i < model.rows.size(); i++) {
+                    if (model.rows.get(i).uid().equals(keep)) {
+                        table.setRowSelectionInterval(i, i);
+                    }
+                }
+            } finally {
+                restoring[0] = false;
+            }
+        });
 
-        JButton goTo = PaneKit.command("Go To", "my_location", () -> selected(table, model)
+        // the buttons act on the selected route; with none selected they say so instead of doing nothing
+        JButton goTo = PaneKit.command("Go To", "my_location", () -> chosen(table, model)
             .ifPresent(i -> FileImport.goTo(app, List.of(i))));
-        JButton send = PaneKit.command("Send", "send", () -> selected(table, model).ifPresent(i -> send(app, i)));
+        JButton send = PaneKit.command("Send", "send", () -> chosen(table, model).ifPresent(i -> send(app, i)));
         JButton export = PaneKit.command("Export", "download", () -> { });
-        export.addActionListener(e -> selected(table, model).ifPresent(i -> {
+        export.addActionListener(e -> chosen(table, model).ifPresent(i -> {
             JPopupMenu menu = new JPopupMenu();
             for (String format : new String[] {"GPX", "KML", "KMZ"}) {
                 JMenuItem m = new JMenuItem(format);
@@ -88,7 +114,7 @@ public final class RoutesPane {
             }
             menu.show(export, 0, export.getHeight());
         }));
-        JButton delete = PaneKit.command("Delete", "delete", () -> selected(table, model).ifPresent(i -> {
+        JButton delete = PaneKit.command("Delete", "delete", () -> chosen(table, model).ifPresent(i -> {
             app.store.remove(i.uid());
             if (i.origin() == MapItem.Origin.MINE) {
                 app.comms.publish(CotBuilders.delete(i.uid(), Instant.now()));
@@ -107,7 +133,16 @@ public final class RoutesPane {
 
     private static java.util.Optional<MapItem> selected(JTable table, Rows model) {
         int row = table.getSelectedRow();
-        return row < 0 ? java.util.Optional.empty() : java.util.Optional.of(model.rows.get(row));
+        return row < 0 || row >= model.rows.size() ? java.util.Optional.empty() : java.util.Optional.of(model.rows.get(row));
+    }
+
+    // the selected route for a button, or a hint when there is none
+    private static java.util.Optional<MapItem> chosen(JTable table, Rows model) {
+        var r = selected(table, model);
+        if (r.isEmpty()) {
+            JOptionPane.showMessageDialog(table, "Select a route in the list first.", "Routes", JOptionPane.INFORMATION_MESSAGE);
+        }
+        return r;
     }
 
     // + : the route's name and plan first, as TAKX asks, then its checkpoints clicked on the focused globe
@@ -153,9 +188,10 @@ public final class RoutesPane {
                     app.notify("A route needs at least two points.");
                     return;
                 }
+                List<String> names = TakRoutes.names(routeName, pts.size(), plan);
                 List<TakRoutes.Point> points = new ArrayList<>();
                 for (int i = 0; i < pts.size(); i++) {
-                    points.add(new TakRoutes.Point(UUID.randomUUID().toString(), true, plan.prefix() + (i + 1), pts.get(i)));
+                    points.add(new TakRoutes.Point(UUID.randomUUID().toString(), true, names.get(i), pts.get(i)));
                 }
                 TakRoutes.Route route = new TakRoutes.Route(UUID.randomUUID().toString(), routeName, points, argb, 3f, plan);
                 app.store.put(MapItem.from(TakRoutes.write(route, app.comms.identity(), Instant.now()), MapItem.Origin.MINE));

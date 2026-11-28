@@ -46,11 +46,6 @@ public final class LayoutPanes {
         return PaneKit.pane(null, tabs);
     }
 
-    /** Routes: + Add and the list of routes. */
-    public static JComponent routes() {
-        return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Add a route", null)), PaneKit.table("Name"));
-    }
-
     /** Chats: search, new chat and new group chat. */
     public static JComponent chats() {
         JTextField search = new JTextField(10);

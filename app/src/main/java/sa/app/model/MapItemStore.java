@@ -119,12 +119,16 @@ public final class MapItemStore {
         return selected == null ? Optional.empty() : get(selected);
     }
 
-    /** Drops contacts and received markers that went stale long ago; our own items and imported files stay. */
+    /**
+     * Drops contacts and received markers that went stale long ago. Our own items, imported files and items
+     * sent with archive (routes and shapes, which ATAK keeps) stay.
+     */
     public void sweep(Instant now) {
         List<String> drop = new ArrayList<>();
         for (MapItem i : items.values()) {
             boolean received = i.origin() == MapItem.Origin.MESH || i.origin() == MapItem.Origin.SERVER;
-            if (received && i.stale() != null && now.isAfter(i.stale().plusSeconds(3600))) {
+            boolean archived = i.lastEvent() != null && i.lastEvent().detailChild("archive").isPresent();
+            if (received && !archived && i.stale() != null && now.isAfter(i.stale().plusSeconds(3600))) {
                 drop.add(i.uid());
             }
         }

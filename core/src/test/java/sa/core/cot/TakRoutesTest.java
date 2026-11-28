@@ -29,6 +29,34 @@ class TakRoutesTest {
             new TakRoutes.Point("p3", true, "CP2", GeoPoint.of(38.8977, -77.0365))), 0xFFFF7700, 3f, plan);
     }
 
+    // ATAK CIV 5.6 re-sent our Route 1 over TCP after receiving it (atak56/README.md)
+    private static TakRoutes.Route atakRoute() throws Exception {
+        try (var in = TakRoutesTest.class.getResourceAsStream("/atak56/route.xml")) {
+            return TakRoutes.read(CotXml.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8))).orElseThrow();
+        }
+    }
+
+    @Test
+    void atakRouteReadsAsAtakShowedIt() throws Exception {
+        TakRoutes.Route r = atakRoute();
+        // ATAK listed it as Route 1 and labelled its points Route 1 SP, CP1, CP2 and VDO
+        assertThat(r.name()).isEqualTo("Route 1");
+        assertThat(r.points()).extracting(TakRoutes.Point::name).containsExactly("Route 1 SP", "CP1", "CP2", "VDO");
+        assertThat(r.points()).allMatch(TakRoutes.Point::checkpoint);
+        assertThat(r.plan()).isEqualTo(TakRoutes.Plan.DEFAULT);
+        assertThat(r.colorArgb()).isEqualTo(0xFFFFFFFF);
+        // ATAK sends routes at 0,0; the line starts at its first link
+        assertThat(r.points().get(0).at().latitude()).isEqualTo(38.8921874);
+        assertThat(r.points().get(0).at().longitude()).isEqualTo(-77.0537951);
+    }
+
+    @Test
+    void newRoutesAreNamedAsAtakNamesThem() throws Exception {
+        TakRoutes.Route atak = atakRoute();
+        assertThat(TakRoutes.names("Route 1", atak.points().size(), TakRoutes.Plan.DEFAULT))
+            .isEqualTo(atak.points().stream().map(TakRoutes.Point::name).toList());
+    }
+
     @Test
     void writtenRouteReadsBackWhole() {
         TakRoutes.Route r = route();

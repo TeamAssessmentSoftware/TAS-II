@@ -5,6 +5,7 @@ import java.util.Optional;
 import sa.core.cot.Affiliation;
 import sa.core.cot.CotEvent;
 import sa.core.cot.TakGraphics;
+import sa.core.cot.TakRoutes;
 import sa.core.geo.GeoPoint;
 
 /**
@@ -67,8 +68,8 @@ public record MapItem(
         double hae = e.hasHeight() ? e.hae() : Double.NaN;
         // parsed once here: freehand strokes are nested XML and would be too slow to read every frame
         TakGraphics.Shape shape = TakGraphics.shape(e).orElse(null);
-        // a freehand event carries no point of its own, so it sits where its first stroke starts
-        GeoPoint at = shape != null && shape.kind() == TakGraphics.ShapeKind.FREEHAND
+        // freehand events carry no point of their own and ATAK sends routes at 0,0, so both sit where they start
+        GeoPoint at = shape != null && (shape.kind() == TakGraphics.ShapeKind.FREEHAND || TakRoutes.isRoute(e))
             ? shape.centre() : new GeoPoint(e.lat(), e.lon(), hae);
         // imported file overlays stay until the user removes them
         Instant stale = origin == Origin.FILE ? null : e.stale();

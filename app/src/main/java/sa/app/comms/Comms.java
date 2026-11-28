@@ -237,8 +237,10 @@ public final class Comms implements AutoCloseable {
         if (e.type().startsWith("t-")) {
             return;
         }
-        MapItem.Origin origin = source.startsWith("mesh") || source.startsWith("direct")
-            ? MapItem.Origin.MESH : MapItem.Origin.SERVER;
+        // our own route or shape coming back from another client stays ours, so Delete still reaches the others
+        boolean ours = e.detailChild("creator").map(c -> self.uid().equals(c.attr("uid"))).orElse(false);
+        MapItem.Origin origin = ours ? MapItem.Origin.MINE
+            : source.startsWith("mesh") || source.startsWith("direct") ? MapItem.Origin.MESH : MapItem.Origin.SERVER;
         store.putLater(MapItem.from(e, origin));
     }
 

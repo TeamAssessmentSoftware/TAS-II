@@ -23,6 +23,7 @@ import sa.app.globe.GlobePane;
 import sa.app.maps.FileImport;
 import sa.app.model.FileOverlays;
 import sa.app.model.MapItem;
+import sa.core.cot.TakRoutes;
 import sa.app.ui.PaneKit;
 import sa.app.ui.Theme;
 
@@ -62,9 +63,11 @@ public final class OverlaysPane {
         DefaultMutableTreeNode files = new DefaultMutableTreeNode(new Category("File Overlays", live.negate()));
         home.add(files);
         home.add(new DefaultMutableTreeNode(new Category("Markers",
-            live.and(i -> i.kind() == MapItem.Kind.MARKER && !i.cotType().startsWith("b-a")))));
+            live.and(i -> i.kind() == MapItem.Kind.MARKER && !i.cotType().startsWith("b-a")
+                && !i.cotType().equals(TakRoutes.TYPE)))));
         home.add(new DefaultMutableTreeNode(new Category("Media", i -> false)));
-        home.add(new DefaultMutableTreeNode(new Category("Navigation", i -> false)));
+        // routes list under Navigation, as in ATAK and TAKX
+        home.add(new DefaultMutableTreeNode(new Category("Navigation", live.and(i -> i.cotType().equals(TakRoutes.TYPE)))));
         home.add(new DefaultMutableTreeNode(new Category("Shapes", live.and(i -> i.cotType().startsWith("u-d")))));
         DefaultTreeModel treeModel = new DefaultTreeModel(home);
         JTree tree = new JTree(treeModel);

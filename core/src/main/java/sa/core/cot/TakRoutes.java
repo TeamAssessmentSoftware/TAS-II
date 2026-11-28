@@ -20,8 +20,8 @@ public final class TakRoutes {
     public static final String TYPE = "b-m-r";
     public static final String CHECKPOINT = "b-m-p-w";
     public static final String CONTROL = "b-m-p-c";
-    /** Routes are plans that stay until deleted, so receivers keep them as long as markers. */
-    public static final Duration STALE = CotBuilders.MARKER_STALE;
+    /** ATAK's own route stale time; archive tells receivers to keep the route after it. */
+    public static final Duration STALE = Duration.ofDays(1);
     private static final int WHITE = 0xFFFFFFFF;
 
     /** One point of a route; only checkpoints carry a name. */
@@ -55,6 +55,30 @@ public final class TakRoutes {
     }
 
     private TakRoutes() {
+    }
+
+    /**
+     * ATAK's names for a new route's points: the start is the route's name and SP (VPU driving out, TGT on foot
+     * out), the end VDO (EP out, TGT on foot in), and the points between count up from the prefix, or down
+     * for descending routes.
+     */
+    public static List<String> names(String routeName, int count, Plan plan) {
+        boolean driving = plan.method().equals("Driving");
+        boolean infil = plan.direction().equals("Infil");
+        String first = driving ? (infil ? "SP" : "VPU") : (infil ? "SP" : "TGT");
+        String last = driving ? (infil ? "VDO" : "EP") : (infil ? "TGT" : "EP");
+        boolean descending = plan.order().startsWith("Descending");
+        List<String> out = new ArrayList<>(count);
+        for (int i = 0; i < count; i++) {
+            if (i == 0) {
+                out.add(routeName + " " + first);
+            } else if (i == count - 1) {
+                out.add(last);
+            } else {
+                out.add(plan.prefix() + (descending ? count - 1 - i : i));
+            }
+        }
+        return out;
     }
 
     public static boolean isRoute(CotEvent e) {
@@ -106,6 +130,12 @@ public final class TakRoutes {
             "stroke", Integer.toString(Math.round(r.strokeWeight())), "style", "0", "type", plan.transport(),
             "method", plan.method(), "direction", plan.direction(), "routetype", plan.routeType(),
             "order", plan.order(), "planningmethod", plan.planning(), "prefix", plan.prefix())));
+        // ATAK writes the line's look again in the shape elements WinTAK and TAKX read
+        d.add(XmlElement.of("strokeColor", ordered("value", Integer.toString(r.colorArgb()))));
+        d.add(XmlElement.of("strokeWeight", ordered("value", Float.toString(r.strokeWeight()))));
+        d.add(XmlElement.of("strokeStyle", ordered("value", "solid")));
+        d.add(XmlElement.of("color", ordered("value", Integer.toString(r.colorArgb()))));
+        d.add(new XmlElement("__routeinfo", Map.of(), List.of(XmlElement.of("__navcues", Map.of())), ""));
         d.add(XmlElement.of("contact", ordered("callsign", r.name())));
         d.add(XmlElement.of("creator", ordered("uid", creator.uid(), "callsign", creator.callsign(),
             "time", CotXml.formatTime(now), "type", "a-f-G-U-C")));
