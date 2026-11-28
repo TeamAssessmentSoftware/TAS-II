@@ -48,10 +48,13 @@ public final class MapLayers {
 
     private final GlobeEngine engine;
     private final Settings settings;
+    private static final String SURFACE_KEY = "map.surface";
     private final List<Layer> layers = new ArrayList<>();
     private final List<GlobePane> globes = new ArrayList<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private String surface = "ellipsoid";
+    // where TerrainServer answers; null when it could not start
+    private String terrainUrl;
 
     public MapLayers(GlobeEngine engine, Settings settings) {
         this.engine = engine;
@@ -206,17 +209,41 @@ public final class MapLayers {
         return surface;
     }
 
+    /** The open-data terrain's address, from TerrainServer once it is listening. */
+    public void setTerrainUrl(String url) {
+        terrainUrl = url;
+    }
+
+    /** The surface the globes start on: the last one chosen, else 3D terrain, so the ground is never flat. */
+    public void restoreSurface() {
+        String saved = settings.get(SURFACE_KEY, "terrain");
+        boolean known = "ellipsoid".equals(saved) || MapCatalog.ENTRIES.stream().anyMatch(e -> e.id().equals(saved));
+        setSurface(known ? saved : "terrain");
+    }
+
     public void setSurface(String id) {
         if (engine == null) {
             return;
         }
-        if ("ellipsoid".equals(id)) {
+        // without the terrain server the globe falls back to the ellipsoid, but the choice is kept for next time
+        String applied = "terrain".equals(id) && terrainUrl == null ? "ellipsoid" : id;
+        if ("ellipsoid".equals(applied)) {
             engine.setSurface(new TilesetSource.Ellipsoid("Ellipsoid"));
+        } else if ("terrain".equals(applied)) {
+            engine.setSurface(new TilesetSource.Url("World Terrain", terrainUrl, java.util.Map.of()));
         } else {
-            engine.setSurface(MapCatalog.tileset(id, settings));
+            engine.setSurface(MapCatalog.tileset(applied, settings));
         }
-        surface = id;
+        surface = applied;
+        if (applied.equals(id)) {
+            settings.set(SURFACE_KEY, id);
+        }
         fire();
+    }
+
+    /** Whether the globes show the ground's real height, so the camera must stay above it. */
+    public boolean hasTerrain() {
+        return !"ellipsoid".equals(surface);
     }
 
     public List<GlobePane> globes() {

@@ -98,6 +98,10 @@ public final class Main {
             }
         }
         // last run's markers, shapes, routes and imported files come back before anything new is added
+        if (app.terrain != null) {
+            layers.setTerrainUrl(app.terrain.layerUrl());
+        }
+        layers.restoreSurface();
         app.projects.loadCurrent();
         if (args.containsKey("drop")) {
             sa.app.panes.PointDropperPane.drop(app, sa.core.cot.Affiliation.HOSTILE, "",
@@ -191,6 +195,9 @@ public final class Main {
             Thread.currentThread().interrupt();
         }
         app.comms.close();
+        if (app.terrain != null) {
+            app.terrain.close();
+        }
         if (app.engine != null) {
             app.engine.close();
         }

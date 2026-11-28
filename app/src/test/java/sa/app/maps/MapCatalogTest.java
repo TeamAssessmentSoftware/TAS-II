@@ -27,7 +27,8 @@ class MapCatalogTest {
                     assertThat(u.url().replaceAll("\\{(z|x|y|-y|bbox-epsg-3857|minimumX|minimumY|maximumX|"
                         + "maximumY)\\}", "")).as(e.id()).doesNotContainPattern("\\{[^}]*\\}");
                 }
-            } else {
+            } else if (!e.id().equals("terrain")) {
+                // World Terrain's address comes from TerrainServer at run time; MapLayers builds that one
                 assertThat(MapCatalog.tileset(e.id(), s)).isNotNull();
             }
         }

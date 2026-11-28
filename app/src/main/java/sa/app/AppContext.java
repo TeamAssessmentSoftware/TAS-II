@@ -36,6 +36,8 @@ public final class AppContext {
     public final ProjectFiles projects;
     // ground height under the pointer for every globe's readout, from cached terrain tiles
     public final sa.app.maps.Elevation elevation = new sa.app.maps.Elevation(Product.cacheDir().resolve("elevation"));
+    // 3D terrain built from the same heights, for the globes' default surface; null if it could not start
+    public final sa.app.maps.TerrainServer terrain = startTerrain(elevation);
     private final List<Note> notes = new ArrayList<>();
     private final List<Runnable> noteListeners = new CopyOnWriteArrayList<>();
 
@@ -51,6 +53,15 @@ public final class AppContext {
         this.docks = docks;
         this.drawings = drawings;
         this.projects = new ProjectFiles(this, settings);
+    }
+
+    private static sa.app.maps.TerrainServer startTerrain(sa.app.maps.Elevation e) {
+        try {
+            return new sa.app.maps.TerrainServer(e);
+        } catch (java.io.IOException ex) {
+            org.slf4j.LoggerFactory.getLogger(AppContext.class).warn("terrain server did not start", ex);
+            return null;
+        }
     }
 
     public GlobePane activeGlobe() {

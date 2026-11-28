@@ -101,16 +101,7 @@ public final class Elevation {
             request(zoom, tx, ty, key);
             return new Reading.Loading();
         }
-        // bilinear between the four nearest pixel centres, kept inside the tile
-        double px = Math.max(0, Math.min(SIZE - 1.001, (fx - tx) * SIZE - 0.5));
-        double py = Math.max(0, Math.min(SIZE - 1.001, (fy - ty) * SIZE - 0.5));
-        int x0 = (int) px;
-        int y0 = (int) py;
-        double ax = px - x0;
-        double ay = py - y0;
-        double top = t[y0 * SIZE + x0] * (1 - ax) + t[y0 * SIZE + x0 + 1] * ax;
-        double bottom = t[(y0 + 1) * SIZE + x0] * (1 - ax) + t[(y0 + 1) * SIZE + x0 + 1] * ax;
-        return new Reading.Metres(top * (1 - ay) + bottom * ay);
+        return new Reading.Metres(sample(t, fx - tx, fy - ty));
     }
 
     /** Heights in metres from a Terrarium image: red × 256 + green + blue / 256 − 32768. */
@@ -130,27 +121,77 @@ public final class Elevation {
         }
         Thread.startVirtualThread(() -> {
             try {
-                Path file = cache.resolve(z + "").resolve(x + "").resolve(y + ".png");
-                byte[] png = Files.isRegularFile(file) ? Files.readAllBytes(file) : download(z, x, y, file);
-                BufferedImage img = png.length > MAX_BYTES ? null : ImageIO.read(new ByteArrayInputStream(png));
-                if (img == null || img.getWidth() != SIZE || img.getHeight() != SIZE) {
-                    throw new IOException("not a terrain tile");
-                }
-                float[] heights = decode(img);
-                synchronized (tiles) {
-                    tiles.put(key, heights);
-                }
-                failedAt.remove(key);
-            } catch (IOException | RuntimeException e) {
-                LOG.debug("no elevation tile {}: {}", key, e.getMessage());
-                failedAt.put(key, System.currentTimeMillis());
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
+                tile(z, x, y);
             } finally {
                 loading.remove(key);
                 listeners.forEach(Runnable::run);
             }
         });
+    }
+
+    /**
+     * The heights of one Terrarium tile, from memory, the cache folder or the network, waiting for it; null when
+     * it cannot be had. TerrainServer builds the globe's 3D terrain from these.
+     */
+    public float[] tile(int z, int x, int y) {
+        String key = z + "/" + x + "/" + y;
+        synchronized (tiles) {
+            float[] t = tiles.get(key);
+            if (t != null) {
+                return t;
+            }
+        }
+        Long failed = failedAt.get(key);
+        if (failed != null && System.currentTimeMillis() - failed < RETRY_MS) {
+            return null;
+        }
+        try {
+            Path file = cache.resolve(z + "").resolve(x + "").resolve(y + ".png");
+            byte[] png = Files.isRegularFile(file) ? Files.readAllBytes(file) : download(z, x, y, file);
+            BufferedImage img = png.length > MAX_BYTES ? null : ImageIO.read(new ByteArrayInputStream(png));
+            if (img == null || img.getWidth() != SIZE || img.getHeight() != SIZE) {
+                throw new IOException("not a terrain tile");
+            }
+            float[] heights = decode(img);
+            synchronized (tiles) {
+                tiles.put(key, heights);
+            }
+            failedAt.remove(key);
+            return heights;
+        } catch (IOException | RuntimeException e) {
+            LOG.debug("no elevation tile {}: {}", key, e.getMessage());
+            failedAt.put(key, System.currentTimeMillis());
+            return null;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        }
+    }
+
+    /** The height at a point from tiles at {@code zoom}, waiting for them; NaN when they cannot be had. */
+    public double heightAt(double lat, double lon, int zoom) {
+        double clamped = Math.max(-85.05, Math.min(85.05, lat));
+        double n = 1 << zoom;
+        double fx = (lon + 180) / 360 * n;
+        double r = Math.toRadians(clamped);
+        double fy = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n;
+        int tx = (int) Math.min(n - 1, Math.max(0, Math.floor(fx)));
+        int ty = (int) Math.min(n - 1, Math.max(0, Math.floor(fy)));
+        float[] t = tile(zoom, tx, ty);
+        return t == null ? Double.NaN : sample(t, fx - tx, fy - ty);
+    }
+
+    // bilinear between the four nearest pixel centres of a tile, kept inside it
+    private static double sample(float[] t, double u, double v) {
+        double px = Math.max(0, Math.min(SIZE - 1.001, u * SIZE - 0.5));
+        double py = Math.max(0, Math.min(SIZE - 1.001, v * SIZE - 0.5));
+        int x0 = (int) px;
+        int y0 = (int) py;
+        double ax = px - x0;
+        double ay = py - y0;
+        double top = t[y0 * SIZE + x0] * (1 - ax) + t[y0 * SIZE + x0 + 1] * ax;
+        double bottom = t[(y0 + 1) * SIZE + x0] * (1 - ax) + t[(y0 + 1) * SIZE + x0 + 1] * ax;
+        return top * (1 - ay) + bottom * ay;
     }
 
     private byte[] download(int z, int x, int y, Path file) throws IOException, InterruptedException {

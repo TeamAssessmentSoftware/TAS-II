@@ -111,6 +111,18 @@ public final class MainFrame extends JFrame {
         app.docks.addListener((id, open) -> ribbon.setLit(id, open));
 
         app.workspace.onGlobe(g -> g.setElevation(app.elevation));
+        // over terrain the cameras keep above the ground, read from the same height tiles as Elev
+        app.workspace.onGlobe(g -> {
+            if (g.controller() != null) {
+                g.controller().setGround((lat, lon) -> {
+                    if (!app.layers.hasTerrain()) {
+                        return Double.NaN;
+                    }
+                    return app.elevation.at(sa.core.geo.GeoPoint.of(lat, lon), 10)
+                        instanceof sa.app.maps.Elevation.Reading.Metres m ? m.value() : Double.NaN;
+                });
+            }
+        });
         app.workspace.onGlobe(g -> {
             g.setCoordFormat(status.format());
             g.setRadialHandler(this::radial);

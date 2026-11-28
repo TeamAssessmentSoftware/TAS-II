@@ -69,6 +69,8 @@ public final class MapCatalog {
             entries.add(new Entry(m.get("id").getAsString(), m.get("group").getAsString(), m.get("name").getAsString(),
                 provider == null ? null : "keys." + provider, Kind.IMAGERY, regional, m));
         }
+        // terrain from open height data, served by TerrainServer; needs no key
+        entries.add(new Entry("terrain", "Terrain", "World Terrain", null, Kind.SURFACE, false, new JsonObject()));
         entries.add(new Entry("ion-world-terrain", "Terrain", "Cesium World Terrain", Settings.ION_TOKEN, Kind.SURFACE,
             false, new JsonObject()));
         entries.add(new Entry("google-3d", "3D", "Google Photorealistic 3D Tiles", Settings.GOOGLE_KEY, Kind.MODELS,

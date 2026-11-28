@@ -35,6 +35,7 @@ public final class TerrainServer implements AutoCloseable {
         http.createContext("/terrain/", this::handle);
         http.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         http.start();
+        LOG.info("terrain on {}", layerUrl());
     }
 
     /** The terrain's layer.json, for Cesium Native to load like any quantized-mesh server. */

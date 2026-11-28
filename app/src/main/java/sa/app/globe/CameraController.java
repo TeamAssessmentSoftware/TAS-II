@@ -21,6 +21,9 @@ public final class CameraController {
     private static final double MIN_ZOOM_HEIGHT = CameraState.MIN_HEIGHT * 5;
     private static final double MAX_ZOOM_HEIGHT = CameraState.MAX_HEIGHT / 2;
     private Timer flight;
+    // the least the eye stays above the ground over terrain, in metres
+    private static final double CLEARANCE = 30;
+    private Ground ground;
     private boolean locked;
 
     public CameraController(GlobeView view) {
@@ -168,9 +171,28 @@ public final class CameraController {
         }
     }
 
-    private void apply(CameraState s) {
-        view.setCamera(s);
-        moved.forEach(l -> l.accept(s));
+    /** Ground height at a point, in metres, or NaN where it is not known yet. */
+    public interface Ground {
+        double at(double lat, double lon);
+    }
+
+    /** Over 3D terrain, keeps the eye above the ground under it; MainFrame passes the elevation tiles. */
+    public void setGround(Ground ground) {
+        this.ground = ground;
+    }
+
+    private void apply(CameraState wanted) {
+        // zooming into a valley or past a ridge must never take the eye underground
+        CameraState s = wanted;
+        if (ground != null) {
+            double g = ground.at(s.latitude(), s.longitude());
+            if (!Double.isNaN(g) && s.height() < g + CLEARANCE) {
+                s = s.withHeight(g + CLEARANCE);
+            }
+        }
+        CameraState applied = s;
+        view.setCamera(applied);
+        moved.forEach(l -> l.accept(applied));
     }
 
 }
