@@ -92,11 +92,13 @@ class KmlFilesTest {
     }
 
     @Test
-    void linuxFileManagerDropsGiveFilePaths() throws Exception {
+    void linuxFileManagerDropsGiveFilePaths(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
         // GNOME Files and Dolphin offer text/uri-list with CRLF lines, percent-encoding and # comments
         java.awt.datatransfer.DataFlavor uris = new java.awt.datatransfer.DataFlavor("text/uri-list;class=java.lang.String");
-        Path a = Path.of("/tmp/My Maps/a.kml");
-        String list = "# dropped\r\n" + a.toUri() + "\r\n" + Path.of("/tmp/b.kmz").toUri() + "\r\n";
+        // absolute paths from a real folder, so the URIs round trip on Windows drives as well
+        Path a = dir.resolve("My Maps").resolve("a.kml");
+        Path b = dir.resolve("b.kmz");
+        String list = "# dropped\r\n" + a.toUri() + "\r\n" + b.toUri() + "\r\n";
         java.awt.datatransfer.Transferable t = new java.awt.datatransfer.Transferable() {
             @Override
             public java.awt.datatransfer.DataFlavor[] getTransferDataFlavors() {
@@ -113,7 +115,7 @@ class KmlFilesTest {
                 return list;
             }
         };
-        assertThat(FileImport.dropped(t)).containsExactly(a, Path.of("/tmp/b.kmz"));
+        assertThat(FileImport.dropped(t)).containsExactly(a, b);
     }
 
     @Test
