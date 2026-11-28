@@ -665,6 +665,32 @@ private:
     std::shared_ptr<IAssetAccessor> inner_;
 };
 
+// Sends loopback requests around the disk cache, since the local terrain server builds them on demand.
+class LoopbackBypass final : public IAssetAccessor {
+public:
+    LoopbackBypass(std::shared_ptr<IAssetAccessor> cached, std::shared_ptr<IAssetAccessor> direct)
+        : cached_(std::move(cached)), direct_(std::move(direct)) {}
+
+    Future<std::shared_ptr<IAssetRequest>> get(const AsyncSystem& async, const std::string& url,
+        const std::vector<THeader>& headers) override {
+        return (local(url) ? direct_ : cached_)->get(async, url, headers);
+    }
+
+    Future<std::shared_ptr<IAssetRequest>> request(const AsyncSystem& async, const std::string& verb,
+        const std::string& url, const std::vector<THeader>& headers, const std::span<const std::byte>& body) override {
+        return (local(url) ? direct_ : cached_)->request(async, verb, url, headers, body);
+    }
+
+    // The cached chain ends in the direct one, so one tick reaches both.
+    void tick() noexcept override { cached_->tick(); }
+
+private:
+    static bool local(const std::string& url) { return url.rfind("http://127.0.0.1:", 0) == 0; }
+
+    std::shared_ptr<IAssetAccessor> cached_;
+    std::shared_ptr<IAssetAccessor> direct_;
+};
+
 // Counts the requests that pass through.
 class CountingAccessor final : public IAssetAccessor {
 public:
