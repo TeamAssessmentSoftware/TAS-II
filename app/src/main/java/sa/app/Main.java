@@ -76,7 +76,10 @@ public final class Main {
             double[] v = Arrays.stream(args.get("at").trim().split("[ ,]+")).mapToDouble(Double::parseDouble).toArray();
             workspace.globes().forEach(g -> {
                 if (g.controller() != null) {
-                    g.controller().set(CameraState.lookingDown(v[0], v[1], v.length > 2 ? v[2] : 2_000_000));
+                    CameraState down = CameraState.lookingDown(v[0], v[1], v.length > 2 ? v[2] : 2_000_000);
+                    // Optional heading and pitch after the height.
+                    g.controller().set(v.length > 4 ? new CameraState(v[0], v[1], down.height(), v[3], v[4],
+                        down.fovY()) : down);
                 }
             });
         }
