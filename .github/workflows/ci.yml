@@ -38,3 +38,10 @@ jobs:
           'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && ./gradlew test --console=plain'
         env:
           SA_TEST_KEYCHAIN: '1'
+      # test results for each system, so a skipped or failed test can be read after the run
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ runner.os }}
+          path: '*/build/test-results/test/*.xml'
+          retention-days: 7
