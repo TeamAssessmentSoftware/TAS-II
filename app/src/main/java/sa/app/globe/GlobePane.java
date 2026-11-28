@@ -89,6 +89,8 @@ public final class GlobePane extends JComponent {
 
     // one-shot pick or a drawing in progress
     private Consumer<GeoPoint> pick;
+    private Runnable fullscreenHandler;
+    private boolean fullscreen;
     private sa.app.maps.Elevation elevation;
     // set while a tool waits for an item to be clicked, such as Bloodhound's target
     private Consumer<MapItem> pickItem;
@@ -437,6 +439,9 @@ public final class GlobePane extends JComponent {
         if (!Widgets.on(Widgets.Widget.COMPASS) && !Widgets.on(Widgets.Widget.NAVIGATION)) {
             return;
         }
+        if (fullscreenHandler != null) {
+            drawFullscreenButton(g, bg, fg);
+        }
         g.setColor(bg);
         g.fill(new Ellipse2D.Double(compass.x, compass.y, compass.width, compass.height));
         double heading = view.camera().heading();
@@ -502,20 +507,60 @@ public final class GlobePane extends JComponent {
         g.drawRoundRect(s.x - 1, knobY - 7, s.width + 2, 14, 10, 10);
     }
 
+    // the fullscreen button heads the navigation column; the rest sits below it
+    private Rectangle navFull() {
+        return new Rectangle(18, 12, 28, 28);
+    }
+
     private Rectangle navCompass() {
-        return new Rectangle(12, 12, 40, 40);
+        return new Rectangle(12, 50, 40, 40);
     }
 
     private Rectangle navZoom() {
-        return new Rectangle(18, 64, 28, 54);
+        return new Rectangle(18, 102, 28, 54);
     }
 
     private Rectangle navDial() {
-        return new Rectangle(16, 134, 28, 28);
+        return new Rectangle(16, 172, 28, 28);
     }
 
     private Rectangle navSlider() {
-        return new Rectangle(22, 186, 20, 110);
+        return new Rectangle(22, 224, 20, 110);
+    }
+
+    /** What the fullscreen button does; MainFrame hides or shows everything round the workspaces. */
+    public void setFullscreenHandler(Runnable r) {
+        fullscreenHandler = r;
+    }
+
+    /** Draws the button as exit fullscreen while the workspaces fill the screen. */
+    public void setFullscreen(boolean on) {
+        fullscreen = on;
+        repaint();
+    }
+
+    // four corner brackets, pointing out to enter fullscreen and in to leave it
+    private void drawFullscreenButton(Graphics2D g, Color bg, Color fg) {
+        Rectangle r = navFull();
+        g.setColor(bg);
+        g.fillRoundRect(r.x, r.y, r.width, r.height, 6, 6);
+        g.setColor(fg);
+        g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        int in = 7;
+        int len = 5;
+        int l = r.x + in;
+        int t = r.y + in;
+        int rt = r.x + r.width - in;
+        int b = r.y + r.height - in;
+        int s = fullscreen ? -1 : 1;
+        int[][] corners = {{l, t, 1, 1}, {rt, t, -1, 1}, {l, b, 1, -1}, {rt, b, -1, -1}};
+        for (int[] c : corners) {
+            int x = c[0] + (fullscreen ? c[2] * len : 0);
+            int y = c[1] + (fullscreen ? c[3] * len : 0);
+            g.drawLine(x, y, x + s * c[2] * len, y);
+            g.drawLine(x, y, x, y + s * c[3] * len);
+        }
+        g.setStroke(new BasicStroke(1));
     }
 
     private void drawScale(Graphics2D g, Camera cam) {
@@ -760,7 +805,15 @@ public final class GlobePane extends JComponent {
     // keyboard: TAKX's arrows, Shift+arrows, plus and minus
 
     private void bindKeys() {
-        key("ESCAPE", this::cancelInteraction);
+        // Esc stops a tool that waits for clicks; with none waiting it leaves fullscreen
+        key("ESCAPE", () -> {
+            if (pick == null && pickItem == null && drawKind == null && radial == null && fullscreen
+                && fullscreenHandler != null) {
+                fullscreenHandler.run();
+            } else {
+                cancelInteraction();
+            }
+        });
         key("ENTER", this::finishDrawing);
         key("BACK_SPACE", () -> {
             if (!drawPoints.isEmpty()) {
@@ -980,6 +1033,10 @@ public final class GlobePane extends JComponent {
         }
 
         private boolean navClick(Point p) {
+            if (fullscreenHandler != null && navFull().contains(p)) {
+                fullscreenHandler.run();
+                return true;
+            }
             if (navCompass().contains(p)) {
                 controller.resetHeading();
                 return true;

@@ -70,6 +70,7 @@ import sa.net.TakServerConnection;
 public final class MainFrame extends JFrame {
 
     private static final String LATER = PaneKit.LATER;
+    private boolean fullscreen;
     private static final String KML_IMPORT = "Import a KML or KMZ file as an overlay; you can also drop one on a globe";
     private static final String KML_EXPORT = "Save everything shown on the map as a KML or KMZ file";
     private static final Color SHAPE_COLOUR = new Color(0xFFE35E);
@@ -133,6 +134,25 @@ public final class MainFrame extends JFrame {
         sa.app.maps.FileImport.acceptDrops(app.workspace, app);
         centre.add(app.docks.side(Pane.Side.RIGHT), BorderLayout.EAST);
         centre.add(app.docks.side(Pane.Side.BOTTOM), BorderLayout.SOUTH);
+
+        app.workspace.onGlobe(g -> {
+            g.setFullscreenHandler(this::toggleFullscreen);
+            g.setFullscreen(fullscreen);
+        });
+        // F11 toggles fullscreen from anywhere in the window, before any field or table can take the key
+        java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(e -> {
+            if (e.getID() == java.awt.event.KeyEvent.KEY_PRESSED && e.getKeyCode() == java.awt.event.KeyEvent.VK_F11
+                && javax.swing.SwingUtilities.getWindowAncestor(e.getComponent()) == this) {
+                toggleFullscreen();
+                return true;
+            }
+            return false;
+        });
+        getRootPane().registerKeyboardAction(e -> {
+            if (fullscreen) {
+                toggleFullscreen();
+            }
+        }, javax.swing.KeyStroke.getKeyStroke("ESCAPE"), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(Theme.palette().chrome());
@@ -716,6 +736,25 @@ public final class MainFrame extends JFrame {
         if (app.comms.mesh().state() == MeshTransport.State.FAILED) {
             app.notify("Mesh could not start: " + app.comms.mesh().failure());
         }
+    }
+
+    // the fullscreen button on each globe, F11 and Esc: the workspaces with their tabs and on-map controls
+    // fill the screen, and the ribbon, side panes and status bar step aside until it is pressed again
+    private void toggleFullscreen() {
+        fullscreen = !fullscreen;
+        for (java.awt.Component c : new java.awt.Component[] {ribbon, status, app.docks.side(Pane.Side.LEFT),
+            app.docks.side(Pane.Side.RIGHT), app.docks.side(Pane.Side.BOTTOM)}) {
+            c.setVisible(!fullscreen);
+        }
+        java.awt.GraphicsDevice screen = getGraphicsConfiguration().getDevice();
+        if (screen.isFullScreenSupported()) {
+            screen.setFullScreenWindow(fullscreen ? this : null);
+        } else if (fullscreen) {
+            setExtendedState(getExtendedState() | MAXIMIZED_BOTH);
+        }
+        app.workspace.globes().forEach(g -> g.setFullscreen(fullscreen));
+        getContentPane().revalidate();
+        repaint();
     }
 
     public void quit() {
