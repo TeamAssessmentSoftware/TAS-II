@@ -8,10 +8,7 @@ import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import sa.core.cot.Affiliation;
 
-/**
- * MIL-STD-2525 affiliation frames for ground units, drawn with Java2D at any size:
- * friend rectangle (cyan), hostile diamond (red), neutral square (green), unknown quatrefoil (yellow).
- */
+/** Draws MIL-STD-2525 affiliation frames. */
 public final class Symbols {
 
     public static final Color FRIEND = new Color(128, 224, 255);
@@ -31,7 +28,7 @@ public final class Symbols {
         };
     }
 
-    /** Draws a frame centred on (cx, cy); size is the frame's height in pixels. */
+    /** Draws a frame centred on a point, sized by height in pixels. */
     public static void frame(Graphics2D g, Affiliation a, double cx, double cy, double size) {
         java.awt.Shape s = shape(a.frame(), cx, cy, size);
         g.setColor(fill(a));
@@ -57,7 +54,7 @@ public final class Symbols {
             }
             case NEUTRAL -> new Rectangle2D.Double(cx - h / 2, cy - h / 2, h, h);
             default -> {
-                // four overlapping circles make the unknown quatrefoil
+                // Four overlapping circles form the quatrefoil.
                 double r = h * 0.3;
                 java.awt.geom.Area area = new java.awt.geom.Area();
                 area.add(new java.awt.geom.Area(new Ellipse2D.Double(cx - r, cy - h / 2 - r * 0.2, 2 * r, 2 * r)));

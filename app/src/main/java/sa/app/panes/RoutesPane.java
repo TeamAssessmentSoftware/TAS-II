@@ -44,17 +44,14 @@ import sa.core.cot.TakRoutes;
 import sa.core.gpx.Gpx;
 import sa.core.kml.Kml;
 
-/**
- * Routes: TAKX's route list with + to plan a new one. A new route is clicked out on the focused globe, one
- * checkpoint per click, and stays on this machine until Send; routes other TAK users send list here too.
- */
+/** Routes pane for planning, listing and sending routes. */
 public final class RoutesPane {
 
-    // the line colours ATAK offers for routes, white first as its default
+    // Route line colours, white first as the default.
     private static final String[] COLOUR_NAMES = {"White", "Yellow", "Orange", "Red", "Magenta", "Blue", "Cyan", "Green"};
     private static final int[] COLOURS = {0xFFFFFFFF, 0xFFFFFF00, 0xFFFF7700, 0xFFFF0000, 0xFFFF00FF, 0xFF0000FF,
         0xFF00FFFF, 0xFF00FF00};
-    // TAKX names exports Route_Name.DayOfMonth.HHmmss.format, in UTC
+    // Day and time stamp for export file names, in UTC.
     private static final DateTimeFormatter EXPORT_STAMP = DateTimeFormatter.ofPattern("d.HHmmss").withZone(ZoneOffset.UTC);
 
     private RoutesPane() {
@@ -67,7 +64,7 @@ public final class RoutesPane {
         table.getColumnModel().getColumn(0).setMaxWidth(30);
         table.setFillsViewportHeight(true);
         table.setRowHeight(24);
-        // set while the list is rebuilt, so putting the row selection back does not reselect on the map
+        // True while the list rebuilds, so restoring the row does nothing else.
         boolean[] restoring = {false};
         table.getSelectionModel().addListSelectionListener(e -> {
             int row = table.getSelectedRow();
@@ -79,8 +76,7 @@ public final class RoutesPane {
                 app.store.select(uid);
             }
         });
-        // contacts and markers change every few seconds; only route changes rebuild the list. The row follows a
-        // route selected on the map, else stays where it was
+        // Only route changes rebuild the list.
         app.store.addListener((item, removed) -> {
             if (item != null && !TakRoutes.TYPE.equals(item.cotType())) {
                 return;
@@ -100,7 +96,7 @@ public final class RoutesPane {
             }
         });
 
-        // the buttons act on the selected route; with none selected they say so instead of doing nothing
+        // Buttons act on the selected route.
         JButton goTo = PaneKit.command("Go To", "my_location", () -> chosen(table, model)
             .ifPresent(i -> FileImport.goTo(app, List.of(i))));
         JButton send = PaneKit.command("Send", "send", () -> chosen(table, model).ifPresent(i -> send(app, i)));
@@ -136,7 +132,7 @@ public final class RoutesPane {
         return row < 0 || row >= model.rows.size() ? java.util.Optional.empty() : java.util.Optional.of(model.rows.get(row));
     }
 
-    // the selected route for a button, or a hint when there is none
+    // Selected route, or a hint when there is none.
     private static java.util.Optional<MapItem> chosen(JTable table, Rows model) {
         var r = selected(table, model);
         if (r.isEmpty()) {
@@ -145,7 +141,7 @@ public final class RoutesPane {
         return r;
     }
 
-    // + : the route's name and plan first, as TAKX asks, then its checkpoints clicked on the focused globe
+    // Asks for the route's details, then takes checkpoints from globe clicks.
     private static void add(Component parent, AppContext app, int number) {
         GlobePane g = app.activeGlobe();
         if (g == null) {
@@ -177,7 +173,7 @@ public final class RoutesPane {
         }
         String routeName = name.getText().isBlank() ? "Route " + number : name.getText().strip();
         String m = (String) method.getSelectedItem();
-        // ATAK writes On Foot for walking and swimming routes and Vehicle for the rest
+        // Walking and swimming routes are On Foot, the rest Vehicle.
         String transport = m.equals("Walking") || m.equals("Swimming") ? "On Foot" : "Vehicle";
         TakRoutes.Plan plan = new TakRoutes.Plan(m, (String) direction.getSelectedItem(), (String) type.getSelectedItem(),
             (String) order.getSelectedItem(), transport, (String) direction.getSelectedItem(), TakRoutes.Plan.DEFAULT.prefix());
@@ -201,7 +197,7 @@ public final class RoutesPane {
             });
     }
 
-    // our own routes go out with a fresh time so receivers take them as the newest version
+    // Sends a route with a fresh time so receivers take it as newest.
     private static void send(AppContext app, MapItem item) {
         var event = item.origin() == MapItem.Origin.MINE
             ? TakRoutes.read(item.lastEvent()).map(r -> TakRoutes.write(r, app.comms.identity(), Instant.now()))
@@ -211,7 +207,7 @@ public final class RoutesPane {
         app.notify(item.title() + " sent.");
     }
 
-    // Export ▸ GPX, KML or KMZ, named the way TAKX names route exports
+    // Exports a route as GPX, KML or KMZ.
     private static void export(Component parent, MapItem item, String format) {
         TakRoutes.Route r = TakRoutes.read(item.lastEvent()).orElse(null);
         if (r == null) {
@@ -238,7 +234,7 @@ public final class RoutesPane {
         }
     }
 
-    // TAKX's KML for a route: a Navigation folder with the line, 4 px in the route's colour, and each checkpoint
+    // KML features for a route, its line and checkpoints.
     static List<Kml.Feature> features(TakRoutes.Route r) {
         List<Kml.Feature> f = new ArrayList<>();
         f.add(new Kml.Feature(r.name(), "", "Navigation", Kml.Geometry.LINE, r.line(),
@@ -252,7 +248,7 @@ public final class RoutesPane {
         return f;
     }
 
-    // the route list: eye toggle, name, checkpoints and length
+    // Table model for the route list.
     private static final class Rows extends AbstractTableModel {
         private final AppContext app;
         private final List<MapItem> rows = new ArrayList<>();

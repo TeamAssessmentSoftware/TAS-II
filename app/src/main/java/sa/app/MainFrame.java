@@ -62,11 +62,7 @@ import sa.engine.CameraState;
 import sa.net.MeshTransport;
 import sa.net.TakServerConnection;
 
-/**
- * The main window, laid out as TAKX 5.8 lays it out: the ribbon with TAKX's tabs and buttons in
- * TAKX's order, panes docked left, right and along the bottom, the globe workspace in the middle and
- * the status bar at the foot. This class also carries out what the ribbon buttons and radial menu do.
- */
+/** Main window with the ribbon, docked panes, globe workspace and status bar. */
 public final class MainFrame extends JFrame {
 
     private static final String LATER = PaneKit.LATER;
@@ -79,19 +75,19 @@ public final class MainFrame extends JFrame {
     private final AppContext app;
     private final Ribbon ribbon;
     private final StatusBar status;
-    // globes following an item from the radial menu's Center On, keyed by globe
+    // Item each globe is following, keyed by globe.
     private final Map<GlobePane, String> following = new HashMap<>();
-    // next number for each default drawing name, so names run Rectangle 1, Rectangle 2 as in ATAK
+    // Next number for each default shape name.
     private final java.util.Map<String, Integer> shapeCounts = new java.util.HashMap<>();
 
     public MainFrame(AppContext app) {
         super(Product.NAME);
         this.app = app;
-        // the title names the open project, as TAKX's does
+        // Shows the open project's name in the title.
         app.projects.onName(n -> setTitle(Product.NAME + " - " + n));
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         setMinimumSize(new Dimension(900, 560));
-        // the TAS eagle, the one thing TAS II carries over from TAS; desktops pick the size they need
+        // Window icon in several sizes.
         setIconImages(List.of(16, 32, 48, 64, 128, 256).stream()
             .map(n -> new javax.swing.ImageIcon(MainFrame.class.getResource("logo/logo-" + n + ".png")).getImage())
             .toList());
@@ -102,7 +98,7 @@ public final class MainFrame extends JFrame {
         }, () -> app.docks.setOpen("notifications", true), () -> app.docks.setOpen("takserver", true));
         app.addNoteListener(() -> status.setMessageCount(app.notes().size()));
         app.comms.addTrafficListener(status::blink);
-        // emergencies from other users land in System Messages, as TAKX lists them
+        // Shows incoming emergencies in System Messages.
         app.comms.addAlertListener(app::notify);
 
         registerPanes();
@@ -111,7 +107,7 @@ public final class MainFrame extends JFrame {
         app.docks.addListener((id, open) -> ribbon.setLit(id, open));
 
         app.workspace.onGlobe(g -> g.setElevation(app.elevation));
-        // over terrain the cameras keep above the ground, read from the same height tiles as Elev
+        // Keeps the camera above the terrain.
         app.workspace.onGlobe(g -> {
             if (g.controller() != null) {
                 g.controller().setGround((lat, lon) -> {
@@ -142,7 +138,7 @@ public final class MainFrame extends JFrame {
         JPanel centre = new JPanel(new BorderLayout());
         centre.add(app.docks.side(Pane.Side.LEFT), BorderLayout.WEST);
         centre.add(app.workspace, BorderLayout.CENTER);
-        // KML and KMZ files dropped on either globe import as file overlays, as in TAKX
+        // Imports KML and KMZ files dropped on a globe.
         sa.app.maps.FileImport.acceptDrops(app.workspace, app);
         centre.add(app.docks.side(Pane.Side.RIGHT), BorderLayout.EAST);
         centre.add(app.docks.side(Pane.Side.BOTTOM), BorderLayout.SOUTH);
@@ -151,7 +147,7 @@ public final class MainFrame extends JFrame {
             g.setFullscreenHandler(this::toggleFullscreen);
             g.setFullscreen(fullscreen);
         });
-        // F11 toggles fullscreen from anywhere in the window, before any field or table can take the key
+        // F11 toggles fullscreen before any field can take the key.
         java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().addKeyEventDispatcher(e -> {
             if (e.getID() == java.awt.event.KeyEvent.KEY_PRESSED && e.getKeyCode() == java.awt.event.KeyEvent.VK_F11
                 && javax.swing.SwingUtilities.getWindowAncestor(e.getComponent()) == this) {
@@ -186,7 +182,7 @@ public final class MainFrame extends JFrame {
         return ribbon;
     }
 
-    // panes in TAKX's places: tool lists on the left, item and comms panes on the right, Playback below
+    // Registers every pane in its default dock.
     private void registerPanes() {
         reg("overlays", "Overlays", "layers", Pane.Side.LEFT, true, () -> OverlaysPane.create(app));
         reg("maps", "Maps", "map", Pane.Side.LEFT, true, () -> MapsPane.create(app));
@@ -218,7 +214,7 @@ public final class MainFrame extends JFrame {
         app.docks.register(new Pane(id, title, icon, side, content), flap);
     }
 
-    // the ribbon, tab for tab and button for button as TAKX 5.8 shows it
+    // Builds the ribbon tabs and buttons.
     private void buildRibbon() {
         ribbon.tab("Home")
             .split("navlock", "Navigation Lock", "explore_off", "Lock the globe to prevent inadvertent navigation",
@@ -400,7 +396,7 @@ public final class MainFrame extends JFrame {
         return globe().map(GlobePane::controller);
     }
 
-    // starts a Draw tab tool on the focused globe; the finished shape joins the shared drawings
+    // Starts a drawing tool on the focused globe.
     private void draw(Drawings.Kind kind, boolean freehand) {
         globe().ifPresent(g -> {
             String prompt = switch (kind) {
@@ -425,7 +421,7 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    // Range & Bearing ▸ Bloodhound: from our own position, or a clicked item while ours is not set, to a clicked item
+    // Starts Bloodhound to a clicked item.
     private void bloodhound() {
         if (app.drawings.bloodhound().isPresent()) {
             app.drawings.setBloodhound(null);
@@ -452,8 +448,7 @@ public final class MainFrame extends JFrame {
             + ". Click Bloodhound again to stop.");
     }
 
-    // Range & Bearing Measure leaves an R&B arrow that can be sent; Dynamic Measure's line is gone once
-    // the tool is used again, as in TAKX
+    // Starts Measure or Dynamic Measure on the focused globe.
     private void measure(boolean dynamic) {
         globe().ifPresent(g -> g.armDraw(Drawings.Kind.MEASURE, false, "Click the start, then the end. Esc to cancel.",
             pts -> {
@@ -466,15 +461,14 @@ public final class MainFrame extends JFrame {
             }));
     }
 
-    // a finished drawing becomes one of our items, written as ATAK writes it, so it lists in Overlays and
-    // goes to other clients with Send as CoT
+    // Adds a finished drawing as one of our items so it lists in Overlays and can be sent.
     private void addDrawn(Drawings.Kind kind, boolean freehand, List<GeoPoint> pts, String title, Color colour) {
         DrawnShapes.toCot(java.util.UUID.randomUUID().toString(), kind, freehand, pts, title, colour,
                 app.comms.identity(), Instant.now())
             .ifPresent(e -> app.store.put(MapItem.from(e, MapItem.Origin.MINE)));
     }
 
-    // ATAK's default names, numbered per tool: Drawing Circle 1, Rectangle 1, Shape 1, R&B 1 ...
+    // Default shape name, numbered per tool.
     private String shapeName(Drawings.Kind kind, boolean freehand) {
         String base = switch (kind) {
             case CIRCLE -> "Drawing Circle";
@@ -487,7 +481,7 @@ public final class MainFrame extends JFrame {
         return base + " " + shapeCounts.merge(base, 1, Integer::sum);
     }
 
-    // what each wedge of the radial menu does for the item it was opened on
+    // Runs a radial menu action on an item.
     private void radial(String action, MapItem item, GlobePane g) {
         switch (action) {
             case "send" -> {
@@ -545,7 +539,7 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    // Center On and Keep in View: recentres the globe each second on the item it follows
+    // Recentres each following globe on its item.
     private void followTick() {
         following.entrySet().removeIf(e -> !app.workspace.globes().contains(e.getKey()));
         following.forEach((g, uid) -> app.store.get(uid).ifPresent(i -> {
@@ -557,7 +551,7 @@ public final class MainFrame extends JFrame {
         }));
     }
 
-    // Navigation Lock's main button: lock or unlock all navigation on the focused globe
+    // Toggles the navigation lock on the focused globe.
     private void toggleNavLock() {
         controller().ifPresent(c -> {
             c.setLocked(!c.isLocked());
@@ -608,7 +602,7 @@ public final class MainFrame extends JFrame {
         return m;
     }
 
-    // Digital Pointer ▸ Mark: a red X only on our own globes, not shared
+    // Drops a local red X that is not shared.
     private void mark() {
         globe().ifPresent(g -> g.armPick("Click the globe to place a mark", p -> {
             app.store.remove("local-mark");
@@ -616,12 +610,12 @@ public final class MainFrame extends JFrame {
         }));
     }
 
-    // Digital Pointer ▸ Place Reds: each click drops and shares a hostile point until Esc
+    // Drops and shares a hostile point on each click until Esc.
     private void placeReds() {
         globe().ifPresent(this::armRed);
     }
 
-    // re-arms after every drop so the user can keep clicking
+    // Re-arms the click after each drop.
     private void armRed(GlobePane g) {
         g.armPick("Click the globe to place red markers. Esc to stop.", p -> {
             PointDropperPane.drop(app, Affiliation.HOSTILE, "", p);
@@ -629,7 +623,7 @@ public final class MainFrame extends JFrame {
         });
     }
 
-    // Digital Pointer ▸ Local DP: a pointer at a typed position, on our globes only
+    // Places a local pointer at a typed position.
     private void localPointer() {
         String text = JOptionPane.showInputDialog(this, "Location (MGRS, Deg, DM, DMS or UTM):", "Place Local DP",
             JOptionPane.PLAIN_MESSAGE);
@@ -654,10 +648,10 @@ public final class MainFrame extends JFrame {
         return MapItem.from(e, MapItem.Origin.MINE);
     }
 
-    // the application menu behind the ≡ button, in TAKX's order
+    // Builds the application menu.
     private JPopupMenu appMenu() {
         JPopupMenu m = new JPopupMenu();
-        // projects: what is on the map is saved on its own; these switch and copy project files
+        // Project actions for New, Open, Save and Save As.
         Runnable[] project = {() -> app.projects.newProject(this), () -> app.projects.open(this), app.projects::save,
             () -> app.projects.saveAs(this)};
         String[][] projectItems = {{"New", "add"}, {"Open", "folder_open"}, {"Save", "download"}, {"Save As", "download"}};
@@ -698,7 +692,7 @@ public final class MainFrame extends JFrame {
         return m;
     }
 
-    // Clear Content: removes received items and all drawings; our own markers stay
+    // Removes received items and drawings but keeps our own markers.
     private void clearContent() {
         int ok = JOptionPane.showConfirmDialog(this, "Remove everything received from others, imported files and all drawings?",
             "Clear Content", JOptionPane.OK_CANCEL_OPTION);
@@ -711,7 +705,7 @@ public final class MainFrame extends JFrame {
         app.files.clear();
     }
 
-    // Screen Shot ▸ Focused globe: saves the globe as it looks now to the Pictures folder
+    // Saves the focused globe as an image in Pictures.
     private void screenShot() {
         GlobePane g = app.activeGlobe();
         if (g == null) {
@@ -739,13 +733,13 @@ public final class MainFrame extends JFrame {
             JOptionPane.INFORMATION_MESSAGE);
     }
 
-    // what the globes fetched this session, so the cache's saving is visible: requests, network and cache
+    // Formats this session's tile request counts.
     private static String tileTraffic(long[] s) {
         return String.format(java.util.Locale.ROOT, "Map tiles this session: %,d requests, %,d from the network (%.1f MB),"
             + " %,d from the disk cache", s[0], s[1], s[2] / 1048576.0, Math.max(0, s[0] - s[1]));
     }
 
-    // TAK Network Status in the status bar: grey with no servers, green if any is connected, red otherwise
+    // Updates the TAK Network Status light.
     private void updateNetwork() {
         var servers = app.comms.servers().values();
         status.setNetwork(servers.isEmpty() ? StatusBar.Network.NONE
@@ -756,8 +750,7 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    // the fullscreen button on each globe, F11 and Esc: the workspaces with their tabs and on-map controls
-    // fill the screen, and the ribbon, side panes and status bar step aside until it is pressed again
+    // Toggles fullscreen for the workspaces.
     private void toggleFullscreen() {
         fullscreen = !fullscreen;
         for (java.awt.Component c : new java.awt.Component[] {ribbon, status, app.docks.side(Pane.Side.LEFT),

@@ -1,6 +1,5 @@
 #!/bin/sh
-# Closes TAS II's ports when the package is removed, but not when it is only being upgraded
-# (deb passes "upgrade", rpm passes the number of versions left, which is 1 during an upgrade).
+# Closes the firewall ports on removal but not on upgrade.
 case "${1:-}" in
     upgrade|1) exit 0 ;;
 esac

@@ -9,7 +9,7 @@ import java.util.Map;
 import java.util.Set;
 import javax.swing.UIManager;
 
-/** Installs FlatLaf dark with the active palette. Read the palette back with {@link #palette()}. */
+/** Installs FlatLaf dark with the active palette. */
 public final class Theme {
 
     private static Palette palette = Palette.TAKX;
@@ -48,13 +48,13 @@ public final class Theme {
         d.put("ToolTip.background", Palette.hex(p.chrome()));
         FlatLaf.setGlobalExtraDefaults(d);
         FlatDarkLaf.setup();
-        // labels and cells show outside text as typed, never as HTML
+        // Show label text as typed, never as HTML.
         UIManager.put("LabelUI", PlainLabelUI.class.getName());
         UIManager.put("defaultFont", pickFont());
         FlatLaf.updateUI();
     }
 
-    // the TAKX look uses Arial/Segoe; fall back to whatever sans the system has
+    // Prefers Arial or Segoe UI, then any sans font.
     private static Font pickFont() {
         Set<String> have = Set.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
         for (String name : new String[] {"Segoe UI", "Arial", "Liberation Sans", "Noto Sans", "DejaVu Sans"}) {

@@ -7,10 +7,10 @@ import javax.swing.SwingUtilities;
 import javax.swing.table.DefaultTableCellRenderer;
 import org.junit.jupiter.api.Test;
 
-/** Checks that text from outside never renders as HTML once the theme is in, and that our own HTML still does. */
+/** Tests that outside text never renders as HTML while our own HTML does. */
 class PlainLabelUITest {
 
-    // Swing keeps the HTML view it built for a label under this client property; no view means plain text
+    // Client property holding a label's HTML view.
     private static final String HTML_VIEW = "html";
 
     @Test

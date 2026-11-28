@@ -8,10 +8,7 @@ import sa.core.geo.Ecef;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Wgs84;
 
-/**
- * A camera fixed for one frame: eye, axes and matrices in ECEF metres, plus the viewport.
- * Every overlay on a frame projects through the camera that drew it.
- */
+/** Camera fixed for one frame, in ECEF metres. */
 public final class Camera {
 
     private final CameraState state;
@@ -51,7 +48,7 @@ public final class Camera {
         tanHalfY = Math.tan(fovY / 2);
         tanHalfX = tanHalfY * this.width / this.height;
 
-        // far reaches past the horizon so tall content beyond it still draws
+        // Far plane past the horizon so tall content still draws.
         double horizon = Math.sqrt(state.height() * (2 * Wgs84.A + state.height()));
         far = horizon * 1.5 + 200_000;
         near = Math.max(0.2, Math.min(state.height() * 0.01, 1000));
@@ -87,7 +84,7 @@ public final class Camera {
         return new Matrix4d(projection);
     }
 
-    /** position, direction, up, width, height, horizontal and vertical field of view in radians */
+    /** View state packed into an array for Cesium. */
     public double[] viewStateArray() {
         return new double[] {
             eye.x, eye.y, eye.z, dir.x, dir.y, dir.z, up.x, up.y, up.z,
@@ -112,10 +109,7 @@ public final class Camera {
         return Optional.of(new Point2D.Double((sx + 1) / 2 * width, (1 - sy) / 2 * height));
     }
 
-    /**
-     * Screen position of an ECEF point in front of the camera, even where the Earth hides it: for what is drawn
-     * along the horizon itself, such as the atmosphere's glow, whose points graze the ground.
-     */
+    /** Screen position of an ECEF point in front of the camera, even when the Earth hides it. */
     public Optional<Point2D.Double> projectThroughEarth(double x, double y, double z) {
         double rx = x - eye.x;
         double ry = y - eye.y;
@@ -179,7 +173,7 @@ public final class Camera {
             .orElse(Double.NaN);
     }
 
-    // horizon test on the ellipsoid scaled to a unit sphere
+    // Horizon test on the ellipsoid scaled to a unit sphere.
     private boolean isOccludedByEarth(double x, double y, double z) {
         double ex = eye.x / Wgs84.A;
         double ey = eye.y / Wgs84.A;

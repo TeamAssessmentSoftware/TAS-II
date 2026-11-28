@@ -15,13 +15,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import sa.app.keychain.Keychain;
 
-/** Map service keys stay out of the settings file, and keys saved by older versions move into the keychain. */
+/** Tests that map keys stay out of the settings file and move into the keychain. */
 class SettingsKeysTest {
 
     @TempDir
     Path dir;
 
-    /** Stands in for the system keychain; it can be told to refuse reads or writes, as a locked one does. */
+    /** In-memory keychain that can refuse reads or writes. */
     static final class Memory implements Keychain {
         final Map<String, String> saved = new HashMap<>();
         boolean refuseReads;
@@ -119,7 +119,7 @@ class SettingsKeysTest {
         chain.refuseReads = true;
         Settings s = new Settings(dir.resolve("settings.properties"), chain);
         assertThat(s.key(Settings.GOOGLE_KEY)).isEmpty();
-        // the form saves what it showed, an empty field nobody touched
+        // Saving the untouched empty field.
         s.setKey(Settings.GOOGLE_KEY, "");
         assertThat(chain.saved).containsEntry(Settings.GOOGLE_KEY, "g-123");
     }

@@ -17,10 +17,7 @@ import org.slf4j.LoggerFactory;
 import sa.app.model.MapItem;
 import sa.app.model.Project;
 
-/**
- * Keeps the map's content across restarts and runs the application menu's New, Open, Save and Save As, as TAKX
- * does with projects. The current project saves itself two seconds after the last change and on Quit. EDT only.
- */
+/** Saves the map's content as a project and handles New, Open, Save and Save As. */
 public final class ProjectFiles {
 
     private static final Logger LOG = LoggerFactory.getLogger(ProjectFiles.class);
@@ -31,7 +28,7 @@ public final class ProjectFiles {
     private final Settings settings;
     private final Timer saveSoon;
     private Path current;
-    // set while a project is put on or taken off the map, so that work is not saved over the file midway
+    // True while a project is loading, so it is not saved halfway.
     private boolean switching;
     private Consumer<String> nameShown = n -> { };
 
@@ -41,7 +38,7 @@ public final class ProjectFiles {
         this.current = Path.of(settings.get(KEY, folder().resolve("Default." + Project.EXTENSION).toString()));
         saveSoon = new Timer(2000, e -> saveNow());
         saveSoon.setRepeats(false);
-        // contacts moving are not kept, so they never trigger a save
+        // Contact moves do not trigger a save.
         app.store.addListener((item, removed) -> {
             if (!switching && (item == null || Project.keeps(item))) {
                 saveSoon.restart();
@@ -54,7 +51,7 @@ public final class ProjectFiles {
         });
     }
 
-    /** The window title shows the project's name; MainFrame passes how. */
+    /** Sets the callback that shows the project name. */
     public void onName(Consumer<String> shown) {
         nameShown = shown;
         shown.accept(name());
@@ -65,7 +62,7 @@ public final class ProjectFiles {
         return n.endsWith("." + Project.EXTENSION) ? n.substring(0, n.length() - Project.EXTENSION.length() - 1) : n;
     }
 
-    /** Puts the current project back on the map at start; a missing file is a new project. */
+    /** Loads the current project at startup. */
     public void loadCurrent() {
         if (!Files.exists(current)) {
             return;
@@ -88,7 +85,7 @@ public final class ProjectFiles {
         }
     }
 
-    /** New: saves what is open, clears the map's kept items and starts an empty project beside the others. */
+    /** Saves the open project and starts an empty one. */
     public void newProject(Component parent) {
         if (JOptionPane.showConfirmDialog(parent, "Start a new, empty project? " + name() + " stays saved as it is.",
             "New Project", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
@@ -142,7 +139,7 @@ public final class ProjectFiles {
         save();
     }
 
-    // takes the kept items off the map, puts the new project's on and makes it current
+    // Swaps the map's items for another project's.
     private void switchTo(Path file, Project.Content content) {
         switching = true;
         try {

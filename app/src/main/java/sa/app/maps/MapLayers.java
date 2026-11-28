@@ -12,10 +12,7 @@ import sa.engine.ImagerySource;
 import sa.engine.LayerId;
 import sa.engine.TilesetSource;
 
-/**
- * The layers on the globes and which globe shows each. Imagery is loaded once and shared; each
- * globe chooses its own visibility and opacity. EDT only.
- */
+/** Layers on the globes and which globe shows each. */
 public final class MapLayers {
 
     /** A layer as the Maps pane lists it. */
@@ -53,7 +50,7 @@ public final class MapLayers {
     private final List<GlobePane> globes = new ArrayList<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private String surface = "ellipsoid";
-    // where TerrainServer answers; null when it could not start
+    // Terrain server address, or null.
     private String terrainUrl;
 
     public MapLayers(GlobeEngine engine, Settings settings) {
@@ -73,7 +70,7 @@ public final class MapLayers {
         return List.copyOf(layers);
     }
 
-    /** New globes start showing every layer at full opacity. */
+    /** Adds a globe showing every layer at full opacity. */
     public void attach(GlobePane globe) {
         globes.add(globe);
         for (Layer l : layers) {
@@ -96,7 +93,7 @@ public final class MapLayers {
         return layers.stream().anyMatch(l -> l.key.equals(key));
     }
 
-    /** Adds a catalogue entry, unless it needs a key that is not set. Returns false when skipped. */
+    /** Adds a catalogue entry and returns false when its key is missing. */
     public boolean addCatalog(String id) {
         if (engine == null || has(id)) {
             return false;
@@ -144,7 +141,7 @@ public final class MapLayers {
         fire();
     }
 
-    /** Moves an imagery layer up (toward the top of the draw order) or down. */
+    /** Moves an imagery layer up or down the draw order. */
     public void move(Layer l, int delta) {
         int i = layers.indexOf(l);
         int j = Math.max(0, Math.min(layers.size() - 1, i + delta));
@@ -157,12 +154,12 @@ public final class MapLayers {
         fire();
     }
 
-    /** The imagery layers in draw order, bottom first: each draws over the ones before it. */
+    /** Imagery layers in draw order, bottom first. */
     public List<Layer> imageryStack() {
         return layers.stream().filter(x -> x.imagery).toList();
     }
 
-    /** Maps ▸ Layer Stack arrows: swaps an imagery layer with the next one up (+1) or down (-1) the stack. */
+    /** Swaps an imagery layer with its neighbour in the stack. */
     public void restack(Layer l, int delta) {
         List<Layer> stack = new java.util.ArrayList<>(imageryStack());
         int i = stack.indexOf(l);
@@ -174,7 +171,7 @@ public final class MapLayers {
         reorder(stack);
     }
 
-    /** Maps ▸ Layer Stack ▸ Cycle: the top imagery layer goes to the bottom, so the next one shows on top. */
+    /** Moves the top imagery layer to the bottom. */
     public void cycle() {
         List<Layer> stack = new java.util.ArrayList<>(imageryStack());
         if (stack.size() > 1) {
@@ -183,7 +180,7 @@ public final class MapLayers {
         }
     }
 
-    // puts the imagery layers in this order, leaving 3D layers where they are
+    // Reorders imagery layers and leaves 3D layers alone.
     private void reorder(List<Layer> stack) {
         java.util.Iterator<Layer> next = stack.iterator();
         for (int k = 0; k < layers.size(); k++) {
@@ -209,12 +206,12 @@ public final class MapLayers {
         return surface;
     }
 
-    /** The open-data terrain's address, from TerrainServer once it is listening. */
+    /** Sets the terrain server address. */
     public void setTerrainUrl(String url) {
         terrainUrl = url;
     }
 
-    /** The surface the globes start on: the last one chosen, else 3D terrain, so the ground is never flat. */
+    /** Restores the last chosen surface, defaulting to 3D terrain. */
     public void restoreSurface() {
         String saved = settings.get(SURFACE_KEY, "terrain");
         boolean known = "ellipsoid".equals(saved) || MapCatalog.ENTRIES.stream().anyMatch(e -> e.id().equals(saved));
@@ -225,7 +222,7 @@ public final class MapLayers {
         if (engine == null) {
             return;
         }
-        // without the terrain server the globe falls back to the ellipsoid, but the choice is kept for next time
+        // Falls back to the ellipsoid without the terrain server but keeps the choice.
         String applied = "terrain".equals(id) && terrainUrl == null ? "ellipsoid" : id;
         if ("ellipsoid".equals(applied)) {
             engine.setSurface(new TilesetSource.Ellipsoid("Ellipsoid"));
@@ -241,7 +238,7 @@ public final class MapLayers {
         fire();
     }
 
-    /** Whether the globes show the ground's real height, so the camera must stay above it. */
+    /** True when the globes show real terrain heights. */
     public boolean hasTerrain() {
         return !"ellipsoid".equals(surface);
     }

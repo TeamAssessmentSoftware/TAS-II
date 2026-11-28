@@ -25,12 +25,7 @@ import sa.engine.CameraState;
 import sa.engine.EngineException;
 import sa.engine.GlobeEngine;
 
-/**
- * Starts the app. Options for testing and screenshots:
- * --shot FILE (save the window as PNG and quit), --size WxH, --open pane,pane, --globes 2,
- * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off, --server host:port (plain TCP TAK Server),
- * --layers id,id (catalogue ids), --drop "lat lon" (a hostile point).
- */
+/** Entry point that reads the command line and opens the main window. */
 public final class Main {
 
     private static final Logger LOG = LoggerFactory.getLogger(Main.class);
@@ -67,8 +62,7 @@ public final class Main {
         MapLayers layers = new MapLayers(engine, settings);
         AppContext app = new AppContext(settings, self, store, comms, engine, layers, workspace, new DockManager(),
             drawings);
-        // logout, shutdown or kill end the JVM without Quit: release the GL context first, or NVIDIA's EGL
-        // crashes in its exit handlers while the render thread still holds it
+        // Releases the GL context on shutdown so NVIDIA's EGL does not crash on exit.
         Runtime.getRuntime().addShutdownHook(new Thread(() -> release(app), "sa-shutdown"));
         if (engine != null) {
             engine.addErrorListener(app::notify);
@@ -76,7 +70,7 @@ public final class Main {
 
         MainFrame frame = new MainFrame(app);
         workspace.addGlobe();
-        // TAKX starts on USGS imagery; this is its public equivalent
+        // Default basemap.
         layers.addCatalog("usgsImagery");
         if (args.containsKey("at")) {
             double[] v = Arrays.stream(args.get("at").trim().split("[ ,]+")).mapToDouble(Double::parseDouble).toArray();
@@ -98,7 +92,7 @@ public final class Main {
                 layers.addCatalog(id.trim());
             }
         }
-        // last run's markers, shapes, routes and imported files come back before anything new is added
+        // Restores the last project before adding anything new.
         if (app.terrain != null) {
             layers.setTerrainUrl(app.terrain.layerUrl());
         }
@@ -131,7 +125,7 @@ public final class Main {
         }
 
         if (args.containsKey("size")) {
-            // shot mode and tests ask for an exact size; there is no window manager to fight over it
+            // Fixed window size for screenshots and tests.
             String[] size = args.get("size").split("x");
             frame.setSize(Integer.parseInt(size[0]), Integer.parseInt(size[1]));
             frame.setLocationRelativeTo(null);
@@ -147,7 +141,7 @@ public final class Main {
         }
     }
 
-    // waits for tiles, paints the window into an image and quits
+    // Saves a screenshot of the window after a delay, then quits.
     private static void capture(MainFrame frame, Path out, int seconds) {
         Timer t = new Timer(seconds * 1000, e -> {
             BufferedImage img = new BufferedImage(frame.getRootPane().getWidth(), frame.getRootPane().getHeight(),
@@ -179,9 +173,9 @@ public final class Main {
         exit.start();
     }
 
-    // stops networking and the globe engine; Quit runs it, then the shutdown hook again, which finds it done
+    // Stops networking and the globe engine, and is safe to call twice.
     private static void release(AppContext app) {
-        // the project is EDT state; save it there, but never wait long on an exit path
+        // Saves the project on the EDT without waiting long during exit.
         java.util.concurrent.CountDownLatch saved = new java.util.concurrent.CountDownLatch(1);
         javax.swing.SwingUtilities.invokeLater(() -> {
             try {

@@ -9,19 +9,16 @@ import sa.engine.Camera;
 import sa.engine.CameraState;
 import sa.engine.GlobeView;
 
-/**
- * The one writer of a globe's camera. Mouse, Go To, follow mode and linked globes all move the
- * camera through here, so nothing fights over it. EDT only.
- */
+/** The only writer of a globe's camera. */
 public final class CameraController {
 
     private final GlobeView view;
     private final List<Consumer<CameraState>> moved = new CopyOnWriteArrayList<>();
-    // the wheel and zoom buttons stop 10 m above the ground and at half the farthest the camera can be
+    // Zoom limits for the wheel and zoom buttons.
     private static final double MIN_ZOOM_HEIGHT = CameraState.MIN_HEIGHT * 5;
     private static final double MAX_ZOOM_HEIGHT = CameraState.MAX_HEIGHT / 2;
     private Timer flight;
-    // the least the eye stays above the ground over terrain, in metres
+    // Minimum eye height above terrain, in metres.
     private static final double CLEARANCE = 30;
     private Ground ground;
     private boolean locked;
@@ -46,13 +43,13 @@ public final class CameraController {
         return locked;
     }
 
-    /** Jumps without animation, for linked globes and restored sessions. */
+    /** Jumps to a camera state without animation. */
     public void set(CameraState s) {
         stopFlight();
         apply(s);
     }
 
-    /** Keeps the point that was under {@code from} under {@code to}. */
+    /** Pans so the ground under one point moves to another. */
     public void pan(double fromX, double fromY, double toX, double toY) {
         if (locked) {
             return;
@@ -61,7 +58,7 @@ public final class CameraController {
         CameraMath.pan(view.currentCamera(), fromX, fromY, toX, toY).ifPresent(this::apply);
     }
 
-    /** factor below 1 zooms in, toward the pixel under the pointer; from very high up it only changes height. */
+    /** Zooms toward the pointer, where a factor below 1 zooms in. */
     public void zoom(double factor, double atX, double atY) {
         if (locked) {
             return;
@@ -83,7 +80,7 @@ public final class CameraController {
         apply(CameraMath.orbit(view.currentCamera(), dHeading, dPitch, null));
     }
 
-    /** The tilt slider: tilts to {@code pitch} around the ground point at the centre of the view. */
+    /** Tilts to a pitch around the centre of the view. */
     public void tiltTo(double pitch) {
         if (locked) {
             return;
@@ -92,23 +89,22 @@ public final class CameraController {
         apply(CameraMath.orbit(view.currentCamera(), 0, 0, pitch));
     }
 
-    /** The compass and View ▸ Default Heading: north up, turning around the centre of the view. */
+    /** Turns the view back to north up. */
     public void resetHeading() {
         swing(0.0, null);
     }
 
-    /** The tilt dial and View ▸ Default Tilt: straight down onto the centre of the view. */
+    /** Tilts the view back to straight down. */
     public void resetTilt() {
         swing(null, -90.0);
     }
 
-    /** View ▸ Default Heading and Tilt. */
+    /** Resets heading and tilt together. */
     public void resetHeadingAndTilt() {
         swing(0.0, -90.0);
     }
 
-    // turns and tilts around the centre of the view over half a second, so the place in the middle stays there;
-    // looking past the horizon there is no centre, so it turns where the eye is
+    // Animates a turn and tilt around the centre of the view.
     private void swing(Double heading, Double pitch) {
         Camera cam = view.currentCamera();
         CameraState s = cam.state();
@@ -139,7 +135,7 @@ public final class CameraController {
         flyTo(new CameraState(p.latitude(), p.longitude(), height, s.heading(), -90, s.fovY()), 1200);
     }
 
-    /** Animates in log height, so long jumps rise and fall instead of crawling. */
+    /** Flies to a camera state, animating height on a log scale. */
     public void flyTo(CameraState target, int millis) {
         stopFlight();
         CameraState from = state();
@@ -171,18 +167,18 @@ public final class CameraController {
         }
     }
 
-    /** Ground height at a point, in metres, or NaN where it is not known yet. */
+    /** Ground height at a point in metres, or NaN when unknown. */
     public interface Ground {
         double at(double lat, double lon);
     }
 
-    /** Over 3D terrain, keeps the eye above the ground under it; MainFrame passes the elevation tiles. */
+    /** Sets the ground height source that keeps the eye above terrain. */
     public void setGround(Ground ground) {
         this.ground = ground;
     }
 
     private void apply(CameraState wanted) {
-        // zooming into a valley or past a ridge must never take the eye underground
+        // Never let the eye go underground.
         CameraState s = wanted;
         if (ground != null) {
             double g = ground.at(s.latitude(), s.longitude());

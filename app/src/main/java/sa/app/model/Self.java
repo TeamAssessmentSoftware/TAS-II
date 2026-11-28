@@ -4,7 +4,7 @@ import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import sa.core.geo.GeoPoint;
 
-/** Who we are and where. Position is empty until a receiver reports one or the user sets it. */
+/** Our own identity and position. */
 public final class Self {
 
     public enum Fix { NONE, MANUAL, GPS }

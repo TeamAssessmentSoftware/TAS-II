@@ -5,12 +5,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.awt.image.BufferedImage;
 import org.junit.jupiter.api.Test;
 
-/** The Terrarium decoding and the zoom choice the readout relies on. */
+/** Tests Terrarium decoding and zoom choice. */
 class ElevationTest {
 
     @Test
     void terrariumPixelsDecodeToMetres() {
-        // Tilezen's documented encoding: (red * 256 + green + blue / 256) - 32768
+        // Tilezen's Terrarium encoding.
         BufferedImage img = new BufferedImage(256, 256, BufferedImage.TYPE_INT_RGB);
         img.setRGB(0, 0, (128 << 16) | (0 << 8) | 0);
         img.setRGB(1, 0, (162 << 16) | (145 << 8) | 128);

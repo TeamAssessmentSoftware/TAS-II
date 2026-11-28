@@ -31,11 +31,7 @@ import sa.app.ui.Icons;
 import sa.app.ui.Palette;
 import sa.app.ui.Theme;
 
-/**
- * Left, right and bottom docks, behaving as TAKX's do: open panes sit in a sand frame with a tab
- * each; a pane that has been opened keeps a flap on its edge; minimising leaves the flap, the tab's
- * close button removes it.
- */
+/** Left, right and bottom docks with tabs and edge flaps. */
 public final class DockManager {
 
     private final Map<String, Pane> panes = new LinkedHashMap<>();
@@ -53,7 +49,7 @@ public final class DockManager {
         return sides.get(side);
     }
 
-    /** {@code flap} shows the pane's flap before it is first opened, as TAKX does for Overlays and Maps. */
+    /** Registers a pane, optionally showing its flap before it first opens. */
     public void register(Pane pane, boolean flap) {
         panes.put(pane.id(), pane);
         if (flap) {
@@ -74,7 +70,7 @@ public final class DockManager {
         return p != null && sides.get(p.side()).open.contains(id);
     }
 
-    /** The ribbon's toggle: opens, or minimises to the flap. */
+    /** Opens a pane or minimises it to its flap. */
     public void toggle(String id) {
         setOpen(id, !isOpen(id));
     }
@@ -122,7 +118,7 @@ public final class DockManager {
         SideDock(Pane.Side side) {
             super(new BorderLayout());
             this.side = side;
-            // TAKX's opening widths at 1920 px: left docks 360, right docks 440
+            // Default dock widths.
             this.size = switch (side) {
                 case BOTTOM -> 220;
                 case LEFT -> 360;
@@ -258,7 +254,7 @@ public final class DockManager {
             return new Dimension(f.width + (shown == null ? 0 : size), 100);
         }
 
-        // sand tab with icon, title and close, as on TAKX panes
+        // Pane tab with icon, title and close button.
         private final class Tab extends JPanel {
             Tab(Pane p) {
                 super(new FlowLayout(FlowLayout.LEFT, 5, 2));
@@ -289,7 +285,7 @@ public final class DockManager {
             }
         }
 
-        // the edge tab: icon and name, turned on its side for the left and right docks
+        // Edge flap, turned sideways on the left and right.
         private final class Flap extends JComponent {
             private final Pane pane;
 

@@ -21,7 +21,7 @@ class CoordVectorsTest {
         for (JsonElement el : V.getAsJsonArray("points")) {
             JsonObject p = el.getAsJsonObject();
             String ours = Mgrs.format(p.get("lat").getAsDouble(), p.get("lon").getAsDouble(), 5).replace(" ", "");
-            // GEOTRANS pads one-digit zones with a zero; TAK clients do not
+            // GEOTRANS pads one-digit zones with a zero.
             String ref = p.get("mgrs").getAsString().replaceFirst("^0", "");
             if (!ours.equals(ref)) {
                 wrong.add(p.get("lat") + "," + p.get("lon") + " ours " + ours + " ref " + ref);
@@ -55,7 +55,7 @@ class CoordVectorsTest {
             JsonObject p = el.getAsJsonObject();
             JsonObject sw = p.getAsJsonObject("mgrsSouthWest");
             GeoPoint ours = Mgrs.parse(p.get("mgrs").getAsString());
-            // one metre is about 1e-5 degrees; allow for the reference's own float noise
+            // Allows for float noise in the reference.
             assertThat(ours.latitude()).as(p.toString()).isCloseTo(sw.get("lat").getAsDouble(), within(2e-6));
             double dLon = GeoPoint.normalizeLongitude(ours.longitude() - sw.get("lon").getAsDouble());
             if (Math.abs(ours.latitude()) < 89.9) {

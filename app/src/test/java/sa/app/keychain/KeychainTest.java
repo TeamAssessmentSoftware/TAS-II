@@ -13,16 +13,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * The keychains keep, replace and forget a key. The system one is tested only where SA_TEST_KEYCHAIN=1 says a
- * throwaway keychain is set up (CI, or a private D-Bus session on Linux), so a test never touches a user's own.
- */
+/** Tests that keychains keep, replace and remove a key. */
 class KeychainTest {
 
     @Test
     @EnabledIfEnvironmentVariable(named = "SA_TEST_KEYCHAIN", matches = "1")
     void theSystemKeychainKeepsReplacesAndForgetsAKey() throws IOException {
-        // a service name of its own, so nothing a real TAS II saved can be touched
+        // Unique service name so real keys are never touched.
         Keychain k = Keychain.system("TAS II test " + UUID.randomUUID())
             .orElseThrow(() -> new AssertionError("no system keychain answered"));
         String name = "keys.test";

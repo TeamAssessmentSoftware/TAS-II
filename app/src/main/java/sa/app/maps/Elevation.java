@@ -24,18 +24,14 @@ import org.slf4j.LoggerFactory;
 import sa.app.Product;
 import sa.core.geo.GeoPoint;
 
-/**
- * Ground height above mean sea level for the status line's Elev, from the open AWS Terrain Tiles (Terrarium
- * PNGs, no key), the source TAS used. Tiles are kept in memory and in the cache folder, so places already seen
- * still answer offline. Lookups never wait: a missing tile is fetched in the background and listeners are told.
- */
+/** Ground heights from the open AWS Terrain Tiles, cached in memory and on disk. */
 public final class Elevation {
 
     private static final Logger LOG = LoggerFactory.getLogger(Elevation.class);
     private static final String TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png";
     private static final int SIZE = 256;
     private static final int KEEP = 48;
-    // a Terrarium tile is well under this; anything larger is not one
+    // Upper bound on a tile's size.
     private static final int MAX_BYTES = 2 * 1024 * 1024;
     private static final long RETRY_MS = 60_000;
 
@@ -56,12 +52,12 @@ public final class Elevation {
         this.cache = cache;
     }
 
-    /** Runs on a background thread when a tile arrives, so a readout waiting for it can redraw. */
+    /** Adds a listener called from a background thread when a tile arrives. */
     public void addListener(Runnable r) {
         listeners.add(r);
     }
 
-    /** What the readout shows for a point: a height, still loading, or not available. */
+    /** Height lookup result, which can be a height, loading or unavailable. */
     public sealed interface Reading {
         record Metres(double value) implements Reading {
         }
@@ -73,13 +69,13 @@ public final class Elevation {
         }
     }
 
-    /** The detail to ask for at an eye height: finer close in, coarser from space where the pointer moves far. */
+    /** Picks the tile zoom for an eye height. */
     public static int zoomFor(double eyeHeight) {
         int z = 13 - (int) Math.round(Math.log(Math.max(eyeHeight, 1) / 5_000) / Math.log(2));
         return Math.max(4, Math.min(13, z));
     }
 
-    /** The height at {@code p} from tiles at {@code zoom}, without waiting; asks for the tile when it is missing. */
+    /** Returns the height at a point without waiting, fetching the tile if needed. */
     public Reading at(GeoPoint p, int zoom) {
         double lat = Math.max(-85.05, Math.min(85.05, p.latitude()));
         double n = 1 << zoom;
@@ -104,7 +100,7 @@ public final class Elevation {
         return new Reading.Metres(sample(t, fx - tx, fy - ty));
     }
 
-    /** Heights in metres from a Terrarium image: red × 256 + green + blue / 256 − 32768. */
+    /** Decodes a Terrarium image into heights in metres. */
     static float[] decode(BufferedImage img) {
         int[] rgb = img.getRGB(0, 0, SIZE, SIZE, null, 0, SIZE);
         float[] out = new float[rgb.length];
@@ -129,10 +125,7 @@ public final class Elevation {
         });
     }
 
-    /**
-     * The heights of one Terrarium tile, from memory, the cache folder or the network, waiting for it; null when
-     * it cannot be had. TerrainServer builds the globe's 3D terrain from these.
-     */
+    /** Returns one tile's heights, waiting for it, or null when it cannot be fetched. */
     public float[] tile(int z, int x, int y) {
         String key = z + "/" + x + "/" + y;
         synchronized (tiles) {
@@ -168,7 +161,7 @@ public final class Elevation {
         }
     }
 
-    /** The height at a point from tiles at {@code zoom}, waiting for them; NaN when they cannot be had. */
+    /** Returns the height at a point, waiting for tiles, or NaN. */
     public double heightAt(double lat, double lon, int zoom) {
         double clamped = Math.max(-85.05, Math.min(85.05, lat));
         double n = 1 << zoom;
@@ -181,7 +174,7 @@ public final class Elevation {
         return t == null ? Double.NaN : sample(t, fx - tx, fy - ty);
     }
 
-    // bilinear between the four nearest pixel centres of a tile, kept inside it
+    // Bilinear sample clamped to the tile.
     private static double sample(float[] t, double u, double v) {
         double px = Math.max(0, Math.min(SIZE - 1.001, u * SIZE - 0.5));
         double py = Math.max(0, Math.min(SIZE - 1.001, v * SIZE - 0.5));

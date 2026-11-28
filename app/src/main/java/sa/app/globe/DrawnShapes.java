@@ -11,23 +11,16 @@ import sa.core.cot.TakGraphics;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Geodesy;
 
-/**
- * Turns what the user drew with a Draw or Range & Bearing tool into a TAK item, written the way ATAK's own
- * tools write it, so the shape lists in Overlays, opens in Properties and goes out with Send as CoT.
- * Used by MainFrame when a drawing is finished.
- */
+/** Turns finished drawings into TAK items. */
 public final class DrawnShapes {
 
-    /** ATAK's default fill: the stroke colour at the opacity its 50% slider gives. */
+    /** Default fill opacity. */
     private static final int FILL_ALPHA = 0x96;
 
     private DrawnShapes() {
     }
 
-    /**
-     * The CoT event for a finished drawing, or empty for kinds that stay on this globe only.
-     * {@code freehand} means the points came from a drag rather than clicks.
-     */
+    /** Returns the CoT event for a finished drawing, or empty for local-only kinds. */
     public static Optional<CotEvent> toCot(String uid, Drawings.Kind kind, boolean freehand, List<GeoPoint> pts,
                                            String title, Color color, CotBuilders.Identity me, Instant now) {
         if (pts.isEmpty()) {
@@ -63,7 +56,7 @@ public final class DrawnShapes {
                 yield shape(TakGraphics.ShapeKind.ELLIPSE, first, List.of(), List.of(new TakGraphics.Ring(
                     along.distanceMetres(), across, along.initialBearing())), stroke, fill);
             }
-            // TAKX's Arrow and Measure leave range and bearing arrows, which TAK sends as u-rb-a
+            // Arrow and Measure become range and bearing lines.
             case ARROW, MEASURE -> pts.size() < 2 ? null : shape(TakGraphics.ShapeKind.RANGE_BEARING_LINE, first,
                 List.of(List.of(first, pts.get(pts.size() - 1))), List.of(), stroke, null);
             case LABEL -> null;
@@ -79,7 +72,7 @@ public final class DrawnShapes {
         return new TakGraphics.Shape(kind, centre, lines, rings, stroke, 3f, TakGraphics.StrokeStyle.SOLID, fill, false);
     }
 
-    /** The middle of the points' extent, where ATAK puts a shape's centre and its name; KML import uses it too. */
+    /** Centre of the points' bounding box. */
     public static GeoPoint middle(List<GeoPoint> pts) {
         double minLat = 90;
         double maxLat = -90;

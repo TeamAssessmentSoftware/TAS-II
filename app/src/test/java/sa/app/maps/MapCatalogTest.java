@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import sa.app.Settings;
 import sa.engine.ImagerySource;
 
-/** Guards the imported map catalogue: every entry must turn into a usable map source. */
+/** Tests that every catalogue entry builds a usable map source. */
 class MapCatalogTest {
 
     @Test
@@ -23,16 +23,16 @@ class MapCatalogTest {
                 assertThat(src.name()).isEqualTo(e.name());
                 if (src instanceof ImagerySource.UrlTemplate u) {
                     assertThat(u.url()).as(e.id()).startsWith("http").doesNotContain("{key}").doesNotContain("{zoom}");
-                    // only placeholders the engine fills in
+                    // Only placeholders the engine fills in.
                     assertThat(u.url().replaceAll("\\{(z|x|y|-y|bbox-epsg-3857|minimumX|minimumY|maximumX|"
                         + "maximumY)\\}", "")).as(e.id()).doesNotContainPattern("\\{[^}]*\\}");
                 }
             } else if (!e.id().equals("terrain")) {
-                // World Terrain's address comes from TerrainServer at run time; MapLayers builds that one
+                // World Terrain's address is only known at run time.
                 assertThat(MapCatalog.tileset(e.id(), s)).isNotNull();
             }
         }
-        // every map TAS has: its basemaps, Esri's among them, and its regional index
+        // Spot checks for imported maps.
         assertThat(MapCatalog.ENTRIES).extracting(MapCatalog.Entry::name).contains("USGS NAIP Plus", "USGS Imagery",
             "USGS Topo", "OpenStreetMap", "Google Satellite", "Bing Aerial", "Esri Satellite", "Esri World Topo",
             "NatGeo World", "OpenTopoMap", "Sentinel-2 Cloudless", "FAA VFR Sectional", "NOAA Nautical Charts (ENC)");

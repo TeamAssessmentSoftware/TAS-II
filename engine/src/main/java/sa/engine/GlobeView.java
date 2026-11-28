@@ -10,10 +10,7 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Consumer;
 
-/**
- * One globe on screen. Its camera, size and layer choices are its own; tiles and imagery are shared
- * with every other view of the same engine. Safe to call from any thread.
- */
+/** One globe view with its own camera, size and layers. */
 public final class GlobeView implements AutoCloseable {
 
     private final GlobeEngine engine;
@@ -26,7 +23,7 @@ public final class GlobeView implements AutoCloseable {
     private volatile Frame lastFrame;
     private final Map<LayerId, Float> opacity = new java.util.concurrent.ConcurrentHashMap<>();
 
-    // render-thread state
+    // Render thread state.
     Object target;
     final Map<Object, Long> nativeViews = new HashMap<>();
     private final BufferedImage[] images = new BufferedImage[3];
@@ -34,7 +31,7 @@ public final class GlobeView implements AutoCloseable {
     private long frames;
     final AtomicInteger painting = new AtomicInteger(-1);
     int tail;
-    // when this view started loading and the request counts then, for the load-time log line
+    // Load start time and request counts for the log.
     long loadingSince;
     long[] statsAtStart;
     long lastRender;
@@ -53,7 +50,7 @@ public final class GlobeView implements AutoCloseable {
         return camera.get();
     }
 
-    /** Only the camera controller may call this, so nothing else fights over the camera. */
+    /** Sets the camera, called only by CameraController. */
     public void setCamera(CameraState state) {
         camera.set(state);
         requestFrame();
@@ -76,7 +73,7 @@ public final class GlobeView implements AutoCloseable {
         return height;
     }
 
-    /** The camera as it would be drawn now, for picking between frames. */
+    /** Current camera, for picking between frames. */
     public Camera currentCamera() {
         return new Camera(camera.get(), width, height);
     }
@@ -111,7 +108,7 @@ public final class GlobeView implements AutoCloseable {
         engine.wake();
     }
 
-    /** Call while painting a frame's image, so the render thread leaves it alone. */
+    /** Marks a frame's image as in use while painting. */
     public void beginPaint(Frame f) {
         for (int i = 0; i < images.length; i++) {
             if (images[i] == f.image()) {
@@ -130,7 +127,7 @@ public final class GlobeView implements AutoCloseable {
         engine.closeView(this);
     }
 
-    // render thread from here on
+    // Render thread from here on.
 
     boolean takeDirty() {
         boolean d = dirty;

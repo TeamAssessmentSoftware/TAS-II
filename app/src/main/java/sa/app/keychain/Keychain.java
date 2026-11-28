@@ -6,29 +6,22 @@ import java.util.Locale;
 import java.util.Optional;
 import org.slf4j.LoggerFactory;
 
-/**
- * Where map service keys are kept instead of the settings file: the Secret Service on Linux, the login
- * keychain on macOS and Credential Manager on Windows. Settings reads and writes every key through one of these.
- */
+/** Store for map service keys, backed by the system keychain or a private file. */
 public interface Keychain {
 
-    /** The secret saved under {@code name}, or null when there is none. */
+    /** Returns the secret saved under a name, or null. */
     String get(String name) throws IOException;
 
-    /** Saves {@code secret} under {@code name} in place of anything saved there before. */
+    /** Saves a secret under a name. */
     void put(String name, String secret) throws IOException;
 
-    /** Forgets the secret under {@code name}; nothing happens when there is none. */
+    /** Removes the secret under a name if there is one. */
     void remove(String name) throws IOException;
 
-    /** Where the secrets are, in a few plain words for the hint beside the key fields. */
+    /** Short description of where secrets are kept. */
     String where();
 
-    /**
-     * This computer's keychain, with every secret filed under {@code service}, or empty when it has none, such
-     * as a Linux desktop without a Secret Service. It is asked once for a secret that does not exist, so a
-     * keychain that cannot answer shows up here and not at the first key.
-     */
+    /** Returns the system keychain, or empty when it is missing or does not answer. */
     static Optional<Keychain> system(String service) {
         String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
         try {

@@ -10,7 +10,7 @@ import java.util.Map;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Geodesy;
 
-/** Builds the messages we send: our SA beacon and markers we place. */
+/** Builds the CoT messages we send. */
 public final class CotBuilders {
 
     public static final Duration SA_STALE = Duration.ofMinutes(2);
@@ -19,20 +19,17 @@ public final class CotBuilders {
     private CotBuilders() {
     }
 
-    /** Who is sending, for the beacon's takv and contact details. */
+    /** Sender details for the beacon. */
     public record Identity(String uid, String callsign, String team, String role, String device, String os,
                            String appName, String appVersion) {
     }
 
-    /**
-     * Our position report. {@code manual} marks a hand-set position as such, so other clients do not
-     * take it for a GPS fix.
-     */
+    /** Our position report, marked manual when set by hand. */
     public static CotEvent selfSa(Identity id, double lat, double lon, double hae, boolean manual, Instant now) {
         return selfSa(id, "*:-1:stcp", lat, lon, hae, manual, now);
     }
 
-    /** As above, with the endpoint other clients reach us on directly, such as 10.0.0.14:4242:tcp. */
+    /** Our position report with our direct endpoint. */
     public static CotEvent selfSa(Identity id, String endpoint, double lat, double lon, double hae, boolean manual,
                                   Instant now) {
         List<XmlElement> d = new ArrayList<>();
@@ -69,10 +66,7 @@ public final class CotBuilders {
 
     public static final Duration SHAPE_STALE = Duration.ofHours(24);
 
-    /**
-     * A drawn shape written the way ATAK's drawing tools send it (types u-d-f, u-d-r, u-d-c-c, u-d-c-e,
-     * u-d-f-m, u-rb-a, u-r-b-c-c), so ATAK, WinTAK and TAKX draw what we drew. TakGraphics reads it back.
-     */
+    /** Writes a drawn shape the way ATAK's drawing tools send it. */
     public static CotEvent shape(String uid, TakGraphics.Shape s, String title, Identity creator, Instant now) {
         String type = switch (s.kind()) {
             case POLYLINE, POLYGON -> "u-d-f";
@@ -90,7 +84,7 @@ public final class CotBuilders {
             case POLYGON -> {
                 List<GeoPoint> ring = s.lines().get(0);
                 ring.forEach(p -> d.add(linkPoint(p)));
-                // ATAK closes a polygon by repeating its first vertex
+                // Close the polygon by repeating its first vertex.
                 if (!samePlace(ring.get(0), ring.get(ring.size() - 1))) {
                     d.add(linkPoint(ring.get(0)));
                 }
@@ -110,7 +104,7 @@ public final class CotBuilders {
                 d.add(value("inclination", 0));
                 d.add(XmlElement.of("rangeUnits", ordered("value", "1")));
                 d.add(XmlElement.of("bearingUnits", ordered("value", "0")));
-                // 0 asks receivers to show the bearing as true, which is what we show
+                // True north reference.
                 d.add(XmlElement.of("northRef", ordered("value", "0")));
             }
         }
@@ -135,16 +129,13 @@ public final class CotBuilders {
             CotEvent.UNKNOWN, CotEvent.UNKNOWN, CotEvent.UNKNOWN, detail, null, null, null);
     }
 
-    /**
-     * A spot map point: a coloured dot, or with {@code textOnly} just its name, as ATAK's Spot Map palette
-     * and TAKX's Text Label send them.
-     */
+    /** Spot map point, as a coloured dot or a text label. */
     public static CotEvent spot(String uid, String title, double lat, double lon, int argb, boolean textOnly,
                                 Identity creator, Instant now) {
         return spot(uid, title, lat, lon, argb, textOnly, "", creator, now);
     }
 
-    /** A spot with remarks; KML import uses it to keep a placemark's description. */
+    /** Spot map point with remarks. */
     public static CotEvent spot(String uid, String title, double lat, double lon, int argb, boolean textOnly,
                                 String remarks, Identity creator, Instant now) {
         CotEvent base = marker(uid, "b-m-p-s-m", title, lat, lon, remarks, creator, now);
@@ -163,8 +154,7 @@ public final class CotBuilders {
         return XmlElement.of(name, ordered("value", Double.toString(v)));
     }
 
-    // circles carry their radius as major and minor; ellipses their full axes, with swapAxis when the side
-    // across the bearing is the longer one, as ATAK writes it; the KML style mirrors the colours for exports
+    // Ring sizes for circles and ellipses, plus a KML style for exports.
     private static XmlElement shapeRings(String uid, TakGraphics.Shape s) {
         List<XmlElement> rings = new ArrayList<>();
         for (TakGraphics.Ring r : s.rings()) {
@@ -193,13 +183,13 @@ public final class CotBuilders {
         return new XmlElement("shape", Map.of(), rings, "");
     }
 
-    // KML writes colours as aabbggrr
+    // KML colours are aabbggrr.
     private static String kmlColor(int argb) {
         return String.format(Locale.ROOT, "%02x%02x%02x%02x", (argb >>> 24) & 0xFF, argb & 0xFF,
             (argb >>> 8) & 0xFF, (argb >>> 16) & 0xFF);
     }
 
-    // one freehand stroke, a complete u-d-f event as ATAK nests them inside u-d-f-m
+    // One freehand stroke as a nested u-d-f event.
     private static CotEvent freehandStroke(List<GeoPoint> pts, TakGraphics.Shape s, String title, Instant now) {
         List<XmlElement> d = new ArrayList<>();
         pts.forEach(p -> d.add(linkPoint(p)));
@@ -220,7 +210,7 @@ public final class CotBuilders {
         return a.latitude() == b.latitude() && a.longitude() == b.longitude();
     }
 
-    /** The emergency types ATAK, WinTAK and TAKX send, with their CoT types; names appear in the ALERT pane. */
+    /** Emergency types with their CoT types. */
     public enum Emergency {
         ALERT_911("911 Alert", "b-a-o-tbl"),
         RING_THE_BELL("Ring The Bell", "b-a-o-pan"),
@@ -250,15 +240,12 @@ public final class CotBuilders {
         }
     }
 
-    /** Emergency beacons use our uid plus "-9-1-1", so every client knows whose emergency it is. */
+    /** Uid of our emergency beacon. */
     public static String emergencyUid(String selfUid) {
         return selfUid + "-9-1-1";
     }
 
-    /**
-     * The emergency beacon the ALERT pane sends while armed: shown by other TAK clients as an alert
-     * at our position, linked back to us. It is resent while armed, so it stales after 10 seconds.
-     */
+    /** Emergency beacon at our position, resent while armed. */
     public static CotEvent emergency(Identity id, Emergency type, String message, double lat, double lon, Instant now) {
         List<XmlElement> d = new ArrayList<>();
         d.add(XmlElement.of("link", ordered("uid", id.uid(), "type", "a-f-G-U-C", "relation", "p-p")));
@@ -272,7 +259,7 @@ public final class CotBuilders {
             new XmlElement("detail", Map.of(), d, ""), null, null, null);
     }
 
-    /** Cancels our emergency on every client that showed it; sent when ALERT is disarmed. */
+    /** Cancels our emergency on every client. */
     public static CotEvent emergencyCancel(Identity id, double lat, double lon, Instant now) {
         XmlElement detail = new XmlElement("detail", Map.of(),
             List.of(new XmlElement("emergency", ordered("cancel", "true"), List.of(), id.callsign())), "");

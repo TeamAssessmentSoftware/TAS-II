@@ -22,13 +22,13 @@ import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.Scrollable;
 
-/** Building blocks for panes, so every pane has the same grammar. */
+/** Shared building blocks for panes. */
 public final class PaneKit {
 
     private PaneKit() {
     }
 
-    /** A vertical stack that scrolls as one; panes put their sections in it. */
+    /** Vertical stack of sections that scrolls as one. */
     public static final class Stack extends JPanel implements Scrollable {
         public Stack() {
             setLayout(new BoxLayout(this, BoxLayout.Y_AXIS));
@@ -74,7 +74,7 @@ public final class PaneKit {
         }
     }
 
-    /** A collapsible section: a sand bar with its name and a chevron, then its body. */
+    /** Collapsible section with a title bar. */
     public static final class Section extends JPanel {
         private final JComponent body;
         private final JLabel chevron = new JLabel();
@@ -133,11 +133,7 @@ public final class PaneKit {
 
     public static final String LATER = "Not built yet";
 
-    /**
-     * Makes the buttons along the top of a pane, like Maps' Add, Delete, Go To and Properties.
-     * With a label the icon sits over the text, as TAKX draws them; a null action greys the button
-     * and its tooltip says the feature is still to come.
-     */
+    /** Makes a pane toolbar button, greyed when it has no action. */
     public static JButton tool(String icon, String label, String tip, Runnable action) {
         JButton b = new JButton(label, Icons.get(icon, label == null ? 18 : 22));
         b.setToolTipText(action == null ? tip + ". " + LATER : tip);
@@ -167,7 +163,7 @@ public final class PaneKit {
         return p;
     }
 
-    /** Builds the column-headed tables TAKX panes list things in (Routes, Files, Media); starts empty. */
+    /** Builds an empty table with the given columns. */
     public static JScrollPane table(String... columns) {
         javax.swing.JTable t = new javax.swing.JTable(new javax.swing.table.DefaultTableModel(columns, 0));
         t.setFillsViewportHeight(true);
@@ -177,9 +173,9 @@ public final class PaneKit {
         return s;
     }
 
-    /** Lays out a whole pane: its toolbar (if any) across the top and its main content filling the rest. */
+    /** Lays out a pane with an optional toolbar on top and content below. */
     public static JPanel pane(JComponent top, JComponent centre) {
-        // a plain column of rows sits at the top; tables and scroll panes fill the pane
+        // Columns of rows sit at the top, while tables fill the pane.
         if (centre instanceof JPanel col && col.getLayout() instanceof javax.swing.BoxLayout) {
             JPanel holder = new JPanel(new BorderLayout());
             holder.setOpaque(false);
@@ -198,10 +194,7 @@ public final class PaneKit {
         return p;
     }
 
-    /**
-     * One line of controls in a pane. Its height is capped at what it needs, so a column of rows packs
-     * at the top of the pane instead of spreading over its whole height.
-     */
+    /** One row of controls, capped at its preferred height. */
     public static JPanel row(JComponent... parts) {
         JPanel p = new JPanel(new FlowLayout(FlowLayout.LEFT, 4, 2)) {
             @Override
@@ -217,15 +210,12 @@ public final class PaneKit {
         return p;
     }
 
-    /**
-     * A line whose controls share the pane's full width, the way TAKX stretches its text fields and
-     * drop-downs. Controls listed in fixed keep their own width (buttons such as Clear).
-     */
+    /** Row whose growing controls share the pane's width. */
     public static JPanel stretch(JComponent[] grow, JComponent... fixed) {
         return stretch(null, grow, fixed);
     }
 
-    /** As stretch, with a fixed-width label in front, such as "Unit type". */
+    /** Same as stretch with a leading label. */
     public static JPanel stretch(JComponent lead, JComponent[] grow, JComponent... fixed) {
         JPanel p = new JPanel(new java.awt.GridBagLayout()) {
             @Override
@@ -242,7 +232,7 @@ public final class PaneKit {
         }
         for (JComponent g : grow) {
             c.weightx = 1;
-            // a narrow preferred width, so the shared width decides and placeholders are not cut short
+            // Small preferred width so the shared width decides.
             g.setPreferredSize(new Dimension(40, g.getPreferredSize().height));
             p.add(g, c);
         }
@@ -254,7 +244,7 @@ public final class PaneKit {
         return p;
     }
 
-    /** A line of buttons pushed to the right edge, as TAKX places OK and Cancel. */
+    /** Row of buttons aligned right. */
     public static JPanel trailing(JComponent... parts) {
         JPanel p = row(parts);
         ((FlowLayout) p.getLayout()).setAlignment(FlowLayout.RIGHT);

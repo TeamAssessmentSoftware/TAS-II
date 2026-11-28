@@ -22,22 +22,18 @@ import sa.core.cot.CotFormatException;
 import sa.core.cot.CotXml;
 import sa.core.cot.TakProtocol;
 
-/**
- * Point-to-point CoT over TCP, the way ATAK, WinTAK and TAKX reach each other without a TAK Server: each
- * client listens on port 4242 and puts ip:4242:tcp in its SA contact, and chat and alerts go straight to
- * those endpoints. Comms listens here and advertises the port in the beacon.
- */
+/** Point-to-point CoT over TCP for clients without a TAK Server. */
 public final class DirectLink implements AutoCloseable {
 
     public static final int FIRST_PORT = 4242;
-    // TAKX on the same machine already holds 4242, so the next free port is taken instead
+    // Ports to try from 4242 when it is taken.
     private static final int PORTS = 10;
     private static final int CONNECT_MS = 3000;
     private static final int READ_MS = 60_000;
     private static final Logger LOG = LoggerFactory.getLogger(DirectLink.class);
 
     private final CotSink sink;
-    // a few readers at a time; more connections than that are closed rather than queued
+    // Small reader pool that refuses extra connections.
     private final ThreadPoolExecutor readers = new ThreadPoolExecutor(0, 16, 30, TimeUnit.SECONDS,
         new SynchronousQueue<>(), r -> {
             Thread t = new Thread(r, "sa-direct-read");
@@ -50,7 +46,7 @@ public final class DirectLink implements AutoCloseable {
         this.sink = sink;
     }
 
-    /** Starts listening on 4242 or the next free port; returns the port, or -1 when none could be opened. */
+    /** Listens on 4242 or the next free port and returns it, or -1. */
     public synchronized int start() {
         if (server != null) {
             return server.getLocalPort();
@@ -116,7 +112,7 @@ public final class DirectLink implements AutoCloseable {
         }
     }
 
-    /** Sends one event to an endpoint such as 10.0.0.190:4242:tcp; false when it is not TCP or not reachable. */
+    /** Sends one event to a TCP endpoint and returns false on failure. */
     public static boolean send(String endpoint, CotEvent e) {
         String[] f = endpoint == null ? new String[0] : endpoint.split(":");
         if (f.length < 3 || !"tcp".equals(f[2]) || f[0].isBlank() || "*".equals(f[0])) {
@@ -133,10 +129,7 @@ public final class DirectLink implements AutoCloseable {
         }
     }
 
-    /**
-     * The LAN address other clients should use to reach us: a private IPv4 address on a running interface,
-     * or on the interfaces named in sa.mesh.interfaces when that is set. Null when there is none.
-     */
+    /** Returns the private LAN address other clients can reach us on, or null. */
     public static String lanAddress() {
         String only = System.getProperty("sa.mesh.interfaces");
         String fallback = null;
@@ -174,7 +167,7 @@ public final class DirectLink implements AutoCloseable {
         try {
             c.close();
         } catch (IOException ignored) {
-            // closing a socket that is already gone has nothing left to report
+            // Nothing to report for a socket that is already gone.
         }
     }
 }

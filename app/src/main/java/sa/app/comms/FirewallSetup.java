@@ -16,16 +16,10 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import sa.app.Settings;
 
-/**
- * Opens TAS II's ports (UDP 6969 and 17012 for the mesh, TCP 4242-4251 for direct CoT) in the system
- * firewall when no installer has: the AppImage and tar.gz on Linux, and Windows and macOS builds. It runs
- * on the first start of a packaged build, only when a firewall is on, through the system's own administrator
- * prompt (pkexec, UAC, the macOS password dialog), and asks once; the TAK Server pane can run it again.
- * The deb, rpm and pacman packages set the same rules at install time, so they are left alone.
- */
+/** Opens the app's ports in the system firewall when no installer has. */
 public final class FirewallSetup {
 
-    /** Set once the first-start attempt has run, whatever came of it, so the user is asked only once. */
+    /** Set after the first attempt so the user is asked only once. */
     static final String ASKED = "net.firewallAsked";
     private static final String RULE = "TAS II";
     private static final Logger LOG = LoggerFactory.getLogger(FirewallSetup.class);
@@ -35,7 +29,7 @@ public final class FirewallSetup {
     private FirewallSetup() {
     }
 
-    /** On a packaged build's first start, opens the ports in the background and reports the outcome. */
+    /** Opens the ports in the background on a packaged build's first start. */
     public static void onStart(Settings settings, Consumer<String> notify) {
         String app = System.getProperty("jpackage.app-path");
         if (app == null || settings.getBool(ASKED, false)) {
@@ -50,7 +44,7 @@ public final class FirewallSetup {
         t.start();
     }
 
-    /** The TAK Server pane's Open Firewall Ports button: asks again even if a rule seems to be there. */
+    /** Opens the ports again on request, even if a rule exists. */
     public static void openNow(Consumer<String> notify) {
         Thread t = new Thread(() -> {
             String app = System.getProperty("jpackage.app-path");
@@ -103,12 +97,12 @@ public final class FirewallSetup {
         if (!ufw && !firewalld) {
             return Result.NOT_NEEDED;
         }
-        // the helper and its rule files sit in the app's lib folder (bin/../lib)
+        // The helper script ships in the app's lib folder.
         Path lib = app.toAbsolutePath().getParent().getParent().resolve("lib");
         if (!Files.isRegularFile(lib.resolve("tas-ii-firewall")) || run(List.of("which", "pkexec"), 10) != 0) {
             return Result.UNSUPPORTED;
         }
-        // pkexec runs as root, which cannot read an AppImage's FUSE mount, so it runs a private copy
+        // Root cannot read an AppImage mount, so pkexec runs a private copy.
         Path tmp = Files.createTempDirectory("tas-ii-firewall",
             PosixFilePermissions.asFileAttribute(PosixFilePermissions.fromString("rwx------")));
         try {
@@ -125,7 +119,7 @@ public final class FirewallSetup {
         }
     }
 
-    // /etc/ufw/ufw.conf is readable by everyone and says whether UFW starts at boot
+    // Checks whether UFW is enabled.
     private static boolean ufwEnabled() {
         try {
             return Files.readAllLines(Path.of("/etc/ufw/ufw.conf")).stream()
@@ -135,8 +129,7 @@ public final class FirewallSetup {
         }
     }
 
-    // two inbound rules named TAS II for this program, added in one elevated PowerShell; -EncodedCommand
-    // keeps a path with spaces or quotes intact
+    // Adds both inbound rules in one elevated PowerShell call.
     private static Result windows(Path app, boolean force) {
         String exists = "if (Get-NetFirewallRule -DisplayName '" + RULE + "' -ErrorAction SilentlyContinue) "
             + "{ exit 0 } else { exit 1 }";
@@ -156,7 +149,7 @@ public final class FirewallSetup {
         return rc == 0 ? Result.OPENED : Result.DECLINED;
     }
 
-    // the macOS application firewall is off by default; when it is on, TAS II's bundle is added and allowed
+    // Allows the app through the macOS firewall when it is on.
     private static Result mac(Path app) throws IOException {
         String fw = "/usr/libexec/ApplicationFirewall/socketfilterfw";
         Process p = new ProcessBuilder(fw, "--getglobalstate").redirectErrorStream(true).start();
@@ -179,7 +172,7 @@ public final class FirewallSetup {
         return rc == 0 ? Result.OPENED : Result.DECLINED;
     }
 
-    // runs a command with its output discarded; -1 when it could not start or did not finish in time
+    // Runs a command quietly and returns its exit code, or -1 on failure.
     private static int run(List<String> cmd, int timeoutSeconds) {
         try {
             Process p = new ProcessBuilder(cmd).redirectErrorStream(true)

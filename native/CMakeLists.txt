@@ -7,7 +7,7 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 set(CMAKE_CXX_VISIBILITY_PRESET hidden)
 set(CMAKE_VISIBILITY_INLINES_HIDDEN ON)
 
-# Cesium Native and its vcpkg dependencies come from native/build.sh
+# Cesium Native and its vcpkg dependencies are built by the build script.
 find_package(cesium-native CONFIG REQUIRED)
 
 add_library(sa_cesium SHARED src/sa_cesium.cpp)
@@ -29,7 +29,7 @@ if(MSVC)
     target_compile_options(sa_cesium PRIVATE /W4 /permissive-)
 else()
     target_compile_options(sa_cesium PRIVATE -Wall -Wextra -Wno-unused-parameter)
-    # keep the static dependencies' symbols out of our export table
+    # Keep static dependency symbols out of the export table.
     if(NOT APPLE)
         target_link_options(sa_cesium PRIVATE -Wl,--exclude-libs,ALL -Wl,--no-undefined)
     endif()

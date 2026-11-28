@@ -1,6 +1,6 @@
 package sa.core.geo;
 
-/** Earth-centred, earth-fixed conversions on WGS84. Vectors are {x, y, z} in metres. */
+/** ECEF conversions on WGS84, in metres. */
 public final class Ecef {
 
     private Ecef() {
@@ -23,12 +23,12 @@ public final class Ecef {
         return fromGeodetic(p.latitude(), p.longitude(), p.hasHeight() ? p.heightHae() : 0.0);
     }
 
-    /** Inverse by Newton iteration on latitude; converges to well under a millimetre in a few steps. */
+    /** Converts ECEF to geodetic by Newton iteration on latitude. */
     public static GeoPoint toGeodetic(double x, double y, double z) {
         double lon = Math.atan2(y, x);
         double p = Math.hypot(x, y);
         if (p < 1e-9) {
-            // on the polar axis
+            // On the polar axis.
             double lat = z >= 0 ? 90.0 : -90.0;
             return new GeoPoint(lat, 0.0, Math.abs(z) - Wgs84.B);
         }
@@ -43,7 +43,7 @@ public final class Ecef {
             }
             lat = next;
         }
-        // this form of the height stays accurate near the poles, unlike p / cos(lat) - N
+        // This height formula stays accurate near the poles.
         double sinLat = Math.sin(lat);
         double h = p * Math.cos(lat) + z * sinLat - Wgs84.A * Math.sqrt(1.0 - Wgs84.E2 * sinLat * sinLat);
         return new GeoPoint(Math.toDegrees(lat), Math.toDegrees(lon), h);

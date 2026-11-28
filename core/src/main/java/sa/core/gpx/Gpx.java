@@ -7,10 +7,7 @@ import java.util.Locale;
 import sa.core.cot.TakRoutes;
 import sa.core.geo.GeoPoint;
 
-/**
- * GPX 1.1 for Routes ▸ Export, the format GPS units and most map apps read: the route as one rte with every
- * point in order, and its checkpoints again as named wpt, as TAKX 5.8 exports them.
- */
+/** Writes routes as GPX 1.1. */
 public final class Gpx {
 
     private Gpx() {
@@ -23,7 +20,7 @@ public final class Gpx {
         sb.append("  <metadata><name>").append(esc(r.name())).append("</name><time>")
             .append(DateTimeFormatter.ISO_INSTANT.format(now.truncatedTo(ChronoUnit.SECONDS)))
             .append("</time></metadata>\n");
-        // GPX wants waypoints before routes
+        // GPX puts waypoints before routes.
         for (TakRoutes.Point p : r.points()) {
             if (p.checkpoint()) {
                 sb.append("  <wpt").append(latLon(p.at())).append("><name>").append(esc(p.name()))

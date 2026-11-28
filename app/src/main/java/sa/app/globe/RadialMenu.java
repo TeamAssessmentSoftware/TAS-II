@@ -9,17 +9,14 @@ import java.awt.geom.Ellipse2D;
 import java.util.List;
 import sa.app.ui.Icons;
 
-/**
- * The ring of actions TAKX opens when an item on the globe is clicked. Drawn by the globe pane,
- * so it composes over the map like any other overlay.
- */
+/** Ring menu of actions for a clicked item. */
 final class RadialMenu {
 
-    /** One wedge: what it does, its icon and its name; disabled wedges are shown greyed. */
+    /** One wedge of the menu. */
     record Action(String id, String icon, String label, boolean enabled) {
     }
 
-    // order clockwise from the top, as TAKX lays them out
+    // Clockwise from the top.
     static final List<Action> ITEM_ACTIONS = List.of(
         new Action("send", "share", "Send as CoT", true),
         new Action("keepinview", "visibility_lock", "Keep in View", true),
@@ -39,8 +36,7 @@ final class RadialMenu {
     static final int INNER = 58;
     static final int OUTER = 118;
 
-    // TAKX's right-click menu on empty map: drop one of the four affiliations right there, or copy the place;
-    // the ring is turned half a wedge so Neutral and Hostile sit either side of 12 o'clock, as in TAKX
+    // Right-click menu on empty map, turned half a wedge.
     static final List<Action> MAP_ACTIONS = List.of(
         new Action("drop-hostile", "frame:HOSTILE", "Hostile", true),
         new Action("drop-friend", "frame:FRIEND", "Friendly", true),
@@ -58,7 +54,7 @@ final class RadialMenu {
         this(actions, cx, cy, 0);
     }
 
-    /** {@code turnDegrees} turns the whole ring clockwise, so wedge 0 is centred that far from 12 o'clock. */
+    /** Builds a menu turned clockwise by the given degrees. */
     RadialMenu(List<Action> actions, double cx, double cy, double turnDegrees) {
         this.actions = actions;
         this.cx = cx;
@@ -74,7 +70,7 @@ final class RadialMenu {
         return cy;
     }
 
-    /** The action under a point, or null for the hole or outside. */
+    /** Returns the action under a point, or null. */
     Action at(double x, double y) {
         int i = indexAt(x, y);
         return i < 0 ? null : actions.get(i);
@@ -94,7 +90,7 @@ final class RadialMenu {
         if (r < INNER || r > OUTER) {
             return -1;
         }
-        // angle clockwise from straight up
+        // Angle clockwise from straight up.
         double a = Math.toDegrees(Math.atan2(x - cx, -(y - cy))) - turn;
         double step = 360.0 / actions.size();
         a = (a + step / 2 + 360) % 360;
@@ -105,11 +101,11 @@ final class RadialMenu {
         double step = 360.0 / actions.size();
         for (int i = 0; i < actions.size(); i++) {
             Action act = actions.get(i);
-            // Arc2D counts degrees counter-clockwise from 3 o'clock; wedge i is centred i steps clockwise of 12
+            // Arc2D angles run counter-clockwise from 3 o'clock.
             double start = 90 + step / 2 - i * step - turn;
             Area wedge = new Area(new Arc2D.Double(cx - OUTER, cy - OUTER, 2 * OUTER, 2 * OUTER, start, -step, Arc2D.PIE));
             wedge.subtract(new Area(new Ellipse2D.Double(cx - INNER, cy - INNER, 2 * INNER, 2 * INNER)));
-            // pure black at the menu's own see-through level; the wedge under the pointer lifts to dark grey
+            // Black wedges, dark grey under the pointer.
             g.setColor(i == hover && act.enabled() ? new Color(48, 48, 48, 235) : new Color(0, 0, 0, 235));
             g.fill(wedge);
             g.setColor(new Color(255, 255, 255, 40));
@@ -123,7 +119,7 @@ final class RadialMenu {
             if (act.icon().startsWith("frame:")) {
                 Symbols.frame(g, sa.core.cot.Affiliation.valueOf(act.icon().substring(6)), mx, my, 20);
             } else if (act.icon().isEmpty()) {
-                // a wedge with no icon carries its name, like TAKX's Copy Location
+                // Wedges without an icon show their name.
                 g.setFont(g.getFont().deriveFont(java.awt.Font.PLAIN, 11f));
                 int w = g.getFontMetrics().stringWidth(act.label());
                 g.setColor(fg);

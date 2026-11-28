@@ -10,11 +10,7 @@ import sa.core.geo.Ecef;
 import sa.core.geo.GeoPoint;
 import sa.engine.Camera;
 
-/**
- * A light glow along the globe's horizon: a thin halo round the Earth from space and a faint haze line where the
- * ground meets the sky when the view is tilted. Drawn over the globe image by GlobePane; nothing shows when the
- * horizon is out of view.
- */
+/** Draws a faint atmosphere glow along the globe's horizon. */
 final class Atmosphere {
 
     private static final int POINTS = 180;
@@ -26,14 +22,14 @@ final class Atmosphere {
     static void draw(Graphics2D g, Camera cam) {
         double[] eye = cam.eye();
         double d = Math.sqrt(eye[0] * eye[0] + eye[1] * eye[1] + eye[2] * eye[2]);
-        // the Earth's radius under the eye stands in for the ellipsoid along the horizon
+        // Uses the Earth's radius under the eye as a sphere.
         GeoPoint below = Ecef.toGeodetic(eye[0], eye[1], eye[2]);
         double[] ground = Ecef.fromGeodetic(below.latitude(), below.longitude(), 0);
         double r = Math.sqrt(ground[0] * ground[0] + ground[1] * ground[1] + ground[2] * ground[2]);
         if (d <= r * 1.000001) {
             return;
         }
-        // the horizon is the circle where lines from the eye graze the sphere
+        // Horizon circle where sight lines graze the sphere.
         double[] n = {eye[0] / d, eye[1] / d, eye[2] / d};
         double[] c = {n[0] * r * r / d, n[1] * r * r / d, n[2] * r * r / d};
         double rad = r * Math.sqrt(1 - (r * r) / (d * d));
@@ -63,7 +59,7 @@ final class Atmosphere {
         if (shown < 2) {
             return;
         }
-        // as wide as a small share of the globe's apparent size, so the halo looks the same at any distance
+        // Halo width scales with the globe's apparent size.
         double apparent = cam.height() / 2.0 / Math.tan(Math.toRadians(cam.state().fovY()) / 2) * rad / Math.max(1, d - r);
         float width = (float) Math.max(6, Math.min(34, apparent * 0.035));
         for (int i = LAYERS; i >= 1; i--) {
@@ -75,7 +71,7 @@ final class Atmosphere {
         }
     }
 
-    // any unit vector at right angles to n
+    // Any unit vector perpendicular to n.
     private static double[] perpendicular(double[] n) {
         double[] a = Math.abs(n[2]) < 0.9 ? new double[] {0, 0, 1} : new double[] {1, 0, 0};
         double[] p = {a[1] * n[2] - a[2] * n[1], a[2] * n[0] - a[0] * n[2], a[0] * n[1] - a[1] * n[0]};

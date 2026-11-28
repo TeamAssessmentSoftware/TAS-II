@@ -20,14 +20,11 @@ import static org.lwjgl.opengl.GL20C.glShaderSource;
 import static org.lwjgl.opengl.GL20C.glUniform1i;
 import static org.lwjgl.opengl.GL20C.glUseProgram;
 
-/**
- * The one program tiles draw with: base colour or the built-in world image, up to four draped rasters,
- * optional light, log depth.
- */
+/** Shader program for tiles with up to four draped rasters. */
 final class TileProgram implements AutoCloseable {
 
     static final int MAX_LAYERS = 4;
-    // texture unit of the built-in world image: after the four layers and the base texture
+    // Texture unit for the world backdrop.
     static final int WORLD_UNIT = MAX_LAYERS + 1;
 
     private static final String VERTEX = """
@@ -63,7 +60,7 @@ final class TileProgram implements AutoCloseable {
         }
         """;
 
-    // raster rows run north first while overlay uvs grow northward, hence 1 - v
+    // Raster rows run north first while uvs grow northward, hence 1 - v.
     private static final String FRAGMENT = """
         #version 410 core
         in vec3 v_ecef;

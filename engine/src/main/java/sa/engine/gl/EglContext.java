@@ -12,7 +12,7 @@ import org.lwjgl.egl.EGLCapabilities;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 
-/** Linux: EGL without a window. Tries Mesa's surfaceless platform, then the default display. */
+/** Windowless EGL context for Linux. */
 final class EglContext implements GlContext {
 
     private static final int EGL_NONE = 0x3038;
@@ -48,17 +48,11 @@ final class EglContext implements GlContext {
         this.platform = platform;
     }
 
-    /**
-     * Tries every way to an off-screen OpenGL 4.1 context until one works: each hardware GPU the driver lists
-     * (NVIDIA, AMD, Intel, both GPUs of a hybrid laptop), then Mesa's surfaceless and default displays, then
-     * Mesa's software renderer, so an unusable entry or a GPU too old for 4.1 still leaves a working globe.
-     * NVIDIA's default display crashed under XWayland and Xvfb on a GTX 950, which is why devices come first.
-     */
+    /** Opens a 4.1 context, trying GPU devices first since NVIDIA's default display crashes under Xvfb. */
     static EglContext create() {
         EGLCapabilities client = EGL.getCapabilities();
         String ext = java.util.Objects.toString(EGL10.eglQueryString(0L, EGL_EXTENSIONS), "");
-        // LWJGL's per-extension flags read false under libglvnd even when the extension is there, so the
-        // extension string and the function addresses decide
+        // LWJGL's extension flags read false under libglvnd, so check the string and function address.
         boolean platformBase = client.eglGetPlatformDisplayEXT != 0L && ext.contains("EGL_EXT_platform_base");
         java.util.List<String> names = new java.util.ArrayList<>();
         java.util.List<java.util.function.LongSupplier> displays = new java.util.ArrayList<>();
@@ -78,8 +72,7 @@ final class EglContext implements GlContext {
         }
         if (platformBase && ext.contains("EGL_MESA_platform_surfaceless")) {
             names.add("surfaceless");
-            // surfaceless takes a null native display, which LWJGL's checked wrapper refuses, so the entry point
-            // is called directly
+            // Called directly because LWJGL's wrapper refuses a null display.
             long fn = client.eglGetPlatformDisplayEXT;
             displays.add(() -> org.lwjgl.system.JNI.callPPP(EGL_PLATFORM_SURFACELESS_MESA, 0L, 0L, fn));
         }
@@ -107,7 +100,7 @@ final class EglContext implements GlContext {
         throw last;
     }
 
-    // one display: initialise, pick a config and make a 4.1 core context current, or throw saying why not
+    // Makes a 4.1 core context current on one display, or throws.
     private static EglContext open(long dpy, String platform) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer major = stack.mallocInt(1);
@@ -149,13 +142,13 @@ final class EglContext implements GlContext {
                 throw new IllegalStateException("make current failed (error 0x"
                     + Integer.toHexString(EGL10.eglGetError()) + ")");
             }
-            // GL entry points come from EGL, not GLX, so no X display is needed
+            // GL entry points come from EGL, so no X display is needed.
             GL.create(EGL.getFunctionProvider());
             return new EglContext(dpy, ctx, surf, platform);
         }
     }
 
-    // every EGL device the drivers list: NVIDIA's, Mesa's for each GPU, and Mesa's software one
+    // Every EGL device the drivers list.
     private static long[] devices() {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer num = stack.mallocInt(1);
@@ -186,8 +179,7 @@ final class EglContext implements GlContext {
             EGL10.eglDestroySurface(display, surface);
         }
         EGL10.eglDestroyContext(display, context);
-        // not GL.destroy(): it frees the function provider, which is EGL's own library, and unloading libEGL
-        // while driver threads still hold thread-locals made the app crash on exit on glibc before 2.36
+        // Avoid GL.destroy(), which unloads libEGL and crashed on exit with older glibc.
         GL.setCapabilities(null);
     }
 }

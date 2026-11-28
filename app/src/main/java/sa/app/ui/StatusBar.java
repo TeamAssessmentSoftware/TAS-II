@@ -24,13 +24,10 @@ import javax.swing.JPopupMenu;
 import javax.swing.Timer;
 import sa.core.coord.CoordFormat;
 
-/**
- * TAKX's bottom bar: tx and rx lights, the alarm bell and the grid button on the left; system
- * messages, the date and time in UTC and TAK Network Status on the right.
- */
+/** Status bar with traffic lights, messages, clock and network status. */
 public final class StatusBar extends JPanel {
 
-    /** TAK Network Status: grey with no server set up, green when one is connected, red otherwise. */
+    /** TAK network state shown in the status bar. */
     public enum Network { NONE, UP, DOWN }
 
     private final Light tx = new Light();
@@ -154,7 +151,7 @@ public final class StatusBar extends JPanel {
         return String.format(Locale.ROOT, miles < 10 ? "%.2f mi" : "%.1f mi", miles);
     }
 
-    // a grey ball that lights green for a moment
+    // Grey light that flashes green.
     private final class Light implements Icon {
         private boolean lit;
         private Timer off;

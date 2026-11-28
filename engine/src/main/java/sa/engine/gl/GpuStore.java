@@ -40,10 +40,10 @@ import java.util.Map;
 import sa.engine.cesium.NativePrimitive;
 import sa.engine.cesium.TileEvents;
 
-/** GPU copies of every tile and raster Cesium has loaded. Lives on the render thread. */
+/** GPU copies of loaded tiles and rasters, owned by the render thread. */
 public final class GpuStore implements TileEvents {
 
-    /** One overlay raster draped on a tile: which uv set, which texture, and the uv transform. */
+    /** Overlay raster draped on a tile with its uv transform. */
     public record Attachment(int slot, long raster, double tx, double ty, double sx, double sy) {
     }
 
@@ -72,7 +72,7 @@ public final class GpuStore implements TileEvents {
 
     public static final class Tile {
         final List<Primitive> primitives;
-        // keyed by overlay id
+        // Keyed by overlay id.
         final Map<Integer, Attachment> attachments = new HashMap<>();
 
         Tile(List<Primitive> primitives) {
@@ -98,7 +98,7 @@ public final class GpuStore implements TileEvents {
         return tiles.size();
     }
 
-    /** One line for the debug log: tiles, rasters, and attachments per overlay id. */
+    /** Summary line for the debug log. */
     public String stats() {
         Map<Integer, Integer> perOverlay = new java.util.TreeMap<>();
         for (Tile t : tiles.values()) {
@@ -220,7 +220,7 @@ public final class GpuStore implements TileEvents {
         }
     }
 
-    /** Drops everything, for shutdown; the context must still be current. */
+    /** Frees everything while the context is still current. */
     public void clear() {
         for (Long id : new ArrayList<>(tiles.keySet())) {
             tileFree(id);

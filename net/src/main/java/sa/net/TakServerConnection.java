@@ -32,10 +32,7 @@ import sa.core.cot.CotXml;
 import sa.core.cot.TakProtocol;
 import sa.core.cot.XmlElement;
 
-/**
- * A streaming connection to a TAK Server over TCP or TLS. Starts in XML, moves to TAK Protocol v1
- * when the server offers it, and reconnects with backoff until stopped.
- */
+/** Streaming TAK Server connection over TCP or TLS that reconnects until stopped. */
 public final class TakServerConnection implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(TakServerConnection.class);
@@ -43,11 +40,7 @@ public final class TakServerConnection implements AutoCloseable {
 
     public enum State { STOPPED, CONNECTING, CONNECTED, WAITING_TO_RETRY }
 
-    /**
-     * Where and how to connect. Key and trust stores are PKCS#12, as TAK data packages ship them. {@code checkName}
-     * false lets a server with its own trust store be reached by an address its certificate does not name; without
-     * a trust store of its own the name is always checked.
-     */
+    /** Connection settings, with PKCS#12 key and trust stores. */
     public record Config(String name, String host, int port, boolean tls, Path clientCert, char[] clientCertPassword,
                          Path trustStore, char[] trustStorePassword, boolean checkName) {
         public Config(String name, String host, int port, boolean tls, Path clientCert, char[] clientCertPassword,
@@ -78,7 +71,7 @@ public final class TakServerConnection implements AutoCloseable {
     private volatile String lastError = "";
     private volatile boolean running;
     private volatile boolean protobuf;
-    // no XML may follow our protocol request until the server answers
+    // Hold XML until the server answers our protocol request.
     private volatile boolean negotiating;
     private final Object writeLock = new Object();
     private volatile Socket socket;
@@ -120,7 +113,7 @@ public final class TakServerConnection implements AutoCloseable {
         worker.start();
     }
 
-    /** Queues an event; dropped with a log line when the outbox is full. */
+    /** Queues an event, dropping it when the outbox is full. */
     public void send(CotEvent e) {
         if (state == State.CONNECTED && !outbox.offer(e)) {
             LOG.warn("outbox to {} is full, dropping {}", config.label(), e.uid());
@@ -135,7 +128,7 @@ public final class TakServerConnection implements AutoCloseable {
             try {
                 s.close();
             } catch (IOException ignored) {
-                // closing to stop the reader; nothing else to do
+                // Closing stops the reader.
             }
         }
         if (worker != null) {
@@ -179,7 +172,7 @@ public final class TakServerConnection implements AutoCloseable {
         setState(State.STOPPED);
     }
 
-    /** Opens the connection; package-private so the TLS name check can be tested against a local server. */
+    /** Opens the socket, package-private for the TLS name test. */
     Socket open() throws IOException, GeneralSecurityException {
         InetSocketAddress addr = new InetSocketAddress(config.host(), config.port());
         if (!config.tls()) {
@@ -208,7 +201,7 @@ public final class TakServerConnection implements AutoCloseable {
         raw.setKeepAlive(true);
         raw.setTcpNoDelay(true);
         SSLSocket s = (SSLSocket) ssl.getSocketFactory().createSocket(raw, config.host(), config.port(), true);
-        // the certificate must name this server, or any certificate the trust store accepts could stand in for it
+        // Require the certificate to name this server.
         SSLParameters params = s.getSSLParameters();
         if (config.checkName() || config.trustStore() == null) {
             params.setEndpointIdentificationAlgorithm("HTTPS");
@@ -227,7 +220,7 @@ public final class TakServerConnection implements AutoCloseable {
         return s;
     }
 
-    // Java says "No subject alternative names matching" or "No name matching" when the name check fails
+    // Matches Java's name check failure messages.
     private static boolean nameMismatch(Throwable e) {
         for (Throwable t = e; t != null; t = t.getCause()) {
             String m = t.getMessage();
@@ -303,7 +296,7 @@ public final class TakServerConnection implements AutoCloseable {
                 writeDirect(out, bytes);
             }
         } catch (InterruptedException ignored) {
-            // session ended
+            // Session ended.
         } catch (IOException e) {
             LOG.debug("{}: write failed: {}", config.label(), e.getMessage());
         }

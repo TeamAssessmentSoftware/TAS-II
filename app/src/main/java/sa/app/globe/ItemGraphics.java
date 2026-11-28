@@ -23,22 +23,18 @@ import sa.core.geo.GeoPoint;
 import sa.core.geo.Geodesy;
 import sa.engine.Camera;
 
-/**
- * Draws items from other TAK clients the way their sender drew them: drawn shapes with their own stroke,
- * fill and dash, and point items as spot dots, labels, reference boxes, mission points or iconset icons.
- * Used by GlobePane for everything in the item store; local drawings in progress go through Shapes.
- */
+/** Draws items from other TAK clients as their sender styled them. */
 final class ItemGraphics {
 
     private static final int RING_STEPS = 96;
-    // a segment longer than this gets intermediate points so it follows the curve of the earth
+    // Longer segments are split to follow the earth's curve.
     private static final double SEGMENT_METRES = 20_000;
     private static final Color OUTLINE = new Color(0, 0, 0, 150);
 
     private ItemGraphics() {
     }
 
-    /** Strokes and fills one shape; a closed shape's title goes at its centre, as ATAK shows it. */
+    /** Strokes and fills one shape with its title. */
     static void drawShape(Graphics2D g, Camera cam, MapItem item, TakGraphics.Shape s, boolean selected) {
         Color stroke = argb(s.strokeArgb());
         float width = Math.max(1.5f, s.strokeWeight());
@@ -68,7 +64,7 @@ final class ItemGraphics {
             cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
             return;
         }
-        // routes: a dot on each checkpoint and on both ends, checkpoint names under them, the route's name at its start
+        // Routes get checkpoint dots and names.
         if (TakRoutes.isRoute(item.lastEvent())) {
             TakRoutes.read(item.lastEvent()).ifPresent(r -> {
                 List<TakRoutes.Point> pts = r.points();
@@ -91,7 +87,7 @@ final class ItemGraphics {
             });
             return;
         }
-        // ATAK marks the centre and name of closed shapes only; open lines and freehand strokes carry neither
+        // Only closed shapes get a centre mark and name.
         if (!s.closed()) {
             return;
         }
@@ -102,10 +98,7 @@ final class ItemGraphics {
         });
     }
 
-    /**
-     * Draws a point item's symbol at (x, y). Returns false when the symbol already carries the title
-     * (labels and reference points), so the caller does not write it a second time.
-     */
+    /** Draws a point item's symbol and returns false when the symbol already shows the title. */
     static boolean drawPoint(Graphics2D g, MapItem item, double x, double y) {
         TakGraphics.PointStyle st = item.style();
         Glyph glyph = st == null ? Glyph.FRAME : st.glyph();
@@ -164,8 +157,7 @@ final class ItemGraphics {
         return st == null || !st.hideLabel();
     }
 
-    // iconset icons belong to the sender's iconset, which we do not ship; the file name picks a close
-    // match from our own icons so an airport still reads as an airport
+    // Picks one of our icons that matches the sender's iconset file name.
     static String iconFor(String path) {
         String name = path == null ? "" : path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
         String[][] keys = {
@@ -219,7 +211,7 @@ final class ItemGraphics {
     private static List<GeoPoint> densify(List<GeoPoint> pts, boolean close) {
         List<GeoPoint> out = new ArrayList<>();
         int n = pts.size();
-        // a closed shape that already repeats its first vertex needs no closing segment
+        // Skip the closing segment when the first vertex is repeated.
         boolean repeats = n > 1 && pts.get(0).latitude() == pts.get(n - 1).latitude()
             && pts.get(0).longitude() == pts.get(n - 1).longitude();
         int segments = close && !repeats ? n : n - 1;
@@ -267,7 +259,7 @@ final class ItemGraphics {
         };
     }
 
-    /** Bloodhound's line: dashed orange from start to target with an arrow, range and true bearing at its middle. */
+    /** Draws the Bloodhound line with range and bearing. */
     static void drawBloodhound(Graphics2D g, Camera cam, GeoPoint from, GeoPoint to) {
         Color orange = new Color(0xFF9800);
         Path2D.Double path = project(cam, densify(List.of(from, to), false));
@@ -333,7 +325,7 @@ final class ItemGraphics {
         g.fill(new Rectangle2D.Double(x - 2, y - 1, 4, 3));
     }
 
-    // one of our icons on a dark disc, for sensors and iconset icons
+    // Icon on a dark disc.
     private static void badge(Graphics2D g, String icon, double x, double y) {
         g.setColor(new Color(30, 30, 30, 200));
         g.fill(new Ellipse2D.Double(x - 12, y - 12, 24, 24));
@@ -371,7 +363,7 @@ final class ItemGraphics {
         g.drawString(text, x, (int) baseline);
     }
 
-    // range and bearing text on a dark plate, the way ATAK labels its R&B lines
+    // Label text on a dark plate.
     private static void tagBox(Graphics2D g, String text, double cx, double cy) {
         FontMetrics fm = g.getFontMetrics();
         int w = fm.stringWidth(text) + 8;

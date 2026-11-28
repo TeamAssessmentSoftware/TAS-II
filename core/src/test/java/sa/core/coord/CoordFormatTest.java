@@ -19,7 +19,7 @@ class CoordFormatTest {
 
     @Test
     void secondsRollOverInsteadOfShowingSixty() {
-        // 9.99999° is 9°59'59.96", which rounds up to the next degree
+        // Rounds up to the next degree.
         assertThat(CoordFormat.dms(9.99999, true)).isEqualTo("10°00'00.0\"N");
     }
 

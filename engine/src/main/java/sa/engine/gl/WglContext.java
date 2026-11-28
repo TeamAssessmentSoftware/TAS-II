@@ -12,10 +12,7 @@ import org.lwjgl.system.windows.WNDCLASSEX;
 import org.lwjgl.system.windows.WinBase;
 import org.lwjgl.system.windows.WindowProc;
 
-/**
- * Windows: WGL needs a device context, so this makes a hidden 1x1 window that is never shown,
- * then trades the legacy context for a 4.1 core one.
- */
+/** Windowless WGL context made through a hidden 1x1 window. */
 final class WglContext implements GlContext {
 
     private static final String CLASS_NAME = "sa_offscreen_gl";

@@ -6,24 +6,18 @@ import sa.core.geo.GeoPoint;
 import sa.engine.Camera;
 import sa.engine.CameraState;
 
-/**
- * The camera moves behind CameraController as plain geometry, so they can be tested without a GPU. Each move
- * works on the camera's real eye, view and up vectors and turns them back into heading and pitch in the eye's
- * own frame. Heading and pitch mean something different at every point of the globe, so mixing one place's
- * frame with another's leaves the camera looking a little off; repeated on every mouse event that drift ran
- * away, pulling the view up into space and over to the poles during a right drag.
- */
+/** Camera moves as plain geometry so they can be tested without a GPU. */
 final class CameraMath {
 
-    /** The most the view tilts from straight down, as in TAKX, so its centre stays on the ground. */
+    /** Maximum tilt from straight down, in degrees. */
     static final double MAX_TILT = 85;
-    // how close to a pole a pan can take the eye; north-up panning has no way over the top
+    // Closest latitude to a pole that a pan can reach.
     private static final double POLE_STOP = 89.5;
 
     private CameraMath() {
     }
 
-    /** Where a view is pointed: the ground point at its centre, the eye's distance to it, heading and pitch there. */
+    /** Ground point at the centre of the view with the eye's distance, heading and pitch. */
     record Pivot(GeoPoint target, double distance, double heading, double pitch) {
     }
 
@@ -37,7 +31,7 @@ final class CameraMath {
         double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), 0);
         double[] eye = cam.eye();
         double[][] f = frame(c.latitude(), c.longitude());
-        // heading and pitch of the current view, measured where it meets the ground
+        // Heading and pitch measured at the ground point.
         double[] view = unit(sub(t, eye));
         double pitch = Math.toDegrees(Math.asin(clamp(dot(view, f[2]))));
         double[] ahead = flat(view, vectors(cam.state())[2], f[2]);
@@ -45,7 +39,7 @@ final class CameraMath {
         return Optional.of(new Pivot(c, norm(sub(t, eye)), heading, pitch));
     }
 
-    /** The camera looking at the pivot's target from its distance, at this heading and pitch measured there. */
+    /** Camera looking at the pivot from its distance at the given heading and pitch. */
     static CameraState around(Pivot p, double heading, double pitch, double fovY) {
         GeoPoint c = p.target();
         double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), 0);
@@ -58,11 +52,7 @@ final class CameraMath {
         return fromVectors(sub(t, scale(dir, p.distance())), dir, up, fovY);
     }
 
-    /**
-     * Right drag, Shift+arrows and the tilt slider: turns by {@code dHeading} and tilts by {@code dPitch} around
-     * the ground point at the centre of the view, keeping that point and the distance to it. With
-     * {@code toPitch} set, tilts to that pitch instead. Looking past the horizon, it turns in place.
-     */
+    /** Turns and tilts around the centre of the view, or tilts to a set pitch. */
     static CameraState orbit(Camera cam, double dHeading, double dPitch, Double toPitch) {
         CameraState s = cam.state();
         Optional<Pivot> pivot = pivot(cam);
@@ -74,10 +64,7 @@ final class CameraMath {
         return around(p, p.heading() + dHeading, toPitch != null ? toPitch : p.pitch() + dPitch, s.fovY());
     }
 
-    /**
-     * Left drag and the arrow keys: turns the globe so the ground under {@code from} comes under {@code to},
-     * keeping height, tilt and heading, so north stays put. Empty when either point is off the globe.
-     */
+    /** Pans the globe so the ground under one point moves to another, keeping north up. */
     static Optional<CameraState> pan(Camera cam, double fromX, double fromY, double toX, double toY) {
         Optional<GeoPoint> a = cam.pickEllipsoid(fromX, fromY);
         Optional<GeoPoint> b = cam.pickEllipsoid(toX, toY);
@@ -86,7 +73,7 @@ final class CameraMath {
         }
         double[] pa = unit(Ecef.fromGeodetic(a.get().latitude(), a.get().longitude(), 0));
         double[] pb = unit(Ecef.fromGeodetic(b.get().latitude(), b.get().longitude(), 0));
-        // the rotation taking what is under the pointer now to what was under it at the last event
+        // Rotation from the last pointer position to the current one.
         double[] axis = cross(pb, pa);
         double angle = Math.atan2(norm(axis), dot(pb, pa));
         CameraState s = cam.state();
@@ -96,10 +83,7 @@ final class CameraMath {
         return Optional.of(rotated(s, unit(axis), angle));
     }
 
-    /**
-     * Mouse wheel and zoom buttons: changes height by {@code factor} (below 1 zooms in) and keeps the ground under
-     * the pointer under it, with heading and tilt as they were. Past the horizon it only changes height.
-     */
+    /** Zooms by a factor while keeping the ground under the pointer in place. */
     static CameraState zoom(Camera cam, double factor, double atX, double atY, double minHeight, double maxHeight) {
         CameraState s = cam.state();
         double h = Math.max(minHeight, Math.min(maxHeight, s.height() * factor));
@@ -107,7 +91,7 @@ final class CameraMath {
         if (anchor.isEmpty()) {
             return s.withHeight(h);
         }
-        // first guess: the eye slid along the line to the anchor; then pans put the anchor back under the pointer
+        // Slides the eye toward the anchor, then pans the anchor back under the pointer.
         double[] g = Ecef.fromGeodetic(anchor.get().latitude(), anchor.get().longitude(), 0);
         double[] slid = add(g, scale(sub(vectors(s)[0], g), h / s.height()));
         GeoPoint e = Ecef.toGeodetic(slid[0], slid[1], slid[2]);
@@ -123,15 +107,14 @@ final class CameraMath {
         return z;
     }
 
-    // the eye carried by a rotation of the globe at the same height and tilt; north stays where it was, since
-    // only a right drag turns the view, and the eye stops short of a pole rather than flipping over it
+    // Moves the eye with a rotation of the globe, stopping short of the poles.
     private static CameraState rotated(CameraState s, double[] axis, double angle) {
         double[] eye = rotate(Ecef.fromGeodetic(s.latitude(), s.longitude(), s.height()), axis, angle);
         GeoPoint g = Ecef.toGeodetic(eye[0], eye[1], eye[2]);
         double lat = g.latitude();
         double lon = g.longitude();
         if (Math.abs(lat) > POLE_STOP) {
-            // over the top the longitude swings half way round; keep the old one there
+            // Keep the old longitude when a pole crossing flips it.
             boolean crossed = Math.abs(GeoPoint.normalizeLongitude(lon - s.longitude())) > 90;
             lat = Math.copySign(POLE_STOP, lat);
             lon = crossed ? s.longitude() : lon;
@@ -139,7 +122,7 @@ final class CameraMath {
         return new CameraState(lat, lon, s.height(), s.heading(), s.pitch(), s.fovY());
     }
 
-    /** The camera state for an eye at {@code eye} looking along {@code dir}, with {@code up} toward the top of the view. */
+    /** Builds a camera state from eye, direction and up vectors. */
     static CameraState fromVectors(double[] eye, double[] dir, double[] up, double fovY) {
         GeoPoint g = Ecef.toGeodetic(eye[0], eye[1], eye[2]);
         double[][] f = frame(g.latitude(), g.longitude());
@@ -149,7 +132,7 @@ final class CameraMath {
         return new CameraState(g.latitude(), g.longitude(), g.heightHae(), heading, pitch, fovY);
     }
 
-    // the eye, view direction and up vector a camera state stands for, as Camera builds them
+    // Eye, direction and up vectors for a camera state.
     static double[][] vectors(CameraState s) {
         double[][] f = frame(s.latitude(), s.longitude());
         double h = Math.toRadians(s.heading());
@@ -160,8 +143,7 @@ final class CameraMath {
             add(scale(across, -Math.sin(p)), scale(f[2], Math.cos(p)))};
     }
 
-    // which way along the ground the view faces: the view's own direction, or the top of the view when it
-    // looks straight down and the direction says nothing about heading
+    // Ground direction the view faces, using the up vector when looking straight down.
     private static double[] flat(double[] dir, double[] up, double[] vertical) {
         double[] a = sub(dir, scale(vertical, dot(dir, vertical)));
         if (norm(a) < 1e-9) {
@@ -170,7 +152,7 @@ final class CameraMath {
         return unit(a);
     }
 
-    // east, north and up at a point, along the ellipsoid normal as Camera uses them
+    // East, north and up vectors at a point.
     private static double[][] frame(double latDeg, double lonDeg) {
         double lat = Math.toRadians(latDeg);
         double lon = Math.toRadians(lonDeg);

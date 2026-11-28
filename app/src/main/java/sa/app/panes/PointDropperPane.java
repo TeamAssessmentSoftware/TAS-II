@@ -38,11 +38,7 @@ import sa.core.cot.CotBuilders;
 import sa.core.cot.CotEvent;
 import sa.core.geo.GeoPoint;
 
-/**
- * The Point Dropper pane, laid out as TAKX's: pick an affiliation and click the globe (every click
- * drops one, until Esc or the icon is clicked again), or type a position and press OK. Points are
- * named the TAK way (R.27.104134) unless a prefix is given, then PREFIX-1, PREFIX-2 and so on.
- */
+/** Point Dropper pane for dropping points by click or typed position. */
 public final class PointDropperPane {
 
     private static final DateTimeFormatter NAME_TIME = DateTimeFormatter.ofPattern("dd.HHmmss", Locale.ROOT)
@@ -74,7 +70,7 @@ public final class PointDropperPane {
                 return false;
             }
 
-            // the Icon column holds the symbol itself, as TAKX's list does
+            // Icon column shows the symbol.
             @Override
             public Class<?> getColumnClass(int c) {
                 return c == 0 ? Icon.class : String.class;
@@ -84,7 +80,7 @@ public final class PointDropperPane {
         JTable recent = new JTable(recentModel);
         recent.setFillsViewportHeight(true);
 
-        // names the next point: TAK-style time stamp, or the user's prefix with a running index
+        // Names the next point by time stamp or by prefix and index.
         java.util.function.Function<Affiliation, String> nextName = a -> {
             String p = prefix.getText().trim();
             if (p.isEmpty()) {
@@ -95,7 +91,7 @@ public final class PointDropperPane {
             index.setText(Integer.toString(i + step));
             return p + "-" + i;
         };
-        // places one point, shares it, and lists it under Recently Added
+        // Places a point and lists it under Recently Added.
         java.util.function.BiConsumer<Affiliation, GeoPoint> place = (a, p) -> {
             MapItem item = drop(app, a, nextName.apply(a), unitType.getSelectedIndex(), p);
             recentUids.add(0, item.uid());
@@ -106,7 +102,7 @@ public final class PointDropperPane {
         Affiliation[] order = {Affiliation.UNKNOWN, Affiliation.FRIEND, Affiliation.NEUTRAL, Affiliation.HOSTILE};
         JPanel palette = new JPanel(new GridLayout(1, 5, 4, 0));
         palette.setOpaque(false);
-        // keeps the focused globe armed while an icon is selected, so each click drops another point
+        // Keeps the globe armed while an icon is selected.
         Runnable[] arm = new Runnable[1];
         arm[0] = () -> {
             GlobePane g = app.activeGlobe();
@@ -171,7 +167,6 @@ public final class PointDropperPane {
         JPanel locBody = PaneKit.column();
         JLabel help = new JLabel(Icons.get("help", 16));
         help.setToolTipText("Examples: 38.8895 -77.0353 | 38 53.37N 77 2.12W | 18S UJ 23487 06483");
-        // plain one-line label: a wrapping html hint gets clipped once the row narrows it
         JLabel formats = new JLabel("Location may be formatted as decimal degrees, DM, DMS, or MGRS.");
         formats.setForeground(sa.app.ui.Theme.palette().textDim());
         formats.setFont(formats.getFont().deriveFont(11f));
@@ -200,7 +195,7 @@ public final class PointDropperPane {
         stack.add(new PaneKit.Section("Location", locBody));
         stack.add(new PaneKit.Section("Recently Added", recentBody));
 
-        // closing the pane stops dropping, so a later globe click does not place a stray point
+        // Closing the pane stops dropping.
         app.docks.addListener((id, open) -> {
             if ("pointdropper".equals(id) && !open) {
                 choice[0] = null;
@@ -213,10 +208,7 @@ public final class PointDropperPane {
         return stack.scroller();
     }
 
-    /**
-     * Places a point of one affiliation on the map. Like TAKX and ATAK it stays on this machine until the
-     * user sends it with Send as CoT from its radial menu.
-     */
+    /** Places a point on the map without sending it. */
     public static MapItem drop(AppContext app, Affiliation a, String name, int unitType, GeoPoint p) {
         String dimension = switch (unitType) {
             case 1 -> "A";
@@ -233,7 +225,7 @@ public final class PointDropperPane {
         return item;
     }
 
-    /** Drops a ground point named the TAK way; used by Go To Location's marker palette and shot mode. */
+    /** Drops a ground point with a TAK-style name. */
     public static void drop(AppContext app, Affiliation a, String unusedPrefix, GeoPoint p) {
         drop(app, a, letter(a) + "." + NAME_TIME.format(Instant.now()), 0, p);
     }
@@ -264,7 +256,7 @@ public final class PointDropperPane {
         };
     }
 
-    // the affiliation frame on each palette button, the same shape as the symbol on the globe
+    // Affiliation frame icon for a palette button.
     private record Swatch(Affiliation a, int size) implements Icon {
         @Override
         public void paintIcon(Component c, Graphics g0, int x, int y) {

@@ -22,7 +22,7 @@ import sa.core.cot.CotBuilders;
 import sa.core.cot.CotXml;
 import sa.core.geo.Geodesy;
 
-/** Details of the selected item, and its raw CoT for anyone checking interoperability. */
+/** Details and raw CoT of the selected item. */
 public final class PropertiesPane {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss'Z'", Locale.ROOT)
@@ -57,7 +57,7 @@ public final class PropertiesPane {
             grid.removeAll();
             MapItem item = app.store.selected().orElse(null);
             if (item == null) {
-                // TAKX's empty state: a warning sign and "Nothing Selected"
+                // Empty state.
                 JLabel none = new JLabel("Nothing Selected", sa.app.ui.Icons.get("warning", 16), JLabel.LEFT);
                 none.setFont(none.getFont().deriveFont(java.awt.Font.BOLD));
                 grid.add(none);

@@ -27,10 +27,7 @@ import sa.app.ui.Palette;
 import sa.app.ui.PaneKit;
 import sa.app.ui.Theme;
 
-/**
- * The Settings pane, docked as in TAKX: a list of preference pages, each opening in place with a
- * back arrow. Changes save as soon as Save is pressed on a page.
- */
+/** Settings pane with a list of preference pages. */
 public final class SettingsPane {
 
     private record Page(String title, String blurb, String icon, JComponent body) {
@@ -82,7 +79,7 @@ public final class SettingsPane {
         return PaneKit.pane(top, deck);
     }
 
-    // one line of the page list: icon, bold title and a one-line description, as TAKX lists them
+    // One row of the page list.
     private static JComponent entry(Page p, Runnable open) {
         JPanel row = new JPanel(new BorderLayout(8, 0));
         row.setOpaque(false);
@@ -126,7 +123,7 @@ public final class SettingsPane {
         return form(new String[] {"Callsign", "Team", "Role", ""}, callsign, team, role, PaneKit.row(save, saved));
     }
 
-    // TAKX's look is the only theme; this page holds the coordinate display, which the status bar also sets
+    // Display page with the coordinate format.
     private static JComponent displayPreferences(AppContext app) {
         Settings s = app.settings;
         JComboBox<String> format = new JComboBox<>(java.util.Arrays.stream(sa.core.coord.CoordFormat.values())
@@ -192,7 +189,7 @@ public final class SettingsPane {
         return PaneKit.pane(null, PaneKit.hint(PaneKit.LATER));
     }
 
-    // label-and-field grid used by every preference page
+    // Label and field grid for preference pages.
     private static JComponent form(String[] labels, JComponent... fields) {
         JPanel f = new JPanel(new GridBagLayout());
         f.setOpaque(false);

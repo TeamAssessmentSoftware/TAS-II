@@ -16,7 +16,7 @@ import sa.core.cot.TakRoutes;
 import sa.core.cot.XmlElement;
 import sa.core.geo.GeoPoint;
 
-/** A saved project gives back what was kept, as it was, and nothing that should not outlive a run. */
+/** Tests that projects round trip what they keep and drop the rest. */
 class ProjectTest {
 
     private static final Instant NOW = Instant.parse("2026-11-28T12:00:00Z");
@@ -27,7 +27,7 @@ class ProjectTest {
         return new CotBuilders.Identity(uid, callsign, "Cyan", "Team Member", "pc", "linux", "TAS II", "0.1");
     }
 
-    // a received marker its sender did not mark archive: dropped from projects, as ATAK drops it
+    // Received marker without archive, which projects drop.
     private static CotEvent withoutArchive(CotEvent e) {
         List<XmlElement> d = e.detail().children().stream().filter(x -> !x.name().equals("archive")).toList();
         return e.withDetail(new XmlElement("detail", Map.of(), d, ""));
@@ -66,7 +66,7 @@ class ProjectTest {
                 assertThat(m1.origin()).isEqualTo(MapItem.Origin.MINE);
                 assertThat(m1.remarks()).isEqualTo("dug in");
                 assertThat(m1.position().latitude()).isEqualTo(38.9);
-                // marked mine in the file but created by someone else: loads as a file item
+                // Someone else's item marked mine loads as a file item.
                 assertThat(back.items().stream().filter(i -> i.uid().equals("m-2")).findFirst().orElseThrow().origin())
                     .isEqualTo(MapItem.Origin.FILE);
                 assertThat(back.items().stream().filter(i -> i.uid().equals("route-1")).findFirst().orElseThrow()

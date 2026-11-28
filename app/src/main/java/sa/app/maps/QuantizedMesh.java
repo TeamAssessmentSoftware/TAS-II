@@ -7,13 +7,10 @@ import java.util.Comparator;
 import java.util.List;
 import sa.core.geo.Ecef;
 
-/**
- * Builds one terrain tile in Cesium's quantized-mesh format from heights on a grid. TerrainServer sends these
- * to Cesium Native, so the globe has 3D terrain without a Cesium ion key.
- */
+/** Encodes terrain tiles in Cesium's quantized-mesh format. */
 final class QuantizedMesh {
 
-    /** Height in metres at a latitude and longitude, or NaN where it is not known. */
+    /** Height in metres at a point, or NaN when unknown. */
     interface Heights {
         double at(double lat, double lon);
     }
@@ -25,7 +22,7 @@ final class QuantizedMesh {
     private QuantizedMesh() {
     }
 
-    /** A tile covering the given box, sampled on an n by n grid. Unknown heights count as sea level. */
+    /** Encodes a tile for a box sampled on an n by n grid. */
     static byte[] encode(double west, double south, double east, double north, int n, Heights heights) {
         int count = n * n;
         double[] h = new double[count];
@@ -41,13 +38,12 @@ final class QuantizedMesh {
                 max = Math.max(max, v);
             }
         }
-        // a flat tile still needs a height range to quantize into
+        // Flat tiles still need a height range.
         if (max - min < 0.01) {
             max = min + 0.01;
         }
 
-        // two triangles per grid cell, then vertices numbered in the order they are first used, which the
-        // format's index encoding needs
+        // Two triangles per cell, with vertices numbered in first-use order.
         int[] tri = new int[(n - 1) * (n - 1) * 6];
         int k = 0;
         for (int j = 0; j < n - 1; j++) {
@@ -93,7 +89,7 @@ final class QuantizedMesh {
         out.putDouble(centre[0]).putDouble(centre[1]).putDouble(centre[2]).putDouble(radius);
         out.putDouble(horizon[0]).putDouble(horizon[1]).putDouble(horizon[2]);
 
-        // vertices: u, v and height each as zig-zag deltas from the one before
+        // Vertex u, v and height as zig-zag deltas.
         out.putInt(count);
         int[] u = new int[count];
         int[] v = new int[count];
@@ -128,7 +124,7 @@ final class QuantizedMesh {
             }
         }
 
-        // the four edges, each in order along the edge, for the skirts Cesium hangs under tile seams
+        // Edge vertex lists for the skirts.
         putEdge(out, n, number, wide, (i, j) -> i == 0, Comparator.comparingInt(g -> g / n));
         putEdge(out, n, number, wide, (i, j) -> j == 0, Comparator.comparingInt(g -> g % n));
         putEdge(out, n, number, wide, (i, j) -> i == n - 1, Comparator.comparingInt(g -> g / n));
@@ -162,8 +158,7 @@ final class QuantizedMesh {
         }
     }
 
-    // The point, in ellipsoid-scaled space, beyond which the whole tile is hidden behind the Earth: the
-    // largest such distance along the centre's direction over all vertices, as Cesium's occluder computes it
+    // Horizon occlusion point, as Cesium computes it.
     private static double[] horizonPoint(double[] centre, double[][] points) {
         double[] dir = unit(new double[] {centre[0] / A, centre[1] / A, centre[2] / B});
         double best = 0;

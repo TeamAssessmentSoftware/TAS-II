@@ -48,7 +48,7 @@ public final class ConnectionsPane {
         JPanel servers = PaneKit.column();
         stack.add(new PaneKit.Section("TAK Servers", servers));
         stack.add(new PaneKit.Section("Add a TAK Server", serverForm(app)));
-        // other clients reach us on UDP 6969 and 17012 and TCP 4242-4251; this opens them if a firewall blocks them
+        // Opens the mesh and direct ports in the firewall.
         stack.add(new PaneKit.Section("Firewall", PaneKit.row(PaneKit.command("Open Firewall Ports", "lock_open",
             () -> sa.app.comms.FirewallSetup.openNow(app::notify)))));
 
@@ -82,7 +82,7 @@ public final class ConnectionsPane {
         return stack.scroller();
     }
 
-    /** Writes the servers in use to settings so they come back at the next start; passwords are never saved. */
+    /** Saves the servers in use, without passwords. */
     static void save(AppContext app) {
         StringBuilder sb = new StringBuilder();
         for (TakServerConnection c : app.comms.servers().values()) {
@@ -99,7 +99,7 @@ public final class ConnectionsPane {
         java.util.List<String[]> out = new java.util.ArrayList<>();
         for (String line : app.settings.get(Settings.SERVERS, "").split("\n")) {
             String[] f = line.split("\t", -1);
-            // servers saved before the name check have six fields; they keep it on
+            // Older entries have six fields and keep the name check on.
             if ((f.length == 6 || f.length == 7) && !f[1].isBlank()) {
                 out.add(f);
             }
@@ -107,10 +107,7 @@ public final class ConnectionsPane {
         return out;
     }
 
-    /**
-     * Reconnects saved plain TCP servers at start; a TLS server needs its certificate passwords, so it waits in
-     * the Add a TAK Server form with everything else filled in.
-     */
+    /** Reconnects saved plain TCP servers and fills in the form for TLS ones. */
     public static void restore(AppContext app) {
         for (String[] f : saved(app)) {
             if (!Boolean.parseBoolean(f[3])) {
@@ -118,7 +115,7 @@ public final class ConnectionsPane {
                     app.comms.addServer(new TakServerConnection.Config(f[0], f[1], Integer.parseInt(f[2]), false,
                         null, null, null, null));
                 } catch (IllegalArgumentException e) {
-                    // a hand-edited line that no longer makes sense is skipped; the rest still connect
+                    // Skip a broken entry.
                 }
             }
         }
@@ -149,7 +146,7 @@ public final class ConnectionsPane {
         checkName.setToolTipText("Turn off only for a server you reach by an address its certificate does not name. "
             + "It needs the server's own trust store; without one the name is always checked.");
         tls.addActionListener(e -> port.setValue(tls.isSelected() ? 8089 : 8087));
-        // a saved TLS server comes back here with only its passwords left to type
+        // Prefill the form with a saved TLS server.
         saved(app).stream().filter(s -> Boolean.parseBoolean(s[3])
                 && !app.comms.servers().containsKey(s[0])).findFirst().ifPresent(s -> {
             name.setText(s[0]);

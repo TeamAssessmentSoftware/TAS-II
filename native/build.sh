@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Builds Cesium Native (once) and the sa_cesium shim into native/build/out.
-# First run takes about an hour on four cores; later runs take a minute.
+# Builds Cesium Native once, then the shim.
 set -euo pipefail
 
 CESIUM_VERSION="v0.66.0"
 HERE="$(cd "$(dirname "$0")" && pwd)"
-# build-portable.sh points this elsewhere so the container build never mixes with the host one
+# The portable build overrides this folder.
 BUILD="${SA_NATIVE_BUILD:-$HERE/build}"
 DEPS="${TAS2_DEPS:-$HOME/.cache/tas2-deps}"
 SRC="$DEPS/src/cesium-native-$CESIUM_VERSION"
@@ -25,7 +24,7 @@ if [ ! -f "$PREFIX/share/cesium-native/cmake/cesium-nativeConfig.cmake" ]; then
     cmake --install "$SRC/build"
 fi
 
-# the shim builds with the same vcpkg tree Cesium Native used
+# Use the same vcpkg tree as Cesium Native.
 CACHE="$SRC/build/CMakeCache.txt"
 TOOLCHAIN="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' "$CACHE")"
 INSTALLED="$(sed -n 's/^VCPKG_INSTALLED_DIR:PATH=//p' "$CACHE")"

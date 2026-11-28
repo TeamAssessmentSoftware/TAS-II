@@ -36,7 +36,7 @@ public final class Ups {
         double dy = c.northing() - FALSE_ORIGIN;
         double rho = Math.hypot(dx, dy);
         double t = rho / C;
-        // conformal latitude first, then iterate to geodetic
+        // Conformal latitude first, then iterate to geodetic.
         double phi = Math.PI / 2 - 2 * Math.atan(t);
         for (int i = 0; i < 20; i++) {
             double sinPhi = Math.sin(phi);

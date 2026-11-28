@@ -5,10 +5,7 @@ import org.lwjgl.opengl.GL;
 import org.lwjgl.opengl.GL11C;
 import org.lwjgl.system.Configuration;
 
-/**
- * An OpenGL 4.1 core context with no window, current on the thread that made it.
- * Drawing goes into framebuffers the renderer owns.
- */
+/** Windowless OpenGL 4.1 core context, current on the thread that made it. */
 public interface GlContext extends AutoCloseable {
 
     @Override
@@ -17,7 +14,7 @@ public interface GlContext extends AutoCloseable {
     String describe();
 
     static GlContext createOffscreen() {
-        // we choose the function provider ourselves, per platform
+        // Function provider is chosen per platform.
         Configuration.OPENGL_EXPLICIT_INIT.set(true);
         String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
         GlContext ctx;

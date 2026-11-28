@@ -1,7 +1,4 @@
-# Package layout for the .deb, .rpm and pacman builds; packaging/linux/build.sh fills in VERSION, IMAGE
-# and the paths of the icon and menu entry before handing it to nfpm.
-# Dependencies are the X11, font and OpenGL libraries the bundled Java runtime and LWJGL load;
-# rpm names them by library so the same package resolves on Fedora, RHEL and openSUSE alike.
+# Package layout for the deb, rpm and pacman builds.
 name: tas-ii
 arch: amd64
 platform: linux
@@ -25,11 +22,11 @@ contents:
     dst: /usr/share/applications/tas-ii.desktop
   - src: tas-ii.png
     dst: /usr/share/icons/hicolor/256x256/apps/tas-ii.png
-  # firewalld reads services from here; the install script adds it to the default zone
+  # firewalld service definition.
   - src: ${IMAGE}/lib/firewalld-tas-ii.xml
     dst: /usr/lib/firewalld/services/tas-ii.xml
 
-# open TAS II's ports in UFW or firewalld on install, close them on removal (not on upgrade)
+# Opens the firewall ports on install and closes them on removal.
 scripts:
   postinstall: ${HERE}/postinstall.sh
   postremove: ${HERE}/postremove.sh
@@ -48,10 +45,10 @@ overrides:
       - libfontconfig1
       - libegl1
       - libgl1
-      # Mesa's EGL and software renderer, so the globe also draws in VMs and on machines without a usable GPU
+      # Mesa EGL and software rendering for VMs.
       - libegl-mesa0
       - libgl1-mesa-dri
-      # map tiles come over HTTPS; minimal installs lack the CA bundle
+      # CA certificates for HTTPS tiles.
       - ca-certificates
   rpm:
     depends:
@@ -66,11 +63,10 @@ overrides:
       - libfontconfig.so.1()(64bit)
       - libEGL.so.1()(64bit)
       - libGL.so.1()(64bit)
-      # Mesa's EGL (mesa-libEGL, Mesa-libEGL1) and its DRI drivers, which hold the software renderer for VMs;
-      # RHEL 8's mesa-libEGL does not pull the drivers in, so name them for Fedora/RHEL, openSUSE and Mageia
+      # Mesa EGL and DRI drivers for Fedora, RHEL, openSUSE and Mageia.
       - libEGL_mesa.so.0()(64bit)
       - (mesa-dri-drivers or Mesa-dri or lib64dri-drivers)
-      # Java's font manager needs at least one font; Fedora, RHEL and openSUSE all provide font(dejavusans)
+      # Java needs at least one font.
       - font(dejavusans)
       - ca-certificates
   archlinux:

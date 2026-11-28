@@ -24,15 +24,10 @@ import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import sa.core.geo.GeoPoint;
 
-/**
- * Reads and writes KML and KMZ, the files Maps ▸ KML/KMZ Import and Export and drag and drop on a globe
- * use. Reading keeps what a TAK map shows: each Placemark's name, description and folder, its points,
- * lines and polygon outlines (MultiGeometry split into parts), and the line, fill and icon colours its
- * style gives. Colours come out as ARGB; KML writes them aabbggrr.
- */
+/** Reads and writes KML and KMZ. */
 public final class Kml {
 
-    // a KMZ may not unpack to more than this, so a crafted archive cannot fill the memory
+    // Unpacked size limit for a KMZ.
     static final long MAX_KML_BYTES = 64L * 1024 * 1024;
     private static final int MAX_DEPTH = 64;
     private static final XMLInputFactory FACTORY = XMLInputFactory.newFactory();
@@ -46,12 +41,12 @@ public final class Kml {
 
     public enum Geometry { POINT, LINE, POLYGON }
 
-    /** Colours as ARGB, null where the style says nothing; {@code fill} false means an outline-only polygon. */
+    /** Style colours as ARGB, null where unset. */
     public record Style(Integer lineArgb, Float lineWidth, Integer fillArgb, boolean fill, Integer iconArgb) {
         static final Style NONE = new Style(null, null, null, true, null);
     }
 
-    /** One drawable part of a Placemark: a point, a line or a polygon's outer ring. */
+    /** One drawable part of a Placemark. */
     public record Feature(String name, String description, String folder, Geometry geometry, List<GeoPoint> points,
                           Style style) {
         public Feature {
@@ -62,7 +57,7 @@ public final class Kml {
     private Kml() {
     }
 
-    /** Reads a .kml or .kmz file; a KMZ is recognised by its zip header whatever it is called. */
+    /** Reads a KML or KMZ file, detecting KMZ by its zip header. */
     public static List<Feature> read(Path file) throws IOException {
         byte[] bytes = Files.readAllBytes(file);
         if (bytes.length > 1 && bytes[0] == 'P' && bytes[1] == 'K') {
@@ -95,7 +90,7 @@ public final class Kml {
         return out;
     }
 
-    // the KML inside a KMZ: doc.kml if there is one, else the first .kml entry, as Google Earth reads it
+    // Picks doc.kml from a KMZ, or else the first KML entry.
     private static byte[] kmlFromKmz(byte[] kmz) throws IOException {
         byte[] first = null;
         try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(kmz))) {
@@ -131,7 +126,7 @@ public final class Kml {
         return out.toByteArray();
     }
 
-    // a small element tree by local name, so KML 2.0, 2.1, 2.2 and files without a namespace all read alike
+    // Element tree by local name so every KML version reads alike.
     private record Node(String name, Map<String, String> attrs, List<Node> children, StringBuilder text) {
         Node child(String n) {
             for (Node c : children) {
@@ -204,7 +199,7 @@ public final class Kml {
             try {
                 width = Float.parseFloat(line.childText("width"));
             } catch (NumberFormatException e) {
-                // a width that is not a number leaves the default
+                // Keep the default width when it is not a number.
             }
         }
         boolean fill = poly == null || !"0".equals(poly.childText("fill"));
@@ -213,7 +208,7 @@ public final class Kml {
             icon == null ? null : color(icon.childText("color")));
     }
 
-    /** KML's aabbggrr hex as ARGB, or null when absent or not a colour. */
+    /** Converts a KML colour to ARGB, or null. */
     static Integer color(String abgr) {
         if (abgr == null || abgr.length() != 8) {
             return null;
@@ -266,7 +261,7 @@ public final class Kml {
         geometries(p, name, description, folder, style, out);
     }
 
-    // an inline Style overrides the shared one only where it says something
+    // Inline style values override the shared style.
     private static Style merge(Style base, Style over) {
         return new Style(over.lineArgb() != null ? over.lineArgb() : base.lineArgb(),
             over.lineWidth() != null ? over.lineWidth() : base.lineWidth(),
@@ -304,7 +299,7 @@ public final class Kml {
         }
     }
 
-    // "lon,lat[,alt]" tuples separated by white space; a broken tuple is skipped, the rest still count
+    // Reads coordinate tuples, skipping broken ones.
     private static List<GeoPoint> coords(Node geometry) {
         String text = geometry.childText("coordinates");
         List<GeoPoint> out = new ArrayList<>();
@@ -324,7 +319,7 @@ public final class Kml {
                     out.add(new GeoPoint(lat, lon, alt));
                 }
             } catch (NumberFormatException e) {
-                // as above: one bad tuple does not lose the shape
+                // Skip a bad tuple.
             }
         }
         return out;
@@ -399,7 +394,7 @@ public final class Kml {
         return sb.append("</Document>\n</kml>\n").toString();
     }
 
-    /** KMZ: the same KML zipped as doc.kml, which Google Earth and every TAK client open. */
+    /** Writes the same KML zipped as doc.kml. */
     public static byte[] writeKmz(String documentName, List<Feature> features) throws IOException {
         ByteArrayOutputStream bytes = new ByteArrayOutputStream();
         try (ZipOutputStream zip = new ZipOutputStream(bytes)) {

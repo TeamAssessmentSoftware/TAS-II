@@ -13,7 +13,7 @@ import org.w3c.dom.NodeList;
 import sa.core.geo.GeoPoint;
 import sa.core.gpx.Gpx;
 
-/** Route CoT survives our writer and reader, and the GPX export holds the same points when the JDK reads it. */
+/** Tests route CoT round trips and GPX export. */
 class TakRoutesTest {
 
     private static final CotBuilders.Identity ME = new CotBuilders.Identity("TAS2-test", "TEST", "Cyan", "Team Member",
@@ -29,7 +29,7 @@ class TakRoutesTest {
             new TakRoutes.Point("p3", true, "CP2", GeoPoint.of(38.8977, -77.0365))), 0xFFFF7700, 3f, plan);
     }
 
-    // ATAK CIV 5.6 re-sent our Route 1 over TCP after receiving it (atak56/README.md)
+    // Route 1 as ATAK 5.6 sent it back.
     private static TakRoutes.Route atakRoute() throws Exception {
         try (var in = TakRoutesTest.class.getResourceAsStream("/atak56/route.xml")) {
             return TakRoutes.read(CotXml.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8))).orElseThrow();
@@ -39,13 +39,13 @@ class TakRoutesTest {
     @Test
     void atakRouteReadsAsAtakShowedIt() throws Exception {
         TakRoutes.Route r = atakRoute();
-        // ATAK listed it as Route 1 and labelled its points Route 1 SP, CP1, CP2 and VDO
+        // Names as ATAK listed them.
         assertThat(r.name()).isEqualTo("Route 1");
         assertThat(r.points()).extracting(TakRoutes.Point::name).containsExactly("Route 1 SP", "CP1", "CP2", "VDO");
         assertThat(r.points()).allMatch(TakRoutes.Point::checkpoint);
         assertThat(r.plan()).isEqualTo(TakRoutes.Plan.DEFAULT);
         assertThat(r.colorArgb()).isEqualTo(0xFFFFFFFF);
-        // ATAK sends routes at 0,0; the line starts at its first link
+        // The line starts at the first link, not the event point.
         assertThat(r.points().get(0).at().latitude()).isEqualTo(38.8921874);
         assertThat(r.points().get(0).at().longitude()).isEqualTo(-77.0537951);
     }
@@ -64,7 +64,7 @@ class TakRoutesTest {
         assertThat(e.type()).isEqualTo("b-m-r");
         TakRoutes.Route back = TakRoutes.read(e).orElseThrow();
         assertThat(back).isEqualTo(r);
-        // the creator's own link is not a route point
+        // The creator link is not a route point.
         assertThat(back.points()).hasSize(3);
     }
 

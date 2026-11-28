@@ -5,10 +5,7 @@ import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.Locale;
 
-/**
- * Fills {date} and {datetime} in live layer URLs. The time steps back two refresh periods so the
- * product is published by the time it is asked for, and is rounded down so tiles cache cleanly.
- */
+/** Fills date tokens in live layer URLs. */
 public final class TimeTokens {
 
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd", Locale.ROOT)
@@ -26,7 +23,7 @@ public final class TimeTokens {
         long step = Math.max(60, refreshSeconds);
         long t = now.getEpochSecond() - 2 * step;
         Instant at = Instant.ofEpochSecond(t - Math.floorMod(t, step));
-        // a daily product is named for yesterday until today's is complete
+        // Daily products use yesterday's date.
         Instant day = refreshSeconds >= 86_400 ? now.minusSeconds(86_400) : at;
         return url.replace("{datetime}", DATETIME.format(at)).replace("{date}", DATE.format(day));
     }

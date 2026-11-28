@@ -120,7 +120,7 @@ class StreamDecoderTest {
         assertThat(received).contains("SERVER-SIDE");
     }
 
-    // speaks just enough of the server side of the TAK protocol negotiation
+    // Minimal server side of the protocol negotiation.
     private static void serve(ServerSocket server, CountDownLatch gotOurSa) {
         try (Socket s = server.accept()) {
             OutputStream out = s.getOutputStream();
@@ -148,7 +148,7 @@ class StreamDecoderTest {
                 }
             }
         } catch (IOException ignored) {
-            // client closed
+            // Client closed.
         }
     }
 }

@@ -18,11 +18,7 @@ import org.slf4j.LoggerFactory;
 import sa.app.keychain.KeyFile;
 import sa.app.keychain.Keychain;
 
-/**
- * User settings in one properties file, written atomically and readable by its owner only. Map service keys
- * ("keys." names) never go in it: they live in the system keychain, read with {@link #key} and saved with
- * {@link #setKey}.
- */
+/** User settings in a private properties file, with map keys kept in the keychain. */
 public final class Settings {
 
     private static final Logger LOG = LoggerFactory.getLogger(Settings.class);
@@ -34,7 +30,7 @@ public final class Settings {
     public static final String THEME = "ui.theme";
     public static final String COORD_FORMAT = "ui.coordFormat";
     public static final String MESH_ENABLED = "net.mesh";
-    /** Saved TAK Servers, one per line: name, address, port, tls, certificate, trust store (no passwords). */
+    /** Saved TAK Servers, one per line. */
     public static final String SERVERS = "net.servers";
     public static final String GOOGLE_KEY = "keys.google";
     public static final String BING_KEY = "keys.bing";
@@ -43,12 +39,11 @@ public final class Settings {
     private final Path file;
     private final Properties props = new Properties();
     private final Keychain keys;
-    // keys read this run, so the keychain is asked once per key; separate from the settings lock, so a
-    // keychain waiting on an unlock prompt holds up nothing else
+    // Keys read this run, guarded by their own lock.
     private final Map<String, String> keyCache = new HashMap<>();
     private final Object keyLock = new Object();
 
-    /** Settings in {@code file}, with keys in a key file beside it; tests use this one. */
+    /** Settings in a file, with keys in a key file beside it. */
     public Settings(Path file) {
         this(file, Keychain.file(file.resolveSibling("keys.json")));
     }
@@ -60,12 +55,12 @@ public final class Settings {
             try (InputStream in = Files.newInputStream(file)) {
                 props.load(in);
             } catch (IOException e) {
-                // a damaged file must not stop the app; keep a copy so nothing is lost
+                // Keeps a copy of a damaged file and starts fresh.
                 LOG.warn("settings file unreadable, starting fresh: {}", e.getMessage());
                 try {
                     Files.copy(file, file.resolveSibling(file.getFileName() + ".bad"), StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException ignored) {
-                    // best effort only
+                    // Best effort.
                 }
             }
         }
@@ -80,8 +75,7 @@ public final class Settings {
 
     public static Settings load() {
         Path dir = Product.dataDir();
-        // a data folder given with -Dsa.data (tests, a second profile) keeps its keys with it, out of the
-        // user's own keychain
+        // A custom data folder keeps its keys in its own key file.
         Optional<Keychain> system = Product.customDataDir() ? Optional.empty() : Keychain.system(Product.NAME);
         return new Settings(dir.resolve("settings.properties"),
             system.orElseGet(() -> Keychain.file(dir.resolve("keys.json"))));
@@ -92,10 +86,7 @@ public final class Settings {
         return name.startsWith("keys.");
     }
 
-    /**
-     * A map service key, or "" when none is saved. A key the keychain cannot give (locked, prompt dismissed)
-     * reads as "" for the rest of the run and stays saved, since an unchanged "" never removes it.
-     */
+    /** Returns a map service key, or an empty string when none is saved or the keychain cannot be read. */
     public String key(String name) {
         requireKey(name);
         synchronized (keyLock) {
@@ -113,10 +104,7 @@ public final class Settings {
         }
     }
 
-    /**
-     * Saves a map service key in the keychain; an empty key removes it, and an unchanged one is not written.
-     * Fails with the keychain's reason, for the Settings form to show.
-     */
+    /** Saves a map service key in the keychain, removing it when empty. */
     public void setKey(String name, String value) {
         requireKey(name);
         String v = value == null ? "" : value.strip();
@@ -137,7 +125,7 @@ public final class Settings {
         }
     }
 
-    /** Where keys are kept, for the hint beside the key fields. */
+    /** Describes where keys are kept. */
     public String keysWhere() {
         return keys.where();
     }
@@ -148,8 +136,7 @@ public final class Settings {
         }
     }
 
-    // Keys that earlier versions wrote into this file, or into the key file while there was no keychain, move
-    // into the keychain. Each leaves its old place only once the keychain holds it, and works this run either way.
+    // Moves keys from older settings and key files into the keychain.
     private void moveKeys(KeyFile keyFile) {
         boolean changed = false;
         for (String name : List.copyOf(props.stringPropertyNames())) {
@@ -229,7 +216,7 @@ public final class Settings {
         try {
             Files.setPosixFilePermissions(p, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
         } catch (UnsupportedOperationException | IOException ignored) {
-            // Windows keeps the file under the user's profile, which is private already
+            // Windows profiles are already private.
         }
     }
 }

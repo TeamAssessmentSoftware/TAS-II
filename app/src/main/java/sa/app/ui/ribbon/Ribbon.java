@@ -33,10 +33,7 @@ import sa.app.ui.Icons;
 import sa.app.ui.Palette;
 import sa.app.ui.Theme;
 
-/**
- * The TAKX-style ribbon: a row of tab names over a row of icon-and-label buttons for the selected tab.
- * Buttons that open panes are toggles and stay lit while the pane is open.
- */
+/** Ribbon of tabs and buttons along the top of the window. */
 public final class Ribbon extends JPanel {
 
     private static final int ICON = 30;
@@ -78,7 +75,7 @@ public final class Ribbon extends JPanel {
             rows.put(name, row);
             JScrollPane scroll = new JScrollPane(row, ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,
                 ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED) {
-                // room for the scrollbar under the buttons while it shows, so it never covers their names
+                // Leaves room for the scrollbar under the buttons.
                 @Override
                 public Dimension getPreferredSize() {
                     javax.swing.JScrollBar b = getHorizontalScrollBar();
@@ -87,14 +84,14 @@ public final class Ribbon extends JPanel {
                 }
             };
             scroll.setBorder(null);
-            // a bar thick enough to grab, with a thumb that stands out and brightens under the pointer
+            // Thicker scrollbar with a visible thumb.
             javax.swing.JScrollBar bar = scroll.getHorizontalScrollBar();
             bar.setPreferredSize(new Dimension(0, 12));
             bar.putClientProperty("FlatLaf.style", "width: 12; thumbArc: 999; thumbInsets: 2,2,2,2;"
                 + " thumb: #8a8a8a; hoverThumbColor: #b0b0b0; pressedThumbColor: #d0d0d0; track: #262626");
-            // the wheel moves the ribbon about one button per notch instead of a few pixels
+            // About one button per wheel notch.
             bar.setUnitIncrement(30);
-            // the bar comes and goes with the window's width; the ribbon grows and shrinks with it
+            // Resizes the ribbon when the scrollbar appears or hides.
             bar.addComponentListener(new java.awt.event.ComponentAdapter() {
                 @Override
                 public void componentShown(java.awt.event.ComponentEvent e) {
@@ -156,7 +153,7 @@ public final class Ribbon extends JPanel {
             return this;
         }
 
-        /** A toggle; the action receives the new state. */
+        /** Adds a toggle button that passes its new state to the action. */
         public Tab toggle(String id, String label, String icon, String tip, Consumer<Boolean> action) {
             JToggleButton b = new JToggleButton();
             style(b, label, icon, tip);
@@ -165,7 +162,7 @@ public final class Ribbon extends JPanel {
             return this;
         }
 
-        /** A button whose label runs the main action and whose arrow opens a menu. */
+        /** Adds a split button with a main action and a menu arrow. */
         public Tab split(String id, String label, String icon, String tip, Runnable action, Supplier<JPopupMenu> menu) {
             JButton b = new JButton();
             style(b, label, icon, tip);
@@ -186,7 +183,7 @@ public final class Ribbon extends JPanel {
             return this;
         }
 
-        /** A button that only opens a menu; both halves open it. */
+        /** Adds a button that opens a menu. */
         public Tab menu(String id, String label, String icon, String tip, Supplier<JPopupMenu> menu) {
             split(id, label, icon, tip, () -> { }, menu);
             List<AbstractButton> list = byId.get(id);
@@ -263,7 +260,7 @@ public final class Ribbon extends JPanel {
             boolean on = name.equals(selected);
             setForeground(p.text());
             if (on) {
-                // TAKX marks the open tab with a lighter bar under its name
+                // Lighter bar under the open tab.
                 g.setColor(p.line().brighter());
                 g.fillRect(0, getHeight() - 2, getWidth(), 2);
             }

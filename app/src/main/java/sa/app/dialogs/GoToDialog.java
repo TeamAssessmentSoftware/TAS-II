@@ -26,10 +26,7 @@ import sa.core.coord.CoordParser;
 import sa.core.cot.Affiliation;
 import sa.core.geo.GeoPoint;
 
-/**
- * Go To Location, as TAKX's: type a position in decimal degrees, DM, DMS, UTM or MGRS and the focused
- * globe flies there. Picking a marker in the palette also drops that kind of point at the spot.
- */
+/** Go To Location dialog that flies the focused globe to a typed position. */
 public final class GoToDialog {
 
     private GoToDialog() {
@@ -43,7 +40,7 @@ public final class GoToDialog {
         JLabel error = new JLabel(" ");
         error.setForeground(Theme.palette().alert());
 
-        // the marker palette: none, then the four affiliation frames
+        // Marker picked in the palette, or null for none.
         Affiliation[] marker = {null};
         ButtonGroup group = new ButtonGroup();
         JPanel palette = PaneKit.row();
@@ -96,7 +93,7 @@ public final class GoToDialog {
         d.setVisible(true);
     }
 
-    // small affiliation frame drawn on each palette button
+    // Affiliation frame icon for a palette button.
     private record Swatch(Affiliation a) implements Icon {
         @Override
         public void paintIcon(Component c, Graphics g0, int x, int y) {

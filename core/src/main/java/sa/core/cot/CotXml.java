@@ -18,12 +18,12 @@ import javax.xml.stream.XMLStreamConstants;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 
-/** Reads and writes CoT XML. DTDs and external entities are refused, since this parses network input. */
+/** Reads and writes CoT XML with DTDs and external entities refused. */
 public final class CotXml {
 
     public static final String HEADER = "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>";
 
-    // millisecond precision with a Z, the form every TAK client writes
+    // Millisecond precision in UTC.
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'")
         .withZone(java.time.ZoneOffset.UTC);
 
@@ -48,7 +48,7 @@ public final class CotXml {
                 r = FACTORY.createXMLStreamReader(new StringReader(xml));
             }
             while (r.hasNext() && r.next() != XMLStreamConstants.START_ELEMENT) {
-                // skip prolog
+                // Skip the prolog.
             }
             if (!r.isStartElement() || !"event".equals(r.getLocalName())) {
                 throw new CotFormatException("root element is not <event>");
@@ -94,13 +94,13 @@ public final class CotXml {
                 try {
                     r.close();
                 } catch (XMLStreamException ignored) {
-                    // nothing left to release for a string source
+                    // Nothing to release for a string source.
                 }
             }
         }
     }
 
-    /** Parses detail children given without the {@code <detail>} wrapper, as TAK Protocol v1 carries them. */
+    /** Parses detail children that come without the detail wrapper. */
     public static XmlElement parseDetailChildren(String innerXml) {
         if (innerXml == null || innerXml.isBlank()) {
             return new XmlElement("detail", Map.of(), List.of(), "");
@@ -111,7 +111,7 @@ public final class CotXml {
                 r = FACTORY.createXMLStreamReader(new StringReader("<detail>" + innerXml + "</detail>"));
             }
             while (r.hasNext() && r.next() != XMLStreamConstants.START_ELEMENT) {
-                // skip to the wrapper
+                // Skip to the wrapper.
             }
             return readElement(r);
         } catch (XMLStreamException ex) {
@@ -121,7 +121,7 @@ public final class CotXml {
                 try {
                     r.close();
                 } catch (XMLStreamException ignored) {
-                    // nothing left to release for a string source
+                    // Nothing to release for a string source.
                 }
             }
         }
@@ -134,7 +134,7 @@ public final class CotXml {
         return sb.toString();
     }
 
-    /** The event element alone, as embedded in a protobuf-less stream or a data package. */
+    /** Writes the event element alone. */
     public static void writeEvent(CotEvent e, StringBuilder sb) {
         sb.append("<event version=\"").append(CotEvent.VERSION).append('"');
         attr(sb, "uid", e.uid());
@@ -171,7 +171,7 @@ public final class CotXml {
         try {
             return Instant.parse(s);
         } catch (DateTimeParseException ex) {
-            // some senders write an explicit offset instead of Z
+            // Some senders write an offset instead of Z.
             return OffsetDateTime.parse(s).toInstant();
         }
     }
@@ -204,7 +204,7 @@ public final class CotXml {
         return m;
     }
 
-    // reads the element the reader is on, iteratively so a hostile document cannot overflow the stack
+    // Reads iteratively so deep documents cannot overflow the stack.
     private static XmlElement readElement(XMLStreamReader r) throws XMLStreamException {
         record Frame(String name, Map<String, String> attrs, List<XmlElement> kids, StringBuilder text) {
         }
@@ -229,7 +229,7 @@ public final class CotXml {
                     stack.peek().kids().add(done);
                 }
                 default -> {
-                    // comments and processing instructions are dropped
+                    // Drop comments and processing instructions.
                 }
             }
         }

@@ -11,7 +11,7 @@ import javax.swing.JPanel;
 import sa.app.AppContext;
 import sa.app.ui.PaneKit;
 
-/** Messages the app raised: layer failures, new contacts, connection changes. */
+/** Messages raised by the app. */
 public final class NotificationsPane {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss'Z'", Locale.ROOT)

@@ -19,11 +19,7 @@ import sa.app.comms.ChatLog;
 import sa.app.ui.PaneKit;
 import sa.core.cot.GeoChat;
 
-/**
- * The Chats pane: conversations on top (All Chat Rooms and anyone who wrote to us), the chosen one's
- * messages below with a line to answer in. Messages go out as GeoChat, so ATAK, WinTAK and TAKX file them
- * in the same conversation.
- */
+/** Chats pane with conversations on top and messages below. */
 public final class ChatsPane {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm").withZone(ZoneId.systemDefault());
@@ -55,7 +51,7 @@ public final class ChatsPane {
         JTextField input = new JTextField();
         input.putClientProperty("JTextField.placeholderText", "Message");
         JButton send = new JButton("Send");
-        // New Chat lists the users we can hear, as TAKX's does, and opens a direct conversation with one
+        // Opens a direct chat with a user we can hear.
         JButton newChat = PaneKit.command("New Chat", "person", () -> {
             java.util.List<sa.app.model.MapItem> users = app.store.all().stream()
                 .filter(i -> i.kind() == sa.app.model.MapItem.Kind.CONTACT).toList();

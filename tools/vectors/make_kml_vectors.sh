@@ -1,7 +1,5 @@
 #!/bin/sh
-# Writes core/src/test/resources/kml/expected.txt: what GDAL's KML reader makes of sample.kml, the
-# independent reference KmlTest checks the KML reader against. One feature per line:
-# folder|name|description|POINT, LINE or POLYGON|lon,lat lon,lat ... (a polygon's outer ring).
+# Generates the KML test vectors with GDAL.
 set -eu
 cd "$(dirname "$0")/../../core/src/test/resources/kml"
 ogrinfo -json -features -ro sample.kml | python3 -c '

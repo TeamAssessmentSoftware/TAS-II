@@ -2,7 +2,7 @@ package sa.app.ui;
 
 import java.awt.Color;
 
-/** The colours a theme is made of: chrome, text, accents and alerts. */
+/** Theme colours. */
 public record Palette(
     String name,
     Color background,

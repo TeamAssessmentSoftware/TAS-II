@@ -6,12 +6,7 @@ import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.plaf.ComponentUI;
 
-/**
- * Makes every label, and so every table, list and tree cell, show its text as typed. Swing renders any text
- * that starts with {@code <html>} as HTML, which can load images from the network: a callsign, chat message,
- * KML name or geocoder result from outside could then make TAS II contact a server of the sender's choosing.
- * Theme installs it; labels meant to be HTML come from {@link #html(String)}.
- */
+/** Label UI that shows text as typed, so outside text cannot render as HTML. */
 public final class PlainLabelUI extends FlatLabelUI {
 
     private static final String HTML_DISABLE = "html.disable";
@@ -20,7 +15,7 @@ public final class PlainLabelUI extends FlatLabelUI {
         super(shared);
     }
 
-    // FlatLaf's own factory pattern: one shared UI unless the label carries its own style
+    // Shares one UI unless the label has its own style.
     public static ComponentUI createUI(JComponent c) {
         return FlatUIUtils.canUseSharedUI(c)
             ? FlatUIUtils.createSharedUI(PlainLabelUI.class, () -> new PlainLabelUI(true))

@@ -7,11 +7,11 @@ import sa.app.model.Drawings;
 import sa.core.geo.Geodesy;
 import sa.core.geo.GeoPoint;
 
-/** Turns a drawing's defining points into the outline drawn on the globe, along true geodesics. */
+/** Builds the outlines of drawn shapes along geodesics. */
 public final class Shapes {
 
     private static final int CIRCLE_STEPS = 96;
-    // a segment longer than this gets intermediate points so it follows the curve of the earth
+    // Longer segments are split to follow the earth's curve.
     private static final double SEGMENT_METRES = 20_000;
 
     private Shapes() {
@@ -29,7 +29,7 @@ public final class Shapes {
         };
     }
 
-    /** The text drawn with a shape: measurements for measure lines, the title for the rest. */
+    /** Returns the label drawn with a shape. */
     static String label(Drawings.Kind kind, List<GeoPoint> pts, String title) {
         if ((kind == Drawings.Kind.MEASURE || kind == Drawings.Kind.ARROW) && pts.size() >= 2) {
             Geodesy.Inverse r = Geodesy.inverse(pts.get(0), pts.get(pts.size() - 1));
@@ -50,7 +50,7 @@ public final class Shapes {
         return pts.get(0);
     }
 
-    /** Distances as the measure tools and the Routes list show them. */
+    /** Formats a distance for display. */
     public static String distance(double m) {
         if (m < 1000) {
             return String.format(Locale.ROOT, "%.0f m", m);
@@ -70,7 +70,7 @@ public final class Shapes {
         return out;
     }
 
-    // centre, then a point fixing one radius and a point fixing the other
+    // Points are the centre and one point on each radius.
     private static List<GeoPoint> ellipse(List<GeoPoint> pts) {
         if (pts.size() < 2) {
             return pts;
@@ -85,7 +85,7 @@ public final class Shapes {
             double t = 2 * Math.PI * i / CIRCLE_STEPS;
             double x = a * Math.cos(t);
             double y = b * Math.sin(t);
-            // rotate so the first radius points along the bearing the user dragged
+            // Rotate to the dragged bearing.
             double east = x * Math.sin(rot) + y * Math.cos(rot);
             double north = x * Math.cos(rot) - y * Math.sin(rot);
             double bearing = Math.toDegrees(Math.atan2(east, north));
@@ -100,7 +100,7 @@ public final class Shapes {
         double lat2 = b.latitude();
         double lon2 = b.longitude();
         if (square) {
-            // equal sides in metres, keeping the corner the user started from
+            // Square with equal sides in metres from the starting corner.
             double ns = dist(GeoPoint.of(lat1, lon1), GeoPoint.of(lat2, lon1));
             double ew = dist(GeoPoint.of(lat1, lon1), GeoPoint.of(lat1, lon2));
             double side = Math.max(ns, ew);

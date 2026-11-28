@@ -7,10 +7,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import sa.core.geo.GeoPoint;
 
-/**
- * Reads a position typed by a person: MGRS, UTM, or latitude and longitude in DD, DDM or DMS,
- * with hemisphere letters or signs.
- */
+/** Parses typed positions in MGRS, UTM, DD, DDM or DMS. */
 public final class CoordParser {
 
     private static final Pattern UTM_FORM = Pattern.compile(
@@ -29,7 +26,7 @@ public final class CoordParser {
         try {
             return Mgrs.parse(s);
         } catch (IllegalArgumentException ignored) {
-            // not MGRS, try the next form
+            // Not MGRS, so try the next form.
         }
         Matcher u = UTM_FORM.matcher(s);
         if (u.matches()) {
@@ -52,7 +49,7 @@ public final class CoordParser {
         return GeoPoint.of(lat, lon);
     }
 
-    // splits "47 30 N 122 15 W" or "47.5 -122.25" into the latitude and longitude parts
+    // Splits a position into latitude and longitude parts.
     private static List<String> splitHalves(String s) {
         int hemi = -1;
         for (int i = 0; i < s.length(); i++) {
@@ -65,7 +62,7 @@ public final class CoordParser {
         if (hemi >= 0) {
             String first = s.substring(0, hemi + 1);
             String rest = s.substring(hemi + 1);
-            // hemisphere written first, e.g. "N47 30 W122 15"
+            // Hemisphere letter written first.
             if (first.replaceAll("[^0-9]", "").isEmpty()) {
                 int next = indexOfAny(rest, "EW");
                 if (next < 0) {

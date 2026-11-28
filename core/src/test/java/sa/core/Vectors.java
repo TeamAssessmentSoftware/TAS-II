@@ -8,7 +8,7 @@ import java.io.InputStreamReader;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 
-/** Loads the generated fixtures in src/test/resources/vectors. */
+/** Loads the generated test vectors. */
 public final class Vectors {
 
     private Vectors() {

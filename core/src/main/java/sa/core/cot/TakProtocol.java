@@ -9,16 +9,12 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * TAK Protocol: version 0 is plain CoT XML; version 1 is a protobuf {@code TakMessage}.
- * Mesh packets carry {@code 0xbf <version> 0xbf} in front of the payload; streams carry {@code 0xbf <length>}.
- * The protobuf is encoded by hand, field numbers per the published takproto definitions.
- */
+/** Encodes and decodes TAK Protocol versions 0 and 1. */
 public final class TakProtocol {
 
     public static final int MAGIC = 0xbf;
 
-    // detail elements v1 carries as typed fields, with the attributes each may hold
+    // Detail elements v1 carries as typed fields, with their attributes.
     private static final Map<String, Set<String>> TYPED = Map.of(
         "contact", Set.of("endpoint", "callsign"),
         "__group", Set.of("name", "role"),
@@ -63,7 +59,7 @@ public final class TakProtocol {
         return out.toByteArray();
     }
 
-    /** One streaming frame: magic, payload length, payload. */
+    /** Encodes one streaming frame. */
     public static byte[] encodeStreamFrame(CotEvent e) {
         byte[] payload = encodePayload(e);
         ByteArrayOutputStream out = new ByteArrayOutputStream(payload.length + 6);
@@ -227,7 +223,7 @@ public final class TakProtocol {
         return d.toByteArray();
     }
 
-    // only move an element into a typed field when the field can hold its values exactly
+    // Only use a typed field when it holds the values exactly.
     private static boolean numericOk(XmlElement e) {
         try {
             if (e.name().equals("status")) {
@@ -247,7 +243,7 @@ public final class TakProtocol {
                 return CotXml.plain(Double.parseDouble(sp)).equals(sp)
                     && CotXml.plain(Double.parseDouble(co)).equals(co);
             }
-            // an empty string and a missing field look the same in protobuf
+            // Protobuf cannot tell an empty string from a missing field.
             return e.attributes().values().stream().noneMatch(String::isEmpty);
         } catch (NumberFormatException ex) {
             return false;
@@ -267,7 +263,7 @@ public final class TakProtocol {
             } else if (field == 1) {
                 xml = readString(b, pos, wire);
             } else {
-                // extension-encoded details are not advertised by us, so they are skipped
+                // Skip extension details, which we never advertise.
                 skip(b, pos, b.length, wire);
             }
         }
@@ -323,7 +319,7 @@ public final class TakProtocol {
                 }
             }
         }
-        // keep the attribute order fixed whatever order the fields arrived in
+        // Fixed attribute order.
         Map<String, String> ordered = new LinkedHashMap<>();
         for (String k : keys) {
             if (attrs.containsKey(k)) {
@@ -333,7 +329,7 @@ public final class TakProtocol {
         return XmlElement.of(name, ordered);
     }
 
-    // protobuf primitives
+    // Protobuf primitives.
 
     static void writeVarint(ByteArrayOutputStream out, long v) {
         while ((v & ~0x7FL) != 0) {

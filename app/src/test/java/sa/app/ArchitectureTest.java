@@ -8,7 +8,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** Which modules may use what, checked on every build. */
+/** Module dependency rules. */
 class ArchitectureTest {
 
     private static JavaClasses classes;
@@ -27,7 +27,7 @@ class ArchitectureTest {
             .check(classes);
     }
 
-    // Cesium Native and the system keychains are the only native code TAS II calls
+    // Only the Cesium binding and keychains may use native code.
     @Test
     void onlyTheCesiumBindingAndKeychainsUseForeignMemory() {
         noClasses().that().resideOutsideOfPackages("sa.engine.cesium..", "sa.app.keychain..")

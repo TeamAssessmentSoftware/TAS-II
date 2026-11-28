@@ -9,10 +9,7 @@ import sa.core.cot.CotFormatException;
 import sa.core.cot.CotXml;
 import sa.core.cot.TakProtocol;
 
-/**
- * Splits a TAK server stream into events. XML mode cuts after each {@code </event>}; protobuf
- * mode reads {@code 0xbf <varint length> <payload>} frames. Bytes may arrive in any chunking.
- */
+/** Splits a TAK server stream into events in XML or protobuf mode. */
 final class StreamDecoder {
 
     static final int MAX_MESSAGE = 8 * 1024 * 1024;
@@ -23,12 +20,12 @@ final class StreamDecoder {
     private boolean awaitingResponse;
     private int rejected;
 
-    /** Call after sending t-x-takp-q: an accepting t-x-takp-r switches the stream to protobuf. */
+    /** Waits for the server's protocol response after a request. */
     void expectResponse() {
         awaitingResponse = true;
     }
 
-    /** For a direct link that opened with TAK Protocol's 0xBF: no negotiation happens there. */
+    /** Starts in protobuf mode for a direct link. */
     void protobufFromStart() {
         protobuf = true;
     }
@@ -51,7 +48,7 @@ final class StreamDecoder {
         do {
             wasProtobuf = protobuf;
             consumed = protobuf ? readFrames(buf, consumed, out) : readXml(buf, consumed, out);
-            // the response that switches modes can share a read with the first frames
+            // A mode switch can share a read with the first frames.
         } while (protobuf != wasProtobuf);
         pending.reset();
         pending.write(buf, consumed, buf.length - consumed);

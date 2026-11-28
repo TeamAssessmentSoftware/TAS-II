@@ -16,10 +16,7 @@ import sa.core.cot.TakGraphics;
 import sa.core.geo.GeoPoint;
 import sa.core.kml.Kml;
 
-/**
- * Checks that KML import puts GDAL's reading of the shared sample file on the map unchanged, and that
- * export writes the same geometry back. Fixtures: core/src/test/resources/kml (tools/vectors/make_kml_vectors.sh).
- */
+/** Tests KML import and export against GDAL's reading of the sample files. */
 class KmlFilesTest {
 
     private static final Path DIR = Path.of("../core/src/test/resources/kml");
@@ -30,7 +27,7 @@ class KmlFilesTest {
         return KmlFiles.toItems("t1", Kml.read(DIR.resolve("sample.kml")), ME, Instant.parse("2026-11-28T12:00:00Z"));
     }
 
-    // GDAL's points for one expected.txt line, as lon,lat pairs
+    // GDAL's points for one expected line.
     private static List<double[]> gdalPoints(String field) {
         return java.util.Arrays.stream(field.split(" "))
             .map(p -> java.util.Arrays.stream(p.split(",")).mapToDouble(Double::parseDouble).toArray()).toList();
@@ -93,9 +90,9 @@ class KmlFilesTest {
 
     @Test
     void linuxFileManagerDropsGiveFilePaths(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
-        // GNOME Files and Dolphin offer text/uri-list with CRLF lines, percent-encoding and # comments
+        // URI list as Linux file managers send it.
         java.awt.datatransfer.DataFlavor uris = new java.awt.datatransfer.DataFlavor("text/uri-list;class=java.lang.String");
-        // absolute paths from a real folder, so the URIs round trip on Windows drives as well
+        // Real absolute paths so URIs round trip on Windows too.
         Path a = dir.resolve("My Maps").resolve("a.kml");
         Path b = dir.resolve("b.kmz");
         String list = "# dropped\r\n" + a.toUri() + "\r\n" + b.toUri() + "\r\n";

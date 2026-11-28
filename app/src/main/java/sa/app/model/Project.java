@@ -17,29 +17,21 @@ import org.slf4j.LoggerFactory;
 import sa.core.cot.CotEvent;
 import sa.core.cot.CotXml;
 
-/**
- * The map's content as a project file, the way TAKX keeps projects: our own items, imported files and received
- * items their sender marked archive (routes, shapes), each as the CoT it came as. Live contact positions are
- * left out. ProjectFiles loads one at start, saves after changes and on exit, and runs New, Open, Save and
- * Save As.
- *
- * <p>Format, UTF-8 lines: {@code TASII-PROJECT 1}; {@code overlay <id> <name> <uids>} per imported file;
- * {@code item <origin> <hidden 0|1> <CoT XML>} per item, with name, uids and XML in base64.
- */
+/** Reads and writes the project file that keeps the map's content. */
 public final class Project {
 
     public static final String EXTENSION = "tasii";
     private static final String MAGIC = "TASII-PROJECT 1";
     private static final Logger LOG = LoggerFactory.getLogger(Project.class);
 
-    /** What a project file holds once read. */
+    /** Contents of a project file. */
     public record Content(List<MapItem> items, Set<String> hidden, List<FileOverlays.Overlay> overlays) {
     }
 
     private Project() {
     }
 
-    /** Whether an item belongs in the project: everything but contacts and received items not marked archive. */
+    /** True when an item belongs in the project. */
     public static boolean keeps(MapItem i) {
         if (i.lastEvent() == null || i.kind() == MapItem.Kind.CONTACT) {
             return false;
@@ -64,7 +56,7 @@ public final class Project {
         }
         Path dir = file.toAbsolutePath().getParent();
         Files.createDirectories(dir);
-        // written beside it and moved over it, so a crash mid-write never leaves half a project
+        // Writes a temp file and moves it into place.
         Path tmp = dir.resolve(file.getFileName() + ".tmp");
         Files.writeString(tmp, sb, StandardCharsets.UTF_8);
         try {
@@ -74,11 +66,7 @@ public final class Project {
         }
     }
 
-    /**
-     * Reads a project; a line that does not parse is skipped and logged, since files can come from others. An
-     * item stays ours only if its CoT names {@code selfUid} as creator; others load as file items, so deleting
-     * them never sends a delete for someone else's item.
-     */
+    /** Reads a project file, skipping lines that do not parse. */
     public static Content read(Path file, String selfUid) throws IOException {
         List<String> lines = Files.readAllLines(file, StandardCharsets.UTF_8);
         if (lines.isEmpty() || !lines.get(0).equals(MAGIC)) {
@@ -110,7 +98,7 @@ public final class Project {
         return new Content(items, hidden, overlays);
     }
 
-    // shapes and routes name their creator in <creator>, markers in their parent link
+    // Checks the creator element or the parent link.
     private static boolean createdBy(CotEvent e, String uid) {
         if (e.detailChild("creator").map(c -> uid.equals(c.attr("uid"))).orElse(false)) {
             return true;

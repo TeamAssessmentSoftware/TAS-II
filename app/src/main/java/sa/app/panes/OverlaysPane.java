@@ -27,14 +27,10 @@ import sa.core.cot.TakRoutes;
 import sa.app.ui.PaneKit;
 import sa.app.ui.Theme;
 
-/**
- * Overlays: TAKX's category tree on the left (Home, Alerts, Groups, Team, Annotations, File
- * Overlays, Markers, Media, Navigation, Shapes) and the items of the chosen category on the right,
- * each with a box that shows or hides it on every globe.
- */
+/** Overlays pane with the category tree and the chosen category's items. */
 public final class OverlaysPane {
 
-    // a tree entry and the items it lists; overlay is set for one imported file under File Overlays
+    // Tree entry and its item filter, with the overlay set for an imported file.
     private record Category(String name, Predicate<MapItem> filter, FileOverlays.Overlay overlay) {
         Category(String name, Predicate<MapItem> filter) {
             this(name, filter, null);
@@ -50,7 +46,7 @@ public final class OverlaysPane {
     }
 
     public static JComponent create(AppContext app) {
-        // imported KML items list only under File Overlays, not again as markers or shapes
+        // Imported items only list under File Overlays.
         Predicate<MapItem> live = i -> i.origin() != MapItem.Origin.FILE;
         DefaultMutableTreeNode home = new DefaultMutableTreeNode(new Category("Home", i -> true));
         DefaultMutableTreeNode alerts = new DefaultMutableTreeNode(new Category("Alerts",
@@ -66,7 +62,7 @@ public final class OverlaysPane {
             live.and(i -> i.kind() == MapItem.Kind.MARKER && !i.cotType().startsWith("b-a")
                 && !i.cotType().equals(TakRoutes.TYPE)))));
         home.add(new DefaultMutableTreeNode(new Category("Media", i -> false)));
-        // routes list under Navigation, as in ATAK and TAKX
+        // Routes list under Navigation.
         home.add(new DefaultMutableTreeNode(new Category("Navigation", live.and(i -> i.cotType().equals(TakRoutes.TYPE)))));
         home.add(new DefaultMutableTreeNode(new Category("Shapes", live.and(i -> i.cotType().startsWith("u-d")))));
         DefaultTreeModel treeModel = new DefaultTreeModel(home);
@@ -83,7 +79,7 @@ public final class OverlaysPane {
         table.getColumnModel().getColumn(0).setMaxWidth(30);
         table.setFillsViewportHeight(true);
         table.setRowHeight(24);
-        // set while the list is rebuilt, so putting the selection back neither reselects nor flies the globe
+        // True while the list rebuilds, so restoring the selection does nothing else.
         boolean[] restoring = {false};
         table.getSelectionModel().addListSelectionListener(e -> {
             int row = table.getSelectedRow();
@@ -105,7 +101,7 @@ public final class OverlaysPane {
             }
         });
         tree.setSelectionRow(0);
-        // contacts update every few seconds; the list is rebuilt for each change but keeps the selected row
+        // Rebuilds the list on each change and keeps the selected row.
         app.store.addListener((item, removed) -> {
             int row = table.getSelectedRow();
             String keep = row >= 0 && row < model.rows.size() ? model.rows.get(row).uid() : null;
@@ -122,8 +118,7 @@ public final class OverlaysPane {
             }
         });
 
-        // one entry per imported file under File Overlays, built now for files a project brought back and
-        // rebuilt when a file is added or removed
+        // One entry per imported file under File Overlays.
         Runnable fileEntries = () -> {
             files.removeAllChildren();
             for (FileOverlays.Overlay o : app.files.all()) {
@@ -132,7 +127,7 @@ public final class OverlaysPane {
             }
             treeModel.nodeStructureChanged(files);
             tree.expandPath(new TreePath(files.getPath()));
-            // a removed file's entry was selected: show what is left under File Overlays
+            // Select File Overlays when the selected file was removed.
             if (tree.getSelectionPath() == null) {
                 tree.setSelectionPath(new TreePath(files.getPath()));
             }
@@ -140,7 +135,7 @@ public final class OverlaysPane {
         };
         app.files.addListener(fileEntries);
         fileEntries.run();
-        // right click on an imported file: fly to all of it, or take it off the map
+        // Right-click menu for an imported file.
         tree.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mousePressed(java.awt.event.MouseEvent e) {

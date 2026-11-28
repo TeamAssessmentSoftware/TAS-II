@@ -18,16 +18,13 @@ import sa.app.AppContext;
 import sa.app.ui.Icons;
 import sa.app.ui.PaneKit;
 
-/**
- * TAKX panes whose features come in later phases. Each shows the same controls TAKX shows, greyed,
- * so the layout and workflow are in place; the tooltips say the feature is still to come.
- */
+/** Placeholder panes with their controls greyed until the features are built. */
 public final class LayoutPanes {
 
     private LayoutPanes() {
     }
 
-    /** Elevation Tools: TAKX's HeatMap, Viewshed and Contours tabs. */
+    /** Elevation Tools pane with HeatMap, Viewshed and Contours tabs. */
     public static JComponent elevationTools() {
         JTabbedPane tabs = new JTabbedPane();
         JPanel heat = PaneKit.column();
@@ -45,7 +42,7 @@ public final class LayoutPanes {
         return PaneKit.pane(null, tabs);
     }
 
-    /** Chats: search, new chat and new group chat. */
+    /** Chats pane layout. */
     public static JComponent chats() {
         JTextField search = new JTextField(10);
         search.setEnabled(false);
@@ -54,7 +51,7 @@ public final class LayoutPanes {
             PaneKit.table("Conversation", "Last message"));
     }
 
-    /** Playback, in the bottom dock: transport controls and a timeline. */
+    /** Playback pane with transport controls and a timeline. */
     public static JComponent playback() {
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
         controls.setOpaque(false);
@@ -74,7 +71,7 @@ public final class LayoutPanes {
         return PaneKit.pane(controls, body);
     }
 
-    /** Devices: the list of attached devices and receivers, with GPS (NMEA) ready to add. */
+    /** Devices pane listing attached devices and receivers. */
     public static JComponent devices() {
         JComboBox<String> show = new JComboBox<>(new String[] {"Devices"});
         JPanel top = PaneKit.column();
@@ -90,20 +87,20 @@ public final class LayoutPanes {
         return PaneKit.pane(top, tiles);
     }
 
-    /** Files: files attached to this project. */
+    /** Files pane listing files attached to the project. */
     public static JComponent files() {
         return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Attach a file", null)),
             PaneKit.table("Type", "Name"));
     }
 
-    /** Sensor Feeds: video and sensor streams, with import and export. */
+    /** Sensor Feeds pane for video and sensor streams. */
     public static JComponent sensorFeeds() {
         return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Add a feed", null),
             PaneKit.tool("open_in_new", null, "Export feeds", null), PaneKit.tool("upload_file", null, "Import feeds", null)),
             PaneKit.table("Name", "State"));
     }
 
-    /** Media: photos, audio and video, with add, edit, remove and send. */
+    /** Media pane for photos, audio and video. */
     public static JComponent media() {
         return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Add media", null),
             PaneKit.tool("edit", null, "Edit", null), PaneKit.tool("remove", null, "Remove", null),
@@ -111,7 +108,7 @@ public final class LayoutPanes {
             PaneKit.table("Type", "Name"));
     }
 
-    /** Data Packages: build, download from a TAK Server, list and import. */
+    /** Data Packages pane. */
     public static JComponent dataPackages() {
         return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "New data package", null),
             PaneKit.tool("cloud_download", null, "Download from TAK Server", null),
@@ -119,7 +116,7 @@ public final class LayoutPanes {
             PaneKit.table("Name", "Modified By", "Size"));
     }
 
-    /** Data Sync: TAK Server feeds (missions) to subscribe to. */
+    /** Data Sync pane for TAK Server missions. */
     public static JComponent dataSync() {
         JTextField search = new JTextField(8);
         search.setEnabled(false);
@@ -131,7 +128,7 @@ public final class LayoutPanes {
             status), PaneKit.table("Feed", "Items", "Subscribed"));
     }
 
-    /** 2525: browse MIL-STD-2525 symbols by category to place them. */
+    /** 2525 pane for browsing MIL-STD-2525 symbols. */
     public static JComponent tacGraphics() {
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("2525");
         for (String c : new String[] {"Emergency Management Symbols", "METOC", "Signals Intelligence",
@@ -150,7 +147,7 @@ public final class LayoutPanes {
         return PaneKit.pane(top, new JScrollPane(tree));
     }
 
-    /** Tracks: breadcrumb trails, starting with our own position marker. */
+    /** Tracks pane for breadcrumb trails. */
     public static JComponent tracks(AppContext app) {
         JLabel self = new JLabel("Self Location Marker", Icons.get("navigation", 18), JLabel.LEFT);
         JLabel count = new JLabel("0 tracks");
@@ -161,7 +158,7 @@ public final class LayoutPanes {
         return PaneKit.pane(row, PaneKit.hint("Track recording: " + PaneKit.LATER));
     }
 
-    /** MultiSelector Tool: select many items on the globe by rectangle, polygon or lasso. */
+    /** MultiSelector pane for selecting many items at once. */
     public static JComponent multiSelector() {
         JLabel title = new JLabel("Select items with Home ▸ Select");
         title.setFont(title.getFont().deriveFont(Font.BOLD));

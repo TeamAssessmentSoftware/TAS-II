@@ -16,7 +16,7 @@ dependencies {
     testImplementation(libs.archunit)
 }
 
-// where the native shim lands after `native/build.sh`
+// Native shim build output.
 val nativeDir = rootProject.layout.projectDirectory.dir("native/build/out")
 
 application {
@@ -24,14 +24,14 @@ application {
     applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
 }
 
-// Product.VERSION reads this, so the SA beacon and About show the real version instead of "dev"
+// Stamps the version into the jar for About and the SA beacon.
 tasks.jar {
     manifest { attributes("Implementation-Version" to project.version.toString()) }
 }
 
 tasks.named<JavaExec>("run") {
     systemProperty("sa.native.dir", nativeDir.asFile.absolutePath)
-    // pass -Dsa.* given to Gradle through to the app
+    // Passes -Dsa.* properties through to the app.
     System.getProperties().stringPropertyNames().filter { it.startsWith("sa.") }
         .forEach { systemProperty(it, System.getProperty(it)) }
     jvmArgs("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow")
@@ -41,8 +41,7 @@ tasks.withType<Test>().configureEach {
     systemProperty("sa.native.dir", nativeDir.asFile.absolutePath)
 }
 
-// Builds every Linux package (./gradlew :app:packageLinux): .deb, .rpm, pacman, AppImage and .tar.gz
-// into app/build/package. Needs the portable shim from native/build-portable.sh; see packaging/linux/build.sh
+// Builds all the Linux packages.
 tasks.register<Exec>("packageLinux") {
     dependsOn(tasks.named("installDist"))
     commandLine(rootProject.file("packaging/linux/build.sh").absolutePath)

@@ -11,10 +11,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * Keys on a computer without a keychain, and for a data folder given with -Dsa.data: a JSON file beside the
- * settings that only its owner can read.
- */
+/** Owner-only JSON file for map keys where there is no keychain. */
 public final class KeyFile implements Keychain {
 
     private final Path file;
@@ -52,12 +49,12 @@ public final class KeyFile implements Keychain {
         return Files.isRegularFile(file);
     }
 
-    /** Every key in the file, so Settings can move them into a keychain the computer has gained since. */
+    /** Returns every key in the file. */
     public synchronized Map<String, String> all() throws IOException {
         return read();
     }
 
-    /** Removes the file once a keychain holds its keys. */
+    /** Deletes the file. */
     public synchronized void delete() throws IOException {
         Files.deleteIfExists(file);
     }
@@ -86,7 +83,7 @@ public final class KeyFile implements Keychain {
         JsonObject o = new JsonObject();
         all.forEach(o::addProperty);
         Files.createDirectories(file.getParent());
-        // a temporary file starts out owner-only, so the keys are never readable by others, even briefly
+        // Temp files start owner-only.
         Path tmp = Files.createTempFile(file.getParent(), "keys", ".tmp");
         try {
             Files.writeString(tmp, o.toString());

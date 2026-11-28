@@ -2,7 +2,7 @@ package sa.engine.cesium;
 
 import java.util.List;
 
-/** Receives tile and raster lifecycle events on the render thread, in the order Cesium produced them. */
+/** Receives tile and raster events on the render thread. */
 public interface TileEvents {
 
     void tileReady(long tile, List<NativePrimitive> primitives);

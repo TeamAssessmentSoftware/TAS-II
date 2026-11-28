@@ -33,11 +33,7 @@ import sa.core.cot.CotEvent;
 import sa.core.cot.XmlElement;
 import sa.core.geo.GeoPoint;
 
-/**
- * The City Search pane: finds places by name through OpenStreetMap's Nominatim service, lists them,
- * and drops a placemark on each result so it can be found on the globe. Go To flies there; Clear
- * Placemarks removes the result markers. Needs a network connection.
- */
+/** City Search pane that finds places through Nominatim. */
 public final class CitySearchPane {
 
     private static final HttpClient HTTP = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10)).build();
@@ -63,7 +59,7 @@ public final class CitySearchPane {
         JTable table = new JTable(model);
         table.setFillsViewportHeight(true);
 
-        // flies the focused globe to the chosen result
+        // Flies to the chosen result.
         Runnable goTo = () -> {
             int r = table.getSelectedRow();
             GlobePane g = app.activeGlobe();
@@ -71,7 +67,7 @@ public final class CitySearchPane {
                 g.controller().lookAt(results.get(r).point(), 20_000);
             }
         };
-        // removes the placemarks this pane added, leaving other items alone
+        // Removes this pane's placemarks.
         Runnable clearPlacemarks = () -> {
             results.forEach(res -> app.store.remove(res.uid()));
             results.clear();
@@ -128,7 +124,7 @@ public final class CitySearchPane {
         return PaneKit.pane(top, new JScrollPane(table));
     }
 
-    // asks Nominatim for up to 20 places; its usage policy wants an identifying User-Agent
+    // Queries Nominatim for up to 20 places.
     private static List<Result> lookup(String q) throws Exception {
         String url = "https://nominatim.openstreetmap.org/search?format=json&limit=20&q="
             + URLEncoder.encode(q, StandardCharsets.UTF_8);
@@ -150,7 +146,7 @@ public final class CitySearchPane {
         return out;
     }
 
-    // result markers stay local: they are search aids, not shared with other clients
+    // Local placemark for a result.
     private static MapItem placemark(Result r) {
         Instant now = Instant.now();
         String shortName = r.name().split(",")[0];

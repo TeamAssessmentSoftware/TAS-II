@@ -11,10 +11,7 @@ import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.swing.SwingUtilities;
 
-/**
- * The one source of truth for map items. Lives on the EDT; transports hand items in with
- * {@link #putLater}. Listeners run on the EDT.
- */
+/** The single store of map items, owned by the EDT. */
 public final class MapItemStore {
 
     public interface Listener {
@@ -37,7 +34,7 @@ public final class MapItemStore {
     public void put(MapItem item) {
         assertEdt();
         MapItem old = items.get(item.uid());
-        // an older update arriving late must not move an item backwards
+        // Ignore late, older updates.
         if (old != null && old.updated() != null && item.updated() != null && item.updated().isBefore(old.updated())) {
             return;
         }
@@ -45,14 +42,14 @@ public final class MapItemStore {
         listeners.forEach(l -> l.changed(item, false));
     }
 
-    /** Adds many items with one change notice, so a large KML import does not refresh every list per item. */
+    /** Adds many items with one change notice. */
     public void putAll(Collection<MapItem> batch) {
         assertEdt();
         batch.forEach(i -> items.put(i.uid(), i));
         listeners.forEach(l -> l.changed(null, false));
     }
 
-    /** Removes many items with one change notice; used when a file overlay is removed. */
+    /** Removes many items with one change notice. */
     public void removeAll(Collection<String> uids) {
         assertEdt();
         boolean any = false;
@@ -97,7 +94,7 @@ public final class MapItemStore {
         return out;
     }
 
-    /** Hidden items stay in the store but are not drawn; Overlays can show them again. */
+    /** Hides or shows an item without removing it. */
     public void setHidden(String uid, boolean hide) {
         boolean changed = hide ? hidden.add(uid) : hidden.remove(uid);
         if (changed) {
@@ -119,10 +116,7 @@ public final class MapItemStore {
         return selected == null ? Optional.empty() : get(selected);
     }
 
-    /**
-     * Drops contacts and received markers that went stale long ago. Our own items, imported files and items
-     * sent with archive (routes and shapes, which ATAK keeps) stay.
-     */
+    /** Drops stale contacts and received markers. */
     public void sweep(Instant now) {
         List<String> drop = new ArrayList<>();
         for (MapItem i : items.values()) {

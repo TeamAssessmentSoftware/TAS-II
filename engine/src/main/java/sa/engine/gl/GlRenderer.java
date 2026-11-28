@@ -42,7 +42,7 @@ public final class GlRenderer implements AutoCloseable {
     }
 
     private static final float[] SPACE = {0.043f, 0.051f, 0.067f};
-    // globe colour where no imagery has arrived yet
+    // Globe colour before imagery arrives.
     private static final float[] GROUND = {0.12f, 0.15f, 0.19f, 1f};
 
     private final GpuStore store;
@@ -78,7 +78,7 @@ public final class GlRenderer implements AutoCloseable {
         glDisable(GL_CULL_FACE);
         glUseProgram(program.program);
 
-        // flip y so the read back rows come out top first
+        // Flip y so rows read back top first.
         Matrix4d pv = cam.projection().scaleLocal(1, -1, 1).mul(cam.view());
         Matrix4d viewOnly = cam.view();
         glUniform1f(program.uFcoef, (float) (2.0 / (Math.log(cam.far() + 1.0) / Math.log(2))));
@@ -93,7 +93,7 @@ public final class GlRenderer implements AutoCloseable {
         glActiveTexture(GL_TEXTURE0 + TileProgram.WORLD_UNIT);
         glBindTexture(GL_TEXTURE_2D, world.texture);
         for (int list = 0; list < tileLists.size(); list++) {
-            // GlobeEngine puts the base tileset, the ground itself, first; 3D layers after it never get the world image
+            // Only the base tileset gets the world backdrop.
             boolean ground = list == 0 && world.texture != 0;
             for (long id : tileLists.get(list)) {
                 GpuStore.Tile tile = store.tile(id);

@@ -10,15 +10,12 @@ import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
 import sa.core.geo.GeoPoint;
 
-/** Shapes and measure lines drawn on the globes, shared by every globe. EDT only. */
+/** Shapes and measure lines shared by every globe. */
 public final class Drawings {
 
     public enum Kind { POLYLINE, POLYGON, RECTANGLE, SQUARE, CIRCLE, ELLIPSE, ARROW, LABEL, MEASURE, RANGE_RING }
 
-    /**
-     * One drawing. Points are corners or vertices; a circle or ring has its centre and one point on the
-     * edge; an ellipse its centre and two radius points.
-     */
+    /** One drawing and its defining points. */
     public record Shape(String uid, Kind kind, String title, List<GeoPoint> points, Color color, boolean mine) {
         public Shape {
             points = List.copyOf(points);
@@ -29,7 +26,7 @@ public final class Drawings {
         }
     }
 
-    /** Range & Bearing ▸ Bloodhound: a live line from one item, or our own position when from is null, to another. */
+    /** Live Bloodhound line between two items, starting at our position when from is null. */
     public record Bloodhound(String fromUid, String toUid) {
     }
 
@@ -64,7 +61,7 @@ public final class Drawings {
         }
     }
 
-    /** Starts Bloodhound between two items, or stops it with null; one runs at a time, on every globe. */
+    /** Starts Bloodhound, or stops it when given null. */
     public void setBloodhound(Bloodhound b) {
         bloodhound = b;
         fire();

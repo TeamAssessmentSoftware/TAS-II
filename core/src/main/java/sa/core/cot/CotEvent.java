@@ -5,10 +5,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * One Cursor on Target event. {@code detail} is the whole {@code <detail>} element, kept as received.
- * CoT uses 9999999 for an unknown height or error, so those values pass through unchanged.
- */
+/** One Cursor on Target event with its detail kept as received. */
 public record CotEvent(
     String uid,
     String type,

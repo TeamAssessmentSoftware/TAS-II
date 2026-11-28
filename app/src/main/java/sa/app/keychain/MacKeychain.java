@@ -18,10 +18,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
-/**
- * The macOS keychain: one generic password per key in the login keychain, through the Security framework,
- * the way Keychain Access lists them (service TAS II, account the key's name).
- */
+/** macOS keychain storage using generic passwords. */
 final class MacKeychain implements Keychain {
 
     private static final int NOT_FOUND = -25300;   // errSecItemNotFound
@@ -93,7 +90,7 @@ final class MacKeychain implements Keychain {
         matchOne = constant(sec, "kSecMatchLimitOne");
     }
 
-    // a framework constant is a global variable holding a CF object; this reads the object
+    // Reads a framework constant's CF object.
     private static MemorySegment constant(SymbolLookup lib, String name) {
         return lib.findOrThrow(name).reinterpret(ADDRESS.byteSize()).get(ADDRESS, 0);
     }
@@ -172,7 +169,7 @@ final class MacKeychain implements Keychain {
         throw new IOException("keychain: " + text);
     }
 
-    /** The CoreFoundation objects one call makes, released together when it ends. */
+    /** Releases the CoreFoundation objects a call creates. */
     private final class Refs implements AutoCloseable {
 
         final Arena arena = Arena.ofConfined();
@@ -191,7 +188,7 @@ final class MacKeychain implements Keychain {
             return keep(call(() -> (MemorySegment) createString.invokeExact(MemorySegment.NULL, c, UTF8)));
         }
 
-        // CFDataCreate copies the bytes, so the copy made here is wiped straight after
+        // CFDataCreate copies the bytes, so ours are wiped right after.
         MemorySegment data(String secret) {
             byte[] bytes = secret.getBytes(StandardCharsets.UTF_8);
             MemorySegment raw = arena.allocateFrom(JAVA_BYTE, bytes);

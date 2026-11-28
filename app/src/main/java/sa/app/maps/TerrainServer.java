@@ -13,15 +13,11 @@ import java.util.regex.Pattern;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * 3D terrain without a key: serves Cesium Native quantized-mesh tiles built from the open terrain heights the
- * Elev readout uses. Listens on this machine only. A tile whose heights cannot be had goes out flat and marked
- * not to be stored, so it is fetched again once the network is back.
- */
+/** Local server for quantized-mesh terrain built from open height tiles. */
 public final class TerrainServer implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(TerrainServer.class);
-    // the height tiles go to zoom 15; one terrain level less covers each terrain tile with about one of them
+    // One level below the height tiles' zoom 15.
     private static final int MAX_LEVEL = 14;
     private static final int GRID = 65;
     private static final Pattern TILE = Pattern.compile("^/terrain/(\\d{1,2})/(\\d{1,6})/(\\d{1,6})\\.terrain$");
@@ -38,7 +34,7 @@ public final class TerrainServer implements AutoCloseable {
         LOG.info("terrain on {}", layerUrl());
     }
 
-    /** The terrain's layer.json, for Cesium Native to load like any quantized-mesh server. */
+    /** Address of the terrain's layer.json. */
     public String layerUrl() {
         return "http://127.0.0.1:" + http.getAddress().getPort() + "/terrain/layer.json";
     }
@@ -63,7 +59,7 @@ public final class TerrainServer implements AutoCloseable {
         }
     }
 
-    // Cesium's geographic scheme: two tiles across at level 0, rows counted from the south
+    // Geographic tiling with two tiles at level 0 and rows from the south.
     private void tile(HttpExchange x, int z, int col, int row) throws IOException {
         if (z > MAX_LEVEL || col >= 2L << z || row >= 1L << z) {
             send(x, 404, "text/plain", new byte[0], null);

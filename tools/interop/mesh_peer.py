@@ -1,14 +1,5 @@
 #!/usr/bin/env python3
-"""A stand-in ATAK peer on the mesh, for interop checks without a phone.
-
-Sends an SA as plain CoT XML and a hostile marker as TAK Protocol v1, encoded with Google's protobuf
-library from the official takproto .proto files, then prints every SA it hears on 239.2.3.1:6969,
-which is how we check that other clients can read TAS II's beacon.
-
-    python3 -m venv .venv && .venv/bin/pip install grpcio-tools
-    .venv/bin/python -m grpc_tools.protoc -I <atak-civ>/takproto --python_out=<out> <atak-civ>/takproto/*.proto
-    PYTHONPATH=<out> .venv/bin/python tools/interop/mesh_peer.py --seconds 30
-"""
+"""Fake ATAK peer on the mesh for interop checks."""
 import argparse
 import datetime as dt
 import socket

@@ -9,7 +9,7 @@ native/build/
 .vscode/
 out/
 
-# secrets never belong in the repository
+# Secret files.
 .env
 *.pem
 *.key

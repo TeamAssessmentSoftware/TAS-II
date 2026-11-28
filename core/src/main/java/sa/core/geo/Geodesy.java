@@ -1,9 +1,6 @@
 package sa.core.geo;
 
-/**
- * Ellipsoidal range and bearing on WGS84 using Vincenty's formulae.
- * Bearings are degrees true, clockwise from north, in [0, 360).
- */
+/** Range and bearing on WGS84 using Vincenty's formulae, with bearings in degrees true. */
 public final class Geodesy {
 
     public record Inverse(double distanceMetres, double initialBearing, double finalBearing) {
@@ -46,14 +43,14 @@ public final class Geodesy {
             double t2 = cosU1 * sinU2 - sinU1 * cosU2 * cosLambda;
             sinSigma = Math.sqrt(t1 * t1 + t2 * t2);
             if (sinSigma == 0) {
-                // same point
+                // Same point.
                 return new Inverse(0, 0, 0);
             }
             cosSigma = sinU1 * sinU2 + cosU1 * cosU2 * cosLambda;
             sigma = Math.atan2(sinSigma, cosSigma);
             double sinAlpha = cosU1 * cosU2 * sinLambda / sinSigma;
             cosSqAlpha = 1 - sinAlpha * sinAlpha;
-            // equatorial line: cosSqAlpha is zero
+            // Equatorial line, where cosSqAlpha is zero.
             cos2SigmaM = cosSqAlpha != 0 ? cosSigma - 2 * sinU1 * sinU2 / cosSqAlpha : 0;
             double c = f / 16 * cosSqAlpha * (4 + f * (4 - 3 * cosSqAlpha));
             double prev = lambda;
@@ -65,7 +62,7 @@ public final class Geodesy {
             }
         }
         if (!converged) {
-            // nearly antipodal: Vincenty does not converge, fall back to a sphere of mean radius
+            // Vincenty fails near antipodes, so fall back to a sphere.
             return sphericalInverse(lat1Deg, lon1Deg, lat2Deg, lon2Deg);
         }
 

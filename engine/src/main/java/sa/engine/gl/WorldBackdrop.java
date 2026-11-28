@@ -28,18 +28,14 @@ import org.lwjgl.system.MemoryUtil;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/**
- * NASA's Blue Marble (public domain), drawn on the globe's surface wherever no imagery has arrived, so a globe
- * with no network, an empty cache or a failing map server still shows the Earth. GlRenderer binds it for the
- * base tileset only; imagery covers it as tiles load.
- */
+/** NASA Blue Marble image drawn wherever no imagery has loaded. */
 final class WorldBackdrop implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(WorldBackdrop.class);
-    // plate carrée, 2048 x 1024: longitude -180 at the left edge, north at the top
+    // Plate carree image, 2048 by 1024, north up.
     private static final String IMAGE = "blue-marble-2048.jpg";
 
-    /** The GL texture, or 0 if the image could not be read; the renderer then keeps its flat ground colour. */
+    /** GL texture, or 0 when the image could not be read. */
     final int texture;
 
     WorldBackdrop() {
@@ -60,7 +56,7 @@ final class WorldBackdrop implements AutoCloseable {
         int w = img.getWidth();
         int h = img.getHeight();
         int[] argb = img.getRGB(0, 0, w, h, null, 0, w);
-        // rows of 2048 RGB texels are 6,144 bytes, a multiple of GL's default 4-byte unpack alignment
+        // Row size is a multiple of the default unpack alignment.
         ByteBuffer rgb = MemoryUtil.memAlloc(w * h * 3);
         try {
             for (int p : argb) {
@@ -73,7 +69,7 @@ final class WorldBackdrop implements AutoCloseable {
             glGenerateMipmap(GL_TEXTURE_2D);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-            // longitude wraps round the antimeridian; latitude stops at the poles
+            // Longitude wraps and latitude clamps.
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_REPEAT);
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
             glBindTexture(GL_TEXTURE_2D, 0);

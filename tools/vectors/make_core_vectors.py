@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Writes core/src/test/resources/vectors/coords.json from independent libraries.
-
-pyproj (PROJ) gives UTM, the mgrs package (NGA GEOTRANS) gives MGRS and UPS grid
-references, GeographicLib gives geodesic range and bearing. Never edit the JSON by hand.
-
-    python3 -m venv .venv && .venv/bin/pip install pyproj mgrs geographiclib
-    .venv/bin/python tools/vectors/make_core_vectors.py
-"""
+"""Generates coordinate test vectors from independent libraries."""
 import json
 import pathlib
 import random

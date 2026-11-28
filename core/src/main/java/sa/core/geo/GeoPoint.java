@@ -1,8 +1,6 @@
 package sa.core.geo;
 
-/**
- * A WGS84 position in degrees. Height is metres above the ellipsoid, or NaN when unknown.
- */
+/** WGS84 position in degrees with height in metres above the ellipsoid, or NaN when unknown. */
 public record GeoPoint(double latitude, double longitude, double heightHae) {
 
     public GeoPoint {

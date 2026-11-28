@@ -3,7 +3,7 @@ package sa.core.coord;
 import java.util.Locale;
 import sa.core.geo.GeoPoint;
 
-/** The position formats offered in the status bar and the Go To dialog. */
+/** Position formats for the status bar and Go To dialog. */
 public enum CoordFormat {
     MGRS("MGRS"),
     UTM("UTM"),
@@ -32,7 +32,7 @@ public enum CoordFormat {
 
     public String format(double lat, double lon) {
         return switch (this) {
-            // TAKX joins zone, band and square (11TLG 42097 06452); the parser takes either form
+            // Joins zone, band and square without a space.
             case MGRS -> Mgrs.format(lat, lon, 5).replaceFirst("^(\\d+[A-Z]) ", "$1");
             case UTM -> formatUtm(lat, lon);
             case DD -> String.format(Locale.ROOT, "%.5f° %s  %.5f° %s",
@@ -55,7 +55,7 @@ public enum CoordFormat {
 
     static String dms(double value, boolean latitude) {
         String hemi = hemisphere(value, latitude);
-        // work in tenths of a second so 59.96" rolls over instead of printing 60.0"
+        // Round in tenths of a second so 59.96" rolls over.
         long tenths = Math.round(Math.abs(value) * 36_000.0);
         long deg = tenths / 36_000;
         long min = (tenths % 36_000) / 600;

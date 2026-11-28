@@ -7,7 +7,7 @@ import java.nio.file.attribute.PosixFilePermissions;
 import java.util.Locale;
 import org.slf4j.LoggerFactory;
 
-/** Names and folders. The only place the product name appears in code. */
+/** Product name and per-user folders. */
 public final class Product {
 
     public static final String NAME = "TAS II";
@@ -21,23 +21,20 @@ public final class Product {
         return "TAS-II/" + VERSION;
     }
 
-    /** True when -Dsa.data gives TAS II a data folder of its own, as tests and a second profile do. */
+    /** True when -Dsa.data sets a custom data folder. */
     public static boolean customDataDir() {
         String override = System.getProperty("sa.data");
         return override != null && !override.isBlank();
     }
 
-    /**
-     * Makes folders readable by this user only. Main runs it on the data and cache folders, which hold
-     * projects, map tiles whose addresses can carry service keys, and the key file where there is no keychain.
-     */
+    /** Restricts folders to the current user. */
     public static void makePrivate(Path... dirs) {
         for (Path dir : dirs) {
             try {
                 Files.createDirectories(dir);
                 Files.setPosixFilePermissions(dir, PosixFilePermissions.fromString("rwx------"));
             } catch (UnsupportedOperationException e) {
-                // Windows keeps both under the user's profile, which only that user can open
+                // Windows profiles are already private.
             } catch (IOException e) {
                 LoggerFactory.getLogger(Product.class).warn("could not make {} private: {}", dir, e.getMessage());
             }

@@ -5,17 +5,14 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import sa.core.geo.GeoPoint;
 
-/**
- * Military Grid Reference System on WGS84, UTM between 80°S and 84°N and UPS beyond.
- * Grid values are truncated, never rounded, as the standard requires.
- */
+/** MGRS conversion on WGS84, truncating grid values as the standard requires. */
 public final class Mgrs {
 
     private static final String BANDS = "CDEFGHJKLMNPQRSTUVWX";
     private static final String[] UTM_COLUMNS = {"ABCDEFGH", "JKLMNPQR", "STUVWXYZ"};
     private static final String UTM_ROWS = "ABCDEFGHJKLMNPQRSTUV";
 
-    // UPS letter sets by band A, B, Y, Z with their minimum easting / northing in 100 km units
+    // UPS letters per band with minimum easting and northing in 100 km units.
     private static final String[] UPS_COLUMNS = {"JKLPQRSTUXYZ", "ABCFGHJKLPQR", "RSTUXYZ", "ABCFGHJ"};
     private static final int[] UPS_MIN_EASTING = {8, 20, 13, 20};
     private static final String UPS_ROWS_SOUTH = "ABCDEFGHJKLMNPQRSTUVWXYZ";
@@ -35,7 +32,7 @@ public final class Mgrs {
         return format(p.latitude(), p.longitude(), 5);
     }
 
-    /** @param digits digits per axis, 0 to 5 (5 is one metre) */
+    /** @param digits digits per axis, from 0 to 5 */
     public static String format(double lat, double lon, int digits) {
         if (digits < 0 || digits > 5) {
             throw new IllegalArgumentException("digits must be 0..5: " + digits);
@@ -62,7 +59,7 @@ public final class Mgrs {
         return String.format(Locale.ROOT, "%c %c%c%s", "ABYZ".charAt(set), col, row, digitsPart(e, n, digits));
     }
 
-    /** Parses with or without spaces, any precision. Returns the centre of the grid square, as GEOTRANS does. */
+    /** Parses MGRS at any precision and returns the centre of the grid square. */
     public static GeoPoint parse(String text) {
         String s = text.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", " ");
         Matcher m = UTM_FORM.matcher(s);
@@ -129,7 +126,7 @@ public final class Mgrs {
         if (half == 0) {
             return new double[] {scale / 2, scale / 2};
         }
-        // middle of the square the digits name
+        // Centre of the named square.
         return new double[] {
             Integer.parseInt(all.substring(0, half)) * scale + scale / 2,
             Integer.parseInt(all.substring(half)) * scale + scale / 2,
@@ -155,7 +152,7 @@ public final class Mgrs {
         return String.format(Locale.ROOT, fmt, ee, nn);
     }
 
-    // stops 4306483.0 printing as ...482 after float noise
+    // Removes float noise before truncating.
     private static double clean(double v) {
         return Math.floor(v * 1e6 + 0.5) / 1e6;
     }

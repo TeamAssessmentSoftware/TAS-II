@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Builds the Linux packages: .deb, .rpm, pacman .pkg.tar.zst, AppImage and .tar.gz, plus SHA256SUMS,
-# into app/build/package. Run through ./gradlew :app:packageLinux, which builds the jars first.
-# Every package holds the same app image: a Temurin runtime trimmed by jlink (built for old glibc),
-# the jars, and the shim from native/build-portable.sh, so one build runs on any distro with glibc 2.28+.
+# Builds the Linux packages and their checksums.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
@@ -14,12 +11,12 @@ TOOLS="${TAS2_TOOLS:-$HOME/.cache/tas2-tools}"
 WORK="$ROOT/app/build/linux"
 OUT="$ROOT/app/build/package"
 
-# Pinned tools, checked by SHA-256. To move to a newer one, change the URL and its hash together.
+# Pinned tools with their SHA-256 hashes.
 TEMURIN_URL="https://github.com/adoptium/temurin25-binaries/releases/download/jdk-25.0.5.1%2B2/OpenJDK25U-jdk_x64_linux_hotspot_25.0.5.1_2.tar.gz"
 TEMURIN_SHA="760f91b22c3efc9bd1b64ff950598231be82928cc807e30691a0e7a2995a62c0"
 NFPM_URL="https://github.com/goreleaser/nfpm/releases/download/v2.49.0/nfpm_2.49.0_Linux_x86_64.tar.gz"
 NFPM_SHA="2afaa5ffb5e3493402e31e7c67a5a1fb42133e3f66fc315ca0051934125561c7"
-# appimagetool and its runtime only publish rolling "continuous" builds; these hashes are the 2026-11 ones
+# appimagetool only publishes rolling builds, so these hashes pin one of them.
 APPIMAGETOOL_URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage"
 APPIMAGETOOL_SHA="e8c1169c4af66c3184d7ee110713d4be04befe671fa358e2c1591ee840553b03"
 RUNTIME_URL="https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64"
@@ -56,7 +53,7 @@ tar xzf "$jdk_tar" -C "$WORK/jdk" --strip-components 1
 tar xzf "$nfpm_tar" -C "$WORK" nfpm
 JDK="$WORK/jdk"
 
-# The runtime holds only the modules the jars use, plus extra charsets for CoT from other systems
+# Runtime with only the modules the jars use, plus extra charsets.
 cp "$JARS"/*.jar "$WORK/input/"
 cp "$SHIM" "$WORK/input/"
 modules=$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 "$WORK"/input/*.jar)
@@ -70,16 +67,14 @@ modules=$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-rel
     --java-options --sun-misc-unsafe-memory-access=allow \
     --java-options '-Dsa.native.dir=$APPDIR'
 IMAGE="$WORK/image/tas-ii"
-# the firewall helper and the UFW and firewalld definitions it installs travel inside the image, so the
-# packages' scripts and the AppImage and tar.gz builds all find them in lib/
+# Firewall helper and rule files go in the image's lib folder.
 cp "$HERE/tas-ii-firewall" "$HERE/ufw-tas-ii" "$HERE/firewalld-tas-ii.xml" "$IMAGE/lib/"
 chmod 755 "$IMAGE/lib/tas-ii-firewall"
-# packages install files as root-owned and not group-writable, whatever the build user's umask was
+# Normalize permissions regardless of umask.
 cp "$HERE/tas-ii.desktop" "$HERE/tas-ii.png" "$WORK/"
 chmod -R u=rwX,go=rX "$IMAGE" "$WORK/tas-ii.desktop" "$WORK/tas-ii.png"
 
-# deb, rpm and pacman share one file layout, described in nfpm.yaml; nfpm does not expand variables in
-# file paths, so the paths are filled in here
+# Fills in the file paths nfpm cannot expand itself.
 sed -e "s#\${VERSION}#$VERSION#g" -e "s#\${IMAGE}#$IMAGE#g" -e "s#\${HERE}#$HERE#g" \
     -e "s#src: tas-ii\.#src: $WORK/tas-ii.#g" \
     "$HERE/nfpm.yaml" > "$WORK/nfpm.yaml"
@@ -89,7 +84,7 @@ done
 
 tar czf "$OUT/tas-ii-$VERSION-linux-x86_64.tar.gz" -C "$WORK/image" tas-ii
 
-# AppImage: the same image under an AppDir; APPIMAGE_EXTRACT_AND_RUN lets appimagetool run without FUSE
+# Builds the AppImage without needing FUSE.
 appdir="$WORK/TAS_II.AppDir"
 mkdir -p "$appdir"
 cp -a "$IMAGE" "$appdir/tas-ii"
@@ -100,7 +95,7 @@ chmod +x "$appdir/AppRun"
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$appimagetool" --no-appstream --runtime-file "$runtime" \
     "$appdir" "$OUT/TAS_II-$VERSION-x86_64.AppImage" >/dev/null
 
-# one install command for every distribution, shipped beside the packages it picks from
+# Installer script shipped beside the packages.
 cp "$HERE/install.sh" "$HERE/tas-ii.desktop" "$OUT/"
 (cd "$OUT" && sha256sum -- * > SHA256SUMS)
 ls -la "$OUT"

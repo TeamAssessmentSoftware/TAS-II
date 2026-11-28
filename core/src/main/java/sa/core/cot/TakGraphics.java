@@ -7,15 +7,10 @@ import java.util.Optional;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Geodesy;
 
-/**
- * Reads how ATAK, WinTAK and TAKX describe an item's look on the map, so the globe draws a received item
- * the way its sender drew it: drawn shapes (u-d-*, u-rb-a, u-r-b-*) with their outline and colours, and
- * the style of a point (spot map dot, text label, reference point, mission point, iconset icon).
- * Colours are ARGB ints as TAK sends them. The formats were read off ATAK 5.6 traffic.
- */
+/** Reads how a TAK item should look on the map. */
 public final class TakGraphics {
 
-    /** The drawing tools' shapes, by their CoT type. */
+    /** Shape kinds by CoT type. */
     public enum ShapeKind {
         /** u-d-f with open ends */
         POLYLINE,
@@ -37,14 +32,11 @@ public final class TakGraphics {
 
     public enum StrokeStyle { SOLID, DASHED, DOTTED }
 
-    /** One ring of a circle or ellipse: half-axis along the bearing and half-axis across it, in metres. */
+    /** Circle or ellipse ring with half-axes in metres. */
     public record Ring(double alongMetres, double acrossMetres, double bearingDegrees) {
     }
 
-    /**
-     * A drawn shape. {@code lines} holds the vertices of each stroke (one for most shapes, several for
-     * freehand); {@code rings} holds circles and ellipses around {@code centre}.
-     */
+    /** A drawn shape with its strokes and rings. */
     public record Shape(ShapeKind kind, GeoPoint centre, List<List<GeoPoint>> lines, List<Ring> rings,
                         int strokeArgb, float strokeWeight, StrokeStyle strokeStyle, Integer fillArgb,
                         boolean labelsOn) {
@@ -64,9 +56,9 @@ public final class TakGraphics {
         FRAME,
         /** spot map dot in {@code color} */
         SPOT,
-        /** spot map text label: the title alone, in {@code color} */
+        /** spot map text label */
         LABEL,
-        /** reference point: the title in a box of {@code color}, text in {@code textColor} */
+        /** reference point box */
         REFERENCE,
         CONTROL_POINT,
         INITIAL_POINT,
@@ -76,7 +68,7 @@ public final class TakGraphics {
         DIGITAL_POINTER,
         /** an icon from a user iconset, named by {@code iconPath} */
         ICON,
-        /** an emergency beacon (911, In Contact, Ring The Bell, Geo-fence Breached), drawn red */
+        /** emergency beacon, drawn red */
         ALERT
     }
 
@@ -98,7 +90,7 @@ public final class TakGraphics {
         Integer fill = color(e, "fillColor").orElse(null);
         boolean labels = e.detailChild("labels_on").map(l -> "true".equals(l.attr("value"))).orElse(false);
         return switch (t) {
-            // a route draws as its line in the route's own colour and weight
+            // Routes draw as a line in their own colour and weight.
             case TakRoutes.TYPE -> TakRoutes.read(e).map(r -> new Shape(ShapeKind.POLYLINE, r.points().get(0).at(),
                 List.of(r.line()), List.of(), r.colorArgb(), r.strokeWeight(), StrokeStyle.SOLID, null, false));
             case "u-d-f" -> {
@@ -131,8 +123,7 @@ public final class TakGraphics {
                 if (strokes.isEmpty()) {
                     yield Optional.empty();
                 }
-                // the outer event's strokeColor is not what ATAK draws: each stroke carries its own colour,
-                // and the outer <color> repeats it
+                // Each stroke carries its own colour.
                 CotEvent first = strokes.get(0);
                 int ink = color(first, "strokeColor").or(() -> color(e, "color")).orElse(stroke);
                 float inkWeight = (float) number(first, "strokeWeight", weight);
@@ -154,7 +145,7 @@ public final class TakGraphics {
         };
     }
 
-    /** How the point is drawn; anything unrecognised falls back to its affiliation frame. */
+    /** Returns how a point is drawn, defaulting to its affiliation frame. */
     public static PointStyle pointStyle(CotEvent e) {
         String t = e.type();
         boolean hide = e.detailChild("hideLabel").isPresent();
@@ -193,7 +184,7 @@ public final class TakGraphics {
         return new PointStyle(g, color, null, null, hide);
     }
 
-    /** Every {@code <link point="lat,lon[,hae]"/>} in order, as a shape's vertices. */
+    /** Reads the link points as a shape's vertices. */
     static List<GeoPoint> linkPoints(XmlElement detail) {
         List<GeoPoint> out = new ArrayList<>();
         for (XmlElement c : detail.children()) {
@@ -210,14 +201,13 @@ public final class TakGraphics {
                     out.add(new GeoPoint(lat, lon, hae));
                 }
             } catch (NumberFormatException | ArrayIndexOutOfBoundsException ex) {
-                // one bad vertex is skipped; the rest of the shape still draws
+                // Skip a bad vertex.
             }
         }
         return out;
     }
 
-    // circles put the radius in major and minor; ellipses give full axis lengths, with swapAxis turning
-    // the stored angle back by 90 degrees so the long side keeps its place
+    // Circles give radii and ellipses give full axes, with swapAxis turning the angle back 90 degrees.
     private static List<Ring> rings(CotEvent e) {
         List<Ring> out = new ArrayList<>();
         boolean circle = !e.type().equals("u-d-c-e");
@@ -250,7 +240,7 @@ public final class TakGraphics {
         return out;
     }
 
-    // each <link line="..."> carries one stroke as a complete u-d-f event in escaped XML
+    // Each link line holds one stroke as escaped u-d-f XML.
     private static List<CotEvent> freehandStrokes(CotEvent e) {
         List<CotEvent> out = new ArrayList<>();
         for (XmlElement c : e.detail().children()) {
@@ -264,7 +254,7 @@ public final class TakGraphics {
                     out.add(stroke);
                 }
             } catch (CotFormatException ex) {
-                // a stroke that does not parse is left out; the other strokes still draw
+                // Skip a stroke that does not parse.
             }
         }
         return out;

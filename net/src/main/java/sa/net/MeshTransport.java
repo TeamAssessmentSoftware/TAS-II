@@ -18,14 +18,11 @@ import sa.core.cot.CotEvent;
 import sa.core.cot.CotFormatException;
 import sa.core.cot.TakProtocol;
 
-/**
- * Mesh situational awareness: CoT over UDP multicast, as ATAK, iTAK and WinTAK use on a LAN.
- * Receives both plain XML and TAK Protocol v1; sends XML, which every TAK client decodes.
- */
+/** CoT over UDP multicast on the local network. */
 public final class MeshTransport implements AutoCloseable {
 
     public static final InetSocketAddress SA_GROUP = new InetSocketAddress("239.2.3.1", 6969);
-    // the older chat group some clients still use
+    // Older chat group some clients still use.
     public static final InetSocketAddress CHAT_GROUP = new InetSocketAddress("224.10.10.1", 17012);
 
     private static final Logger LOG = LoggerFactory.getLogger(MeshTransport.class);
@@ -99,7 +96,7 @@ public final class MeshTransport implements AutoCloseable {
         return rejected.get();
     }
 
-    /** Sends on every usable interface: chat to the chat group, as ATAK does, everything else to the SA group. */
+    /** Sends on every usable interface, with chat going to the chat group. */
     public void send(CotEvent e) {
         MulticastSocket s;
         synchronized (this) {
@@ -127,7 +124,7 @@ public final class MeshTransport implements AutoCloseable {
 
     static List<NetworkInterface> usableInterfaces() throws SocketException {
         List<NetworkInterface> out = new ArrayList<>();
-        // -Dsa.mesh.interfaces=eth0,wlan0 picks interfaces by name, as a radio or test setup may need
+        // Interfaces picked by name with sa.mesh.interfaces.
         String chosen = System.getProperty("sa.mesh.interfaces", "").trim();
         if (!chosen.isEmpty()) {
             for (String name : chosen.split(",")) {
@@ -145,7 +142,7 @@ public final class MeshTransport implements AutoCloseable {
             }
         }
         if (out.isEmpty()) {
-            // a laptop with no network still sees itself over loopback
+            // Use loopback when no network is up.
             NetworkInterface lo = NetworkInterface.getByInetAddress(InetAddress.getLoopbackAddress());
             if (lo != null) {
                 out.add(lo);
@@ -197,7 +194,7 @@ public final class MeshTransport implements AutoCloseable {
                     received.incrementAndGet();
                     sink.accept(e, "mesh:" + packet.getAddress().getHostAddress());
                 } catch (SocketTimeoutException timeout) {
-                    // lets close() be noticed
+                    // Lets close() be noticed.
                 } catch (CotFormatException bad) {
                     rejected.incrementAndGet();
                     LOG.debug("mesh packet on {} rejected: {}", group, bad.getMessage());
@@ -207,7 +204,7 @@ public final class MeshTransport implements AutoCloseable {
                     }
                     break;
                 } catch (RuntimeException ex) {
-                    // a bad listener must not kill the receiver
+                    // Keep receiving after a listener fails.
                     LOG.warn("mesh listener failed", ex);
                 }
             }

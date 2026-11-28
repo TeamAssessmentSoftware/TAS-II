@@ -1,9 +1,6 @@
 package sa.engine.cesium;
 
-/**
- * One tile primitive as Cesium Native handed it over. Addresses point into native memory and are
- * only valid inside the event callback that delivered them; zero means absent.
- */
+/** Tile primitive from Cesium Native, valid only inside the callback. */
 public record NativePrimitive(
     double[] model,
     long positions,

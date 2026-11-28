@@ -28,15 +28,15 @@ public final class AppContext {
     public final MapLayers layers;
     public final Workspace workspace;
     public final DockManager docks;
-    // shapes and measure lines drawn on the globes; shared so both globes show the same drawings
+    // Shapes and measure lines shared by both globes.
     public final sa.app.model.Drawings drawings;
-    // KML and KMZ files imported onto the map, for Overlays ▸ File Overlays
+    // Imported KML and KMZ files.
     public final sa.app.model.FileOverlays files = new sa.app.model.FileOverlays();
-    // the project file the map's own and imported items live in between runs
+    // Saves and loads the map's items between runs.
     public final ProjectFiles projects;
-    // ground height under the pointer for every globe's readout, from cached terrain tiles
+    // Ground height lookups for the Elev readout.
     public final sa.app.maps.Elevation elevation = new sa.app.maps.Elevation(Product.cacheDir().resolve("elevation"));
-    // 3D terrain built from the same heights, for the globes' default surface; null if it could not start
+    // Local terrain server for the globes, or null if it failed to start.
     public final sa.app.maps.TerrainServer terrain = startTerrain(elevation);
     private final List<Note> notes = new ArrayList<>();
     private final List<Runnable> noteListeners = new CopyOnWriteArrayList<>();
@@ -68,7 +68,7 @@ public final class AppContext {
         return workspace.active();
     }
 
-    /** Adds a notification; safe from any thread. */
+    /** Adds a notification from any thread. */
     public void notify(String text) {
         SwingUtilities.invokeLater(() -> {
             notes.add(0, new Note(Instant.now(), text));

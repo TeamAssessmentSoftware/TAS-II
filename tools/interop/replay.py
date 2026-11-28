@@ -1,11 +1,5 @@
 #!/usr/bin/env python3
-"""Sends captured CoT packets back onto the mesh SA group exactly as they were recorded.
-
-Use it to show a TAK client the same items a real ATAK sent (the .bin files cot_capture.py writes, or
-core/src/test/resources/atak56/), for example after restarting TAS II, without driving the phone again.
-
-    python3 tools/interop/replay.py --iface 10.0.0.14 core/src/test/resources/atak56/*.bin
-"""
+"""Replays captured CoT packets onto the mesh SA group."""
 import argparse
 import socket
 import time

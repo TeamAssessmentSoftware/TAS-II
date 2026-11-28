@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/** The map widgets TAKX lists under Maps ▸ Map Widgets, shown on every globe. EDT only. */
+/** Map widget settings shared by every globe. */
 public final class Widgets {
 
     public enum Widget {

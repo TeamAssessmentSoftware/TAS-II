@@ -14,11 +14,7 @@ import sa.app.ui.Icons;
 import sa.app.ui.PaneKit;
 import sa.app.ui.Theme;
 
-/**
- * The Contacts pane: our own callsign on top, then TAKX's tree of All Chat Rooms, Groups and Teams,
- * with every TAK user heard on the mesh or a server filed under their team colour. Selecting a
- * contact selects it on the globes.
- */
+/** Contacts pane with our callsign and every TAK user grouped by team. */
 public final class ContactsPane {
 
     private ContactsPane() {
@@ -37,7 +33,7 @@ public final class ContactsPane {
         tree.setRowHeight(24);
         tree.setBackground(Theme.palette().background());
 
-        // rebuilds the tree from the store, grouping contacts by the team they report
+        // Rebuilds the tree grouped by team.
         Runnable rebuild = () -> {
             root.removeAllChildren();
             DefaultMutableTreeNode rooms = new DefaultMutableTreeNode("All Chat Rooms");
@@ -79,7 +75,7 @@ public final class ContactsPane {
         return PaneKit.pane(top, new javax.swing.JScrollPane(tree));
     }
 
-    // tree leaf for one contact, showing its callsign
+    // Tree leaf for one contact.
     private record Entry(MapItem item) {
         @Override
         public String toString() {

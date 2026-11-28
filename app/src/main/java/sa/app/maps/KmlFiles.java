@@ -16,16 +16,12 @@ import sa.core.geo.GeoPoint;
 import sa.core.geo.Geodesy;
 import sa.core.kml.Kml;
 
-/**
- * Converts between KML features and map items for Maps ▸ KML/KMZ Import and Export, the Data tab's KML
- * buttons and files dropped on a globe. Placemarks become spots, lines and polygons under File Overlays;
- * export writes markers, spots and shapes back out with their colours.
- */
+/** Converts between KML features and map items. */
 public final class KmlFiles {
 
-    // KML's default colour for icons, lines and fills when a style says nothing
+    // KML default colour.
     private static final int KML_WHITE = 0xFFFFFFFF;
-    // points per circle or ellipse when exported, since KML has no curves
+    // Points per exported circle or ellipse.
     private static final int RING_POINTS = 72;
     private static final Pattern BREAK = Pattern.compile("(?i)<br\\s*/?>|</p>|</div>|</tr>|</li>|</h[1-6]>");
     private static final Pattern TAG = Pattern.compile("(?s)<!--.*?-->|<[^>]*>");
@@ -33,10 +29,7 @@ public final class KmlFiles {
     private KmlFiles() {
     }
 
-    /**
-     * The map items for one imported file. Their uids start with {@code kml-<overlayId>-} so they never collide
-     * with CoT from the network, and their origin is FILE, so nothing sends or sweeps them on its own.
-     */
+    /** Builds the map items for one imported file. */
     public static List<MapItem> toItems(String overlayId, List<Kml.Feature> features, CotBuilders.Identity me,
                                         Instant now) {
         List<MapItem> out = new ArrayList<>();
@@ -66,7 +59,7 @@ public final class KmlFiles {
         return out;
     }
 
-    /** KML features for the given items, in folders named after their Overlays category. */
+    /** Builds KML features for items, grouped in folders by category. */
     public static List<Kml.Feature> toFeatures(Collection<MapItem> items) {
         List<Kml.Feature> out = new ArrayList<>();
         for (MapItem item : items) {
@@ -91,7 +84,7 @@ public final class KmlFiles {
         return out;
     }
 
-    /** A KML description as plain text: tags dropped, breaks kept, common entities decoded. */
+    /** Converts a KML description to plain text. */
     static String plainText(String html) {
         if (html == null || html.isBlank()) {
             return "";
@@ -103,7 +96,7 @@ public final class KmlFiles {
         return s.replaceAll("[ \\t\\x0B\\f\\r]+", " ").replaceAll(" *\n[ \n]*", "\n").strip();
     }
 
-    // the folder an exported item goes in, named like the Overlays category that lists it
+    // Export folder for an item.
     private static String folder(MapItem item) {
         if (item.origin() == MapItem.Origin.FILE) {
             return "File Overlays";
@@ -118,7 +111,7 @@ public final class KmlFiles {
         };
     }
 
-    // a circle or ellipse ring as a closed outline, since KML has no curves
+    // Circle or ellipse ring as a closed outline.
     private static List<GeoPoint> ring(GeoPoint centre, TakGraphics.Ring r) {
         List<GeoPoint> pts = new ArrayList<>(RING_POINTS + 1);
         double a = r.alongMetres();

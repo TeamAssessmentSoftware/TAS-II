@@ -22,10 +22,7 @@ import sa.engine.CameraState;
 import sa.engine.GlobeEngine;
 import sa.engine.GlobeView;
 
-/**
- * The centre of the window: Globe 1, and Globe 2 beside it when opened. Each globe has its own
- * camera and layer choices; the last one clicked is the one ribbon tools act on, as in TAKX.
- */
+/** The globe workspace with one or two globes side by side. */
 public final class Workspace extends JPanel {
 
     public static final int MAX_GLOBES = 2;
@@ -50,7 +47,7 @@ public final class Workspace extends JPanel {
         setBackground(Theme.palette().chrome());
     }
 
-    /** Runs for every globe, including ones already open. */
+    /** Runs an action for every globe, now and later. */
     public void onGlobe(Consumer<GlobePane> c) {
         created.add(c);
         globes.forEach(h -> c.accept(h.pane));
@@ -159,7 +156,7 @@ public final class Workspace extends JPanel {
             super(new BorderLayout());
             this.pane = pane;
             Palette p = Theme.palette();
-            // a sand tab on a dark strip, as TAKX heads each globe
+            // Tab strip above each globe.
             bar.setBackground(p.chrome());
             bar.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 4));
             tab.setBackground(p.accent());

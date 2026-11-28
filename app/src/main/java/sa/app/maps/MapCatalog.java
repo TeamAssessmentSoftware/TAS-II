@@ -18,27 +18,22 @@ import sa.app.Settings;
 import sa.engine.ImagerySource;
 import sa.engine.TilesetSource;
 
-/**
- * Every map the Maps pane offers: TAKX's public default USGS NAIP Plus, the USGS and OpenStreetMap
- * imagery and the keyed Google and Bing maps in catalog.json, and the terrain and 3D entries listed
- * here. Keyed maps appear once their provider's key is set under Settings ▸ Tool Preferences; any
- * other server is added with Maps ▸ Connect to Imagery Server, as in TAKX.
- */
+/** Every map the Maps pane offers. */
 public final class MapCatalog {
 
-    /** One map. keySetting names the settings entry holding its key, or is null for keyless maps. */
+    /** One map, with the settings name of its key or null when it needs none. */
     public record Entry(String id, String group, String name, String keySetting, Kind kind, boolean regional,
                         JsonObject spec) {
     }
 
-    /** A provider whose maps need the user's own key, with where to get one. */
+    /** Provider whose maps need the user's own key. */
     public record Provider(String id, String name, String keyName, String signupUrl, String note) {
         public String setting() {
             return "keys." + id;
         }
     }
 
-    /** Which Maps pane section an entry belongs in: draped imagery, the globe surface, or 3D models. */
+    /** Maps pane section an entry belongs to. */
     public enum Kind { IMAGERY, SURFACE, MODELS }
 
     public static final List<Entry> ENTRIES;
@@ -54,7 +49,7 @@ public final class MapCatalog {
                 p.get("keyName").getAsString(), p.get("signupUrl").getAsString(), p.get("note").getAsString()));
         }
         List<Entry> entries = new ArrayList<>();
-        // TAKX's default imagery, not in the TAS list
+        // Default imagery.
         JsonObject naip = new JsonObject();
         naip.addProperty("type", "wms");
         naip.addProperty("url", "https://imagery.nationalmap.gov/arcgis/services/USGSNAIPPlus/ImageServer/WMSServer");
@@ -69,7 +64,7 @@ public final class MapCatalog {
             entries.add(new Entry(m.get("id").getAsString(), m.get("group").getAsString(), m.get("name").getAsString(),
                 provider == null ? null : "keys." + provider, Kind.IMAGERY, regional, m));
         }
-        // terrain from open height data, served by TerrainServer; needs no key
+        // Keyless terrain from open height data.
         entries.add(new Entry("terrain", "Terrain", "World Terrain", null, Kind.SURFACE, false, new JsonObject()));
         entries.add(new Entry("ion-world-terrain", "Terrain", "Cesium World Terrain", Settings.ION_TOKEN, Kind.SURFACE,
             false, new JsonObject()));
@@ -96,7 +91,7 @@ public final class MapCatalog {
         }
     }
 
-    /** Builds the engine source for an imagery entry, putting the user's key in where the service needs one. */
+    /** Builds the engine source for an imagery entry, adding the user's key. */
     public static ImagerySource imagery(String id, Settings s) {
         Entry e = entry(id);
         JsonObject m = e.spec();
@@ -112,7 +107,7 @@ public final class MapCatalog {
                 m.has("options") && !m.get("options").isJsonNull() ? m.get("options").getAsString() : null);
             case "wms" -> new ImagerySource.Wms(e.name(), m.get("url").getAsString(), m.get("layer").getAsString(),
                 "image/png", Map.of(), max, credit, 0);
-            // below minLevel some services answer 404 for every tile, so nothing is asked for there
+            // Some services return 404 for every tile below minLevel.
             default -> new ImagerySource.UrlTemplate(e.name(), m.get("url").getAsString().replace("{key}", key),
                 Map.of(), m.has("minLevel") ? m.get("minLevel").getAsInt() : 0, max, 256, false, credit, 0);
         };

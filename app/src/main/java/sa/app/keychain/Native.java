@@ -3,7 +3,7 @@ package sa.app.keychain;
 /** Runs one call into a system library for the keychains. */
 final class Native {
 
-    /** A call through a downcall handle, which declares Throwable but throws nothing checked. */
+    /** Downcall that may throw Throwable. */
     @FunctionalInterface
     interface Call<T> {
         T run() throws Throwable;

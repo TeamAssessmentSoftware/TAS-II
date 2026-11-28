@@ -26,7 +26,7 @@ import sa.core.coord.CoordFormat;
 import sa.core.cot.Affiliation;
 import sa.core.geo.Geodesy;
 
-/** A list of map items with their symbol, MGRS and range and bearing from us. Click flies to one. */
+/** List of map items with symbol, MGRS, range and bearing. */
 final class ItemList extends JList<MapItem> {
 
     private final AppContext app;

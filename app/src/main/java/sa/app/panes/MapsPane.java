@@ -34,10 +34,7 @@ import sa.app.ui.Icons;
 import sa.app.ui.PaneKit;
 import sa.app.ui.Theme;
 
-/**
- * Maps, as TAKX's Layer View Manager: a toolbar, a layer filter, and sections for favourites,
- * imagery, elevation, models, extra tools and map widgets. Boxes act on the focused workspace.
- */
+/** Maps pane with the layer filter, layer stack and map sections. */
 public final class MapsPane {
 
     private static final String FAVOURITES = "maps.favorites";
@@ -86,7 +83,7 @@ public final class MapsPane {
             GlobePane g = app.activeGlobe();
 
             JPanel favBody = PaneKit.column();
-            // one section per catalogue group, in the order the groups first appear
+            // One section per catalogue group, in first-seen order.
             java.util.Map<String, JPanel> imageryGroups = new java.util.LinkedHashMap<>();
             JPanel imageryBody = PaneKit.column();
             imageryGroups.put("Imagery", imageryBody);
@@ -97,7 +94,7 @@ public final class MapsPane {
                 if (!q.isEmpty() && !e.name().toLowerCase(Locale.ROOT).contains(q)) {
                     continue;
                 }
-                // the regional list is long, so it only shows while searching
+                // Regional maps only show while searching.
                 if (e.regional() && q.isEmpty()) {
                     regionalHidden++;
                     continue;
@@ -198,7 +195,7 @@ public final class MapsPane {
         return new PaneKit.Section(name, body);
     }
 
-    // one layer: show box, globe icon, name (green when it can load), favourite star
+    // One layer row with its show box, name and favourite star.
     private static JComponent layerRow(AppContext app, String key, String name, String keySetting, GlobePane g,
                                        Set<String> favs, String[] selected, Runnable refresh) {
         MapLayers layers = app.layers;
@@ -300,11 +297,7 @@ public final class MapsPane {
     }
 
 
-    /**
-     * Layer Stack: the imagery on the globes as it draws, top layer first, like the layers of a cake. The eye shows
-     * or hides a layer on the focused workspace, the arrows move it up or down, Cycle sends the top one to the
-     * bottom so the next shows. The globe blends the top four shown layers.
-     */
+    /** Layer Stack section listing the drawn imagery, top layer first. */
     private static JComponent stackSection(AppContext app, GlobePane g) {
         MapLayers layers = app.layers;
         JPanel body = PaneKit.column();

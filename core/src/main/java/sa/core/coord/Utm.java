@@ -3,10 +3,7 @@ package sa.core.coord;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Wgs84;
 
-/**
- * Universal Transverse Mercator on WGS84, using Krüger's series to third order in n
- * (millimetre accuracy inside a zone).
- */
+/** UTM on WGS84 using Krüger's series. */
 public final class Utm {
 
     public record Coordinate(int zone, boolean north, double easting, double northing) {
@@ -43,7 +40,7 @@ public final class Utm {
     private Utm() {
     }
 
-    /** True where UTM applies; outside it MGRS uses UPS. */
+    /** True where UTM applies. */
     public static boolean covers(double latitude) {
         return latitude >= -80.0 && latitude < 84.0;
     }

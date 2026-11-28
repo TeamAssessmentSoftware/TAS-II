@@ -9,10 +9,7 @@ import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import sa.core.cot.GeoChat;
 
-/**
- * Every chat conversation this session has seen, newest message last, for the Chats pane. Messages come
- * in from Comms and from our own sends; a message heard twice (mesh and server) is kept once. EDT only.
- */
+/** Chat conversations seen this session, for the Chats pane. */
 public final class ChatLog {
 
     private final Map<String, List<GeoChat.Message>> conversations = new LinkedHashMap<>();
@@ -29,10 +26,7 @@ public final class ChatLog {
         listeners.add(r);
     }
 
-    /**
-     * Files a message under its conversation. A direct message from someone else is filed under their uid,
-     * as ATAK does, so both sides of a direct chat land in one place.
-     */
+    /** Files a message under its conversation. */
     public void add(GeoChat.Message m, String selfUid) {
         if (!seen.add(m.messageId())) {
             return;
@@ -48,7 +42,7 @@ public final class ChatLog {
         listeners.forEach(Runnable::run);
     }
 
-    /** Opens an empty conversation with one user, for New Chat; does nothing if it is already there. */
+    /** Opens an empty conversation with a user unless one exists. */
     public void open(String uid, String callsign) {
         if (!conversations.containsKey(uid)) {
             conversations.put(uid, new ArrayList<>());

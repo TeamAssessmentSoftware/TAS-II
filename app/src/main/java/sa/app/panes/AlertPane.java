@@ -16,11 +16,7 @@ import sa.app.ui.Theme;
 import sa.core.cot.CotBuilders;
 import sa.core.geo.GeoPoint;
 
-/**
- * The ALERT pane: TAKX's emergency beacon. Both switches must be unlocked to send, so one stray click
- * cannot raise an emergency. While armed it resends every 10 seconds; locking either switch sends
- * the cancel that clears the alert on every other client.
- */
+/** ALERT pane that sends and cancels the emergency beacon. */
 public final class AlertPane {
 
     private static final int RESEND_MS = 10_000;
@@ -38,7 +34,7 @@ public final class AlertPane {
         JLabel status = new JLabel(" ");
         boolean[] armed = {false};
 
-        // resends the beacon while both switches are on, so others keep seeing it until it is cancelled
+        // Resends the beacon while armed.
         Timer resend = new Timer(RESEND_MS, e -> send(app, (CotBuilders.Emergency) type.getSelectedItem(),
             message.getText(), status));
 
@@ -96,7 +92,7 @@ public final class AlertPane {
         status.setForeground(Theme.palette().alert());
     }
 
-    // switch look: grey "Off / LOCKED" when safe, red "On / ARMED" when unlocked
+    // Styles a switch as locked or armed.
     private static void style(JToggleButton b, JLabel state) {
         boolean on = b.isSelected();
         b.setText(on ? "On" : "Off");

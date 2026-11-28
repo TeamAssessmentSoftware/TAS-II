@@ -1,7 +1,6 @@
 name: dependencies
 
-# Sends the resolved Gradle dependencies to GitHub, so Dependabot alerts cover the Java libraries too;
-# GitHub cannot read them from the version catalog on its own.
+# Sends the Gradle dependency graph to GitHub for Dependabot alerts.
 on:
   push:
     branches: [main]

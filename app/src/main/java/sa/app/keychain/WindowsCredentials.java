@@ -17,17 +17,14 @@ import java.lang.invoke.MethodHandle;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 
-/**
- * The Windows keychain: one generic credential per key in Credential Manager, named "TAS II/" and the key's
- * name, kept for this user on this computer.
- */
+/** Windows keychain storage in Credential Manager. */
 final class WindowsCredentials implements Keychain {
 
     private static final int GENERIC = 1;          // CRED_TYPE_GENERIC
-    private static final int LOCAL_MACHINE = 2;    // CRED_PERSIST_LOCAL_MACHINE: this user, not roamed
+    private static final int LOCAL_MACHINE = 2;    // CRED_PERSIST_LOCAL_MACHINE
     private static final int NOT_FOUND = 1168;     // ERROR_NOT_FOUND
     private static final int MAX_BLOB = 5 * 512;   // CRED_MAX_CREDENTIAL_BLOB_SIZE
-    // CREDENTIALW as 64-bit Windows lays it out
+    // CREDENTIALW layout on 64-bit Windows.
     private static final StructLayout CREDENTIAL = MemoryLayout.structLayout(JAVA_INT.withName("Flags"),
         JAVA_INT.withName("Type"), ADDRESS.withName("TargetName"), ADDRESS.withName("Comment"),
         MemoryLayout.sequenceLayout(2, JAVA_INT).withName("LastWritten"), JAVA_INT.withName("CredentialBlobSize"),
@@ -37,7 +34,7 @@ final class WindowsCredentials implements Keychain {
     private static final StructLayout CALL_STATE = Linker.Option.captureStateLayout();
 
     private final String service;
-    // where GetLastError lands in the call state; only Windows has it
+    // Offset of GetLastError in the captured call state.
     private final long lastError;
     private final MethodHandle write;
     private final MethodHandle read;

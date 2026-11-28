@@ -10,17 +10,12 @@ import java.util.Locale;
 import javax.swing.JFrame;
 import sa.app.Settings;
 
-/**
- * Where the main window opens and how big it is. Like TAKX it opens maximized into the space the desktop
- * leaves free (between the top bar and the dock), and remembers its size, place and maximized state.
- * A window that asks for exactly the monitor's size gets taken for an old fullscreen game by GNOME's
- * Mutter, which then drops its title bar, buttons and dragging; the restored size here stays smaller.
- */
+/** Opens the main window maximized and remembers its size and place. */
 public final class WindowPlacement {
 
     static final String BOUNDS = "ui.window.bounds";
     static final String MAXIMIZED = "ui.window.maximized";
-    // room the restored window leaves around itself inside the work area
+    // Gap around the restored window.
     private static final int MARGIN = 48;
 
     private WindowPlacement() {
@@ -40,7 +35,7 @@ public final class WindowPlacement {
         track(frame, settings);
     }
 
-    /** The restored size when nothing is saved: TAKX's 1600x900 or less, centred in the work area. */
+    /** Default restored size, kept smaller than the screen so GNOME does not treat it as fullscreen. */
     static Rectangle defaultBounds(Rectangle work) {
         int w = Math.min(1600, work.width - 2 * MARGIN);
         int h = Math.min(900, work.height - 2 * MARGIN);
@@ -49,7 +44,7 @@ public final class WindowPlacement {
         return new Rectangle(work.x + (work.width - w) / 2, work.y + (work.height - h) / 2, w, h);
     }
 
-    // saves the restored bounds while the window is normal, and the maximized flag whenever it changes
+    // Saves the window bounds and maximized state as they change.
     private static void track(JFrame frame, Settings settings) {
         frame.addComponentListener(new ComponentAdapter() {
             @Override
@@ -72,7 +67,7 @@ public final class WindowPlacement {
             Boolean.toString((e.getNewState() & Frame.MAXIMIZED_BOTH) == Frame.MAXIMIZED_BOTH)));
     }
 
-    // a saved place counts only if it is smaller than and mostly on one of today's screens
+    // True when saved bounds fit on a current screen.
     static boolean fits(Rectangle r) {
         for (GraphicsDevice d : GraphicsEnvironment.getLocalGraphicsEnvironment().getScreenDevices()) {
             Rectangle screen = d.getDefaultConfiguration().getBounds();

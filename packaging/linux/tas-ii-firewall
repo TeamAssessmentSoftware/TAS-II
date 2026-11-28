@@ -1,10 +1,8 @@
 #!/bin/sh
-# Opens (add) or closes (remove) the ports TAS II needs on this machine's firewall: the mesh SA and chat
-# groups on UDP 6969 and 17012, and direct CoT on TCP 4242-4251. The package scripts run it as root at
-# install and removal; the app runs it through pkexec for AppImage and tar.gz installs. Never fails.
+# Opens or closes the app's firewall ports.
 action="${1:-add}"
 
-# pacman 7 runs install scripts in a private network namespace, where firewall changes would be lost
+# Firewall changes are lost inside pacman 7's private network namespace.
 if [ -r /proc/1/ns/net ] && [ "$(readlink /proc/self/ns/net)" != "$(readlink /proc/1/ns/net)" ] \
     && command -v systemd-run >/dev/null 2>&1 && [ -z "${TAS_II_FIREWALL_INNER:-}" ]; then
     exec systemd-run --quiet --wait --collect --pipe --setenv=TAS_II_FIREWALL_INNER=1 \
@@ -13,7 +11,7 @@ fi
 
 here="$(dirname "$(readlink -f "$0")")"
 
-# UFW (Ubuntu, Debian, Mint): an application profile, allowed by name; works while UFW is off too
+# UFW application profile.
 if command -v ufw >/dev/null 2>&1; then
     profile=/etc/ufw/applications.d/tas-ii
     if [ "$action" = add ]; then
@@ -25,7 +23,7 @@ if command -v ufw >/dev/null 2>&1; then
     fi
 fi
 
-# firewalld (Fedora, RHEL, Rocky, Alma, openSUSE): a service in the default zone
+# firewalld service in the default zone.
 if command -v firewall-cmd >/dev/null 2>&1 || command -v firewall-offline-cmd >/dev/null 2>&1; then
     service=/etc/firewalld/services/tas-ii.xml
     if [ "$action" = add ]; then

@@ -14,13 +14,10 @@ import java.lang.foreign.StructLayout;
 import java.lang.foreign.SymbolLookup;
 import java.lang.invoke.MethodHandle;
 
-/**
- * The Linux keychain: the desktop's Secret Service (GNOME Keyring, or KWallet on KDE) through libsecret. Each
- * key is one item in the default keyring, found by the attributes application and name.
- */
+/** Linux keychain storage through libsecret. */
 final class SecretService implements Keychain {
 
-    // libsecret's SecretSchema: a name, flags, up to 32 (name, type) attributes, then reserved fields
+    // Layout of libsecret's SecretSchema.
     private static final StructLayout ATTRIBUTE = MemoryLayout.structLayout(ADDRESS.withName("name"),
         JAVA_INT.withName("type"), MemoryLayout.paddingLayout(4));
     private static final StructLayout SCHEMA = MemoryLayout.structLayout(ADDRESS.withName("name"),
@@ -42,7 +39,7 @@ final class SecretService implements Keychain {
         Arena arena = Arena.global();
         SymbolLookup secret = SymbolLookup.libraryLookup("libsecret-1.so.0", arena);
         SymbolLookup glib = SymbolLookup.libraryLookup("libglib-2.0.so.0", arena);
-        // these take the attribute names and values after the fixed arguments, ended by a null
+        // Variadic attribute pairs end with a null.
         store = linker.downcallHandle(secret.findOrThrow("secret_password_store_sync"),
             FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS,
                 ADDRESS, ADDRESS, ADDRESS, ADDRESS, ADDRESS), Linker.Option.firstVariadicArg(6));
@@ -54,7 +51,7 @@ final class SecretService implements Keychain {
             Linker.Option.firstVariadicArg(3));
         free = linker.downcallHandle(secret.findOrThrow("secret_password_free"), FunctionDescriptor.ofVoid(ADDRESS));
         freeError = linker.downcallHandle(glib.findOrThrow("g_error_free"), FunctionDescriptor.ofVoid(ADDRESS));
-        // two string attributes; the zeroed third one ends the list
+        // Two string attributes, ended by a zeroed entry.
         schema = arena.allocate(SCHEMA);
         schema.fill((byte) 0);
         schema.set(ADDRESS, 0, arena.allocateFrom("tas-ii"));
@@ -77,7 +74,7 @@ final class SecretService implements Keychain {
             try {
                 return found.reinterpret(Long.MAX_VALUE).getString(0);
             } finally {
-                // libsecret wipes the copy before freeing it
+                // Libsecret wipes the copy when freeing it.
                 call(() -> {
                     free.invokeExact(found);
                     return null;
@@ -110,7 +107,7 @@ final class SecretService implements Keychain {
     public synchronized void remove(String name) throws IOException {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment error = error(arena);
-            // false without an error only means there was nothing to remove
+            // False with no error means nothing was removed.
             call(() -> (int) clear.invokeExact(schema, MemorySegment.NULL, error,
                 arena.allocateFrom("application"), arena.allocateFrom(service), arena.allocateFrom("name"),
                 arena.allocateFrom(name), MemorySegment.NULL));
@@ -129,7 +126,7 @@ final class SecretService implements Keychain {
         return e;
     }
 
-    // a GError is (domain, code, message); the message says what failed, such as no Secret Service running
+    // Reads the GError message and frees it.
     private void check(MemorySegment error) throws IOException {
         MemorySegment e = error.get(ADDRESS, 0);
         if (e.address() == 0) {

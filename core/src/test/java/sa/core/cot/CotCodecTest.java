@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 class CotCodecTest {
 
-    // an SA message shaped like the ones ATAK sends on the mesh
+    // SA message as ATAK sends it on the mesh.
     private static final String SA = CotXml.HEADER + "\n"
         + "<event version=\"2.0\" uid=\"ANDROID-abc123\" type=\"a-f-G-U-C\" how=\"m-g\""
         + " time=\"2026-11-27T12:00:00.000Z\" start=\"2026-11-27T12:00:00.000Z\" stale=\"2026-11-27T12:06:00.000Z\">"
@@ -53,7 +53,7 @@ class CotCodecTest {
         assertThat(back.time()).isEqualTo(e.time());
         assertThat(back.lat()).isEqualTo(e.lat());
         assertThat(back.callsign()).contains("VIPER");
-        // same children, though typed ones come first after decoding
+        // Same children, though typed ones come first.
         assertThat(back.detail().children()).containsExactlyInAnyOrderElementsOf(e.detail().children());
     }
 
@@ -94,7 +94,7 @@ class CotCodecTest {
     void deepNestingIsRefusedNotOverflowed() {
         StringBuilder deep = new StringBuilder("<x>".repeat(20_000)).append("</x>".repeat(20_000));
         String xml = SA.replace("<remarks>", deep + "<remarks>");
-        // the JDK parser caps depth at 100; anything real is far shallower
+        // The JDK parser caps depth at 100.
         assertThatThrownBy(() -> CotXml.parse(xml)).isInstanceOf(CotFormatException.class);
         String fine = SA.replace("<remarks>", "<a><b><c/></b></a><remarks>");
         assertThat(CotXml.parse(fine).detailChild("a")).isPresent();

@@ -5,7 +5,7 @@ import org.lwjgl.opengl.CGL;
 import org.lwjgl.opengl.GL;
 import org.lwjgl.system.MemoryStack;
 
-/** macOS: a CGL context, no window and no main-thread requirement. */
+/** Windowless CGL context for macOS. */
 final class CglContext implements GlContext {
 
     // CGL pixel format attributes
@@ -34,7 +34,7 @@ final class CglContext implements GlContext {
             };
             int err = CGL.CGLChoosePixelFormat(attribs, pix, count);
             if (err != 0 || pix.get(0) == 0) {
-                // software renderer as a last resort, as in a VM
+                // Software renderer as a last resort.
                 int[] soft = {PFA_OPENGL_PROFILE, PROFILE_GL4_CORE, PFA_COLOR_SIZE, 24, PFA_DEPTH_SIZE, 24, 0};
                 err = CGL.CGLChoosePixelFormat(soft, pix, count);
                 if (err != 0 || pix.get(0) == 0) {

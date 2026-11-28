@@ -9,10 +9,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * GeoChat, the chat ATAK, WinTAK and TAKX share: one b-t-f event per message, written the way ATAK's
- * GeoChatService writes it so all of them file it in the same conversation. The Chats pane and Comms use it.
- */
+/** GeoChat messages as ATAK writes them. */
 public final class GeoChat {
 
     /** The conversation everyone on the network is in. */
@@ -25,20 +22,17 @@ public final class GeoChat {
     private GeoChat() {
     }
 
-    /** Chat messages, not their delivered and read receipts (b-t-f-d, b-t-f-r). */
+    /** True for chat messages but not receipts. */
     public static boolean isMessage(CotEvent e) {
         return "b-t-f".equals(e.type());
     }
 
-    /** Anything in the chat family, receipts included, so it never ends up on the map. */
+    /** True for any chat traffic, receipts included. */
     public static boolean isChatTraffic(CotEvent e) {
         return e.type().startsWith("b-t-f");
     }
 
-    /**
-     * A message from us. {@code conversationId} is ALL_CHAT_ROOMS or the other user's uid for a direct
-     * chat; {@code room} is what the conversation is called (All Chat Rooms or their callsign).
-     */
+    /** Builds a chat message from us to a conversation. */
     public static CotEvent message(CotBuilders.Identity me, String conversationId, String room, String text,
                                    double lat, double lon, Instant now) {
         String messageId = UUID.randomUUID().toString();
@@ -51,7 +45,7 @@ public final class GeoChat {
         d.add(XmlElement.of("link", ordered("uid", me.uid(), "type", "a-f-G-U-C", "relation", "p-p")));
         d.add(new XmlElement("remarks", ordered("source", "BAO.F.ATAK." + me.uid(), "to", conversationId,
             "time", CotXml.formatTime(now)), List.of(), text));
-        // a TAK Server sends an event with marti destinations to those users only, so a direct chat stays private
+        // Marti destinations keep a direct chat private on a server.
         if (!ALL_CHAT_ROOMS.equals(conversationId)) {
             d.add(new XmlElement("marti", Map.of(), List.of(XmlElement.of("dest", ordered("callsign", room)),
                 XmlElement.of("dest", ordered("uid", conversationId))), ""));
@@ -61,7 +55,7 @@ public final class GeoChat {
             CotEvent.UNKNOWN, new XmlElement("detail", Map.of(), d, ""), null, null, null);
     }
 
-    /** The message in a b-t-f event, or empty for anything else or a message missing its text. */
+    /** Reads the message in a b-t-f event. */
     public static Optional<Message> read(CotEvent e) {
         if (!isMessage(e)) {
             return Optional.empty();

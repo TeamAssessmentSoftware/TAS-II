@@ -14,10 +14,7 @@ import sa.core.cot.TakGraphics.ShapeKind;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Geodesy;
 
-/**
- * Reads real ATAK 5.6 packets (test resources atak56/) and checks the shapes and styles against what ATAK's
- * own details pane showed for the same items: radius, width, length, range, bearing and MGRS positions.
- */
+/** Tests shape and style reading against real ATAK 5.6 packets. */
 class TakGraphicsTest {
 
     private static CotEvent packet(String name) throws IOException {
@@ -39,7 +36,7 @@ class TakGraphicsTest {
     void circleHasAtakRadiusAndCentre() throws IOException {
         Shape s = shape("circle.bin");
         assertThat(s.kind()).isEqualTo(ShapeKind.CIRCLE);
-        // ATAK: Radius 493 m, Center Location 18S UJ 26428 06158, white at 50% fill
+        // ATAK showed radius 493 m at 18S UJ 26428 06158.
         assertThat(s.rings()).hasSize(1);
         assertThat(s.rings().get(0).alongMetres()).isCloseTo(493, within(0.5));
         assertThat(Mgrs.format(s.centre())).isEqualTo("18S UJ 26428 06158");
@@ -54,7 +51,7 @@ class TakGraphicsTest {
         assertThat(s.kind()).isEqualTo(ShapeKind.RECTANGLE);
         List<GeoPoint> c = s.lines().get(0);
         assertThat(c).hasSize(4);
-        // ATAK: Width 672 m, Length 348 m; it was recoloured red before sending
+        // ATAK showed width 672 m and length 348 m.
         double a = metres(c.get(0), c.get(1));
         double b = metres(c.get(1), c.get(2));
         assertThat(Math.max(a, b)).isCloseTo(672, within(1.0));
@@ -84,7 +81,7 @@ class TakGraphicsTest {
         Shape s = shape("ellipse.bin");
         assertThat(s.kind()).isEqualTo(ShapeKind.ELLIPSE);
         TakGraphics.Ring r = s.rings().get(0);
-        // drawn with a 150 m east-west edge and 80 m depth; ATAK showed it wide and short
+        // Drawn 150 m wide and 80 m deep.
         GeoPoint east = Geodesy.direct(s.centre(), r.bearingDegrees() + 90, r.acrossMetres());
         GeoPoint north = Geodesy.direct(s.centre(), r.bearingDegrees(), r.alongMetres());
         assertThat(Math.abs(east.latitude() - s.centre().latitude())).isLessThan(1e-5);
@@ -97,7 +94,7 @@ class TakGraphicsTest {
         Shape s = shape("range-bearing-line.bin");
         assertThat(s.kind()).isEqualTo(ShapeKind.RANGE_BEARING_LINE);
         List<GeoPoint> l = s.lines().get(0);
-        // ATAK: 18S UJ 23344 06436 to 18S UJ 23456 06378, R 127 m, B 116°T
+        // ATAK showed 127 m at 116 degrees true.
         assertThat(Mgrs.format(l.get(0))).isEqualTo("18S UJ 23344 06436");
         assertThat(Mgrs.format(l.get(1))).isEqualTo("18S UJ 23456 06378");
         Geodesy.Inverse inv = Geodesy.inverse(l.get(0), l.get(1));
@@ -109,7 +106,7 @@ class TakGraphicsTest {
     void rangeAndBearingCircle() throws IOException {
         Shape s = shape("range-bearing-circle.bin");
         assertThat(s.kind()).isEqualTo(ShapeKind.RANGE_BEARING_CIRCLE);
-        // ATAK: Radius 37 m, 18S UJ 23304 06365
+        // ATAK showed radius 37 m.
         assertThat(s.rings().get(0).alongMetres()).isCloseTo(37, within(0.5));
         assertThat(Mgrs.format(s.centre())).isEqualTo("18S UJ 23304 06365");
     }
@@ -120,7 +117,7 @@ class TakGraphicsTest {
         assertThat(s.kind()).isEqualTo(ShapeKind.FREEHAND);
         assertThat(s.lines()).hasSize(1);
         assertThat(s.lines().get(0)).hasSizeGreaterThanOrEqualTo(2);
-        // ATAK drew this stroke red although the outer event's strokeColor says white
+        // ATAK drew this stroke red despite the outer white strokeColor.
         assertThat(s.strokeArgb()).isEqualTo(0xFFFF0000);
     }
 
@@ -138,13 +135,13 @@ class TakGraphicsTest {
     private static final CotBuilders.Identity ME = new CotBuilders.Identity("TAS2-test", "TESTER", "Cyan",
         "Team Member", "pc", "Linux", "TAS II", "0.1.0");
 
-    // what we write must read back the same through both wire formats ATAK uses
+    // Round trips a shape through both wire formats.
     private static Shape roundTrip(Shape s) {
         CotEvent sent = CotBuilders.shape("u-1", s, "Shape", ME, java.time.Instant.parse("2026-11-28T07:00:00Z"));
         Shape viaXml = TakGraphics.shape(CotXml.parse(CotXml.write(sent))).orElseThrow();
         byte[] mesh = TakProtocol.encodeMesh(sent, 1);
         Shape viaProto = TakGraphics.shape(TakProtocol.decodeMesh(mesh, mesh.length)).orElseThrow();
-        // heights are NaN when a vertex has none, and NaN must count as equal here
+        // Treat NaN heights as equal.
         assertThat(viaProto).usingRecursiveComparison()
             .withEqualsForType((x, y) -> Double.compare(x, y) == 0, Double.class).isEqualTo(viaXml);
         return viaXml;
@@ -183,7 +180,7 @@ class TakGraphicsTest {
             List.of(new TakGraphics.Ring(40, 75, 180)), 0xFFFF0000, 3f, TakGraphics.StrokeStyle.SOLID, 0x96FF0000, false);
         CotEvent e = CotBuilders.shape("u-2", wide, "Ellipse", ME, java.time.Instant.now());
         XmlElement ellipse = e.detailChild("shape").orElseThrow().child("ellipse").orElseThrow();
-        // the same form ATAK wrote for its own wide ellipse in ellipse.bin
+        // Same form ATAK wrote for its own wide ellipse.
         assertThat(ellipse.attr("swapAxis")).isEqualTo("true");
         assertThat(Double.parseDouble(ellipse.attr("major"))).isEqualTo(150.0);
         assertThat(Double.parseDouble(ellipse.attr("minor"))).isEqualTo(80.0);

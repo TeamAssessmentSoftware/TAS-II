@@ -13,10 +13,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import javax.imageio.ImageIO;
 import org.junit.jupiter.api.Test;
 
-/**
- * Renders real tiles through the whole stack: EGL or CGL or WGL, Cesium Native, the GL renderer and
- * readback. Needs the native library and the network, so it runs only with -Dsa.it=true.
- */
+/** Renders real tiles through the whole stack, enabled with -Dsa.it=true. */
 class GlobeEngineIT {
 
     private static int pixelAt(BufferedImage img, Camera cam, double lat, double lon) {
@@ -61,13 +58,13 @@ class GlobeEngineIT {
             ImageIO.write(copy, "png", out.resolve("globe-whole.png").toFile());
             assertThat(done).as("tiles still loading after 90 s").isTrue();
 
-            // the globe is centred, so the middle pixel is imagery and the corner is space
+            // Middle pixel is imagery and the corner is space.
             int centre = copy.getRGB(400, 300) & 0xFFFFFF;
             int corner = copy.getRGB(5, 5) & 0xFFFFFF;
             assertThat(centre).isNotEqualTo(corner);
             assertThat(corner).isEqualTo(0x0B0D11);
 
-            // orientation: the Sahara must be sand and the mid Atlantic water, wherever the camera puts them
+            // Checks orientation by the colours of the Sahara and the Atlantic.
             int sahara = pixelAt(copy, f.camera(), 23, 10);
             int atlantic = pixelAt(copy, f.camera(), 5, -30);
             assertThat(red(sahara)).as("Sahara pixel %06X", sahara).isGreaterThan(blue(sahara) + 40);

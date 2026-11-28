@@ -1,11 +1,5 @@
 #!/bin/sh
-# Installs TAS II on any Linux distribution from the packages next to this script:
-#   sudo sh install.sh          install or upgrade
-#   sudo sh install.sh remove   uninstall
-# apt, dnf, zypper and pacman systems get the native package, so the package manager pulls in every
-# library TAS II needs. Other systems (Void, Solus, Gentoo, Slackware...) get the tar.gz in /opt/tas-ii
-# with a menu entry, a tas-ii command and firewall rules, plus the libraries where the package manager is
-# known. Needs glibc 2.28 or newer and x86-64.
+# Installs TAS II from the packages beside it, or removes it with the remove argument.
 set -eu
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -42,7 +36,7 @@ if command -v apt-get >/dev/null 2>&1 && [ -n "$(pick 'tas-ii_*_amd64.deb')" ]; 
 elif command -v dnf >/dev/null 2>&1 && [ -n "$(pick 'tas-ii-*.x86_64.rpm')" ]; then
     dnf -y install "$(pick 'tas-ii-*.x86_64.rpm')"
 elif command -v zypper >/dev/null 2>&1 && [ -n "$(pick 'tas-ii-*.x86_64.rpm')" ]; then
-    # the rpm is not signed yet, so zypper is told to accept it
+    # The rpm is unsigned, so zypper must accept it.
     zypper -n --no-gpg-checks install --allow-unsigned-rpm "$(pick 'tas-ii-*.x86_64.rpm')"
 elif command -v yum >/dev/null 2>&1 && [ -n "$(pick 'tas-ii-*.x86_64.rpm')" ]; then
     yum -y install "$(pick 'tas-ii-*.x86_64.rpm')"
@@ -51,8 +45,7 @@ elif command -v pacman >/dev/null 2>&1 && [ -n "$(pick 'tas-ii-*.pkg.tar.zst')" 
 else
     TAR="$(pick 'tas-ii-*-linux-x86_64.tar.gz')"
     [ -n "$TAR" ] || { echo "No tas-ii-*-linux-x86_64.tar.gz next to $0" >&2; exit 1; }
-    # the same libraries the packages list, under each smaller distribution's own names, plus tar and gzip
-    # to unpack the app, which minimal installs lack
+    # Library names for distributions without a native package.
     if command -v xbps-install >/dev/null 2>&1; then
         xbps-install -Sy libX11 libXext libXrender libXtst libXi freetype fontconfig libglvnd mesa-dri \
             dejavu-fonts-ttf ca-certificates tar gzip

@@ -1,6 +1,6 @@
 package sa.core.cot;
 
-/** The affiliation letter in an atom CoT type ({@code a-f-G-...}). */
+/** Affiliation letter of an atom CoT type. */
 public enum Affiliation {
     PENDING('p'),
     UNKNOWN('u'),
@@ -37,7 +37,7 @@ public enum Affiliation {
         return java.util.Optional.empty();
     }
 
-    /** The four frames MIL-STD-2525 draws: friend, hostile, neutral, unknown. */
+    /** Maps to one of the four MIL-STD-2525 frames. */
     public Affiliation frame() {
         return switch (this) {
             case FRIEND, ASSUMED_FRIEND -> FRIEND;

@@ -24,7 +24,7 @@ class GeodesyVectorsTest {
             Geodesy.Inverse r = Geodesy.inverse(a.get(0).getAsDouble(), a.get(1).getAsDouble(),
                 b.get(0).getAsDouble(), b.get(1).getAsDouble());
             if (expected > 19_900_000) {
-                // nearly antipodal: Vincenty falls back to a sphere, only roughly right
+                // Near antipodes the sphere fallback is only roughly right.
                 assertThat(r.distanceMetres()).isCloseTo(expected, within(expected * 0.005));
                 continue;
             }

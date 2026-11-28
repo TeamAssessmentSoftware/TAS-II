@@ -1,4 +1,4 @@
-// Thin bridge: Cesium Native loads and selects tiles, Java draws them.
+// Bridge where Cesium Native loads and selects tiles and Java draws them.
 #include "sa_cesium.h"
 #include <filesystem>
 #include <cstdlib>
@@ -101,7 +101,7 @@ std::vector<IAssetAccessor::THeader> parseHeaders(const char* text) {
     return out;
 }
 
-// fixed pool; Cesium hands it decode and network continuations
+// Fixed worker pool for Cesium's background tasks.
 class WorkerPool final : public ITaskProcessor {
 public:
     explicit WorkerPool(int threads) {
@@ -150,7 +150,7 @@ private:
     bool stopping_ = false;
 };
 
-// CPU copy of one primitive, owned until Java has uploaded it
+// CPU copy of one primitive, kept until Java uploads it.
 struct PrimitiveData {
     double model[16]{};
     std::vector<float> positions;
@@ -182,7 +182,7 @@ struct RasterRes {
     int64_t id;
 };
 
-// an event plus whatever its pointers point into
+// Event plus the data its pointers refer to.
 struct PendingEvent {
     sa_event ev{};
     std::unique_ptr<MeshData> mesh;
@@ -215,7 +215,7 @@ std::vector<uint8_t> toRgba8(const CesiumImage::ImageAsset& img) {
     return out;
 }
 
-// overlay uvs are always float vec2, written by Cesium itself
+// Overlay uvs are always float vec2.
 void readOverlayUv(const CesiumGltf::Model& model, int32_t accessorIndex, int64_t count, std::vector<float>& out) {
     CesiumGltf::AccessorView<glm::vec2> view(model, accessorIndex);
     if (view.status() != CesiumGltf::AccessorViewStatus::Valid || view.size() != count) {
@@ -228,7 +228,7 @@ void readOverlayUv(const CesiumGltf::Model& model, int32_t accessorIndex, int64_
     }
 }
 
-// TEXCOORD_n may be float or normalized integers
+// TEXCOORD_n may be float or normalized integers.
 void readTexCoord(const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitive& prim, int32_t set, int64_t count,
     std::vector<float>& out) {
     auto view = CesiumGltf::getTexCoordAccessorView(model, prim, set);
@@ -244,7 +244,7 @@ void readTexCoord(const CesiumGltf::Model& model, const CesiumGltf::MeshPrimitiv
     }
 }
 
-// the loader states the up axis in the load result; the model's extras may not carry it
+// Takes the up axis from the load result.
 std::unique_ptr<MeshData> extractMesh(CesiumGltf::Model& model, const glm::dmat4& tileTransform,
     CesiumGeometry::Axis upAxis) {
     auto mesh = std::make_unique<MeshData>();
@@ -296,7 +296,7 @@ std::unique_ptr<MeshData> extractMesh(CesiumGltf::Model& model, const glm::dmat4
             }
         }
 
-        // indices, or a plain list when the primitive has none
+        // Indices, or a plain list when there are none.
         if (prim.indices >= 0) {
             auto idx = CesiumGltf::getIndexAccessorView(gltf, prim);
             const int64_t count = std::visit(CesiumGltf::CountFromAccessor{}, idx);
@@ -347,8 +347,7 @@ std::unique_ptr<MeshData> extractMesh(CesiumGltf::Model& model, const glm::dmat4
 
 } // namespace
 
-// What the globes asked for this session, for OpenGL Info and load-time checks: every request, and the ones
-// that reached the network with their bytes (the rest came from the disk cache)
+// Request counts for this session, split into cache and network.
 struct NetStats {
     std::atomic<int64_t> requests{0};
     std::atomic<int64_t> network{0};
@@ -499,7 +498,7 @@ void Resources::freeRaster(const RasterOverlayTile&, void* loadResult, void* mai
     }
 }
 
-// the resources Cesium passes here are the raster's; the tile's come from its content
+// Tile resources come from the tile content, not the raster.
 static TileRes* tileResources(const Tile& tile) {
     const auto* content = tile.getContent().getRenderContent();
     return content ? static_cast<TileRes*>(content->getRenderResources()) : nullptr;
@@ -571,8 +570,7 @@ SA_API int32_t sa_last_error(char* buf, int32_t cap) {
 }
 
 namespace {
-// The CA bundle for HTTPS tile requests: SSL_CERT_FILE if set, else the first distro path that exists
-// (Debian/Ubuntu/Arch, Fedora/RHEL, openSUSE, Alpine). Empty keeps curl's own default.
+// Finds the system CA bundle for HTTPS tile requests.
 std::string systemCaBundle() {
     if (const char* env = std::getenv("SSL_CERT_FILE"); env && *env && std::filesystem::exists(env)) {
         return env;
@@ -587,7 +585,7 @@ std::string systemCaBundle() {
     return {};
 }
 
-// A finished response seen through other headers, for FreshTilesAccessor
+// Response wrapper with replaced headers.
 class OverriddenResponse final : public IAssetResponse {
 public:
     OverriddenResponse(const IAssetResponse* inner, HttpHeaders headers) : inner_(inner), headers_(std::move(headers)) {}
@@ -601,7 +599,7 @@ private:
     HttpHeaders headers_;
 };
 
-// The request that carries an OverriddenResponse; its own headers stay the ones that were sent
+// Request wrapper that carries an OverriddenResponse.
 class HeaderOverride final : public IAssetRequest {
 public:
     HeaderOverride(std::shared_ptr<IAssetRequest> inner, HttpHeaders headers)
@@ -616,10 +614,7 @@ private:
     OverriddenResponse response_;
 };
 
-// Map and terrain tiles rarely change, yet servers mark them stale after a day, or never cacheable (USGS NAIP
-// sends no lifetime), so going back to an area cost a round trip or a full download per tile. Image and terrain
-// tiles stay fresh for at least 30 days; JSON (tileset descriptions, ion and Google session tokens) and no-store
-// responses keep the server's own rules.
+// Keeps image and terrain tiles fresh in the cache for at least 30 days.
 class FreshTilesAccessor final : public IAssetAccessor {
 public:
     explicit FreshTilesAccessor(std::shared_ptr<IAssetAccessor> inner) : inner_(std::move(inner)) {}
@@ -670,7 +665,7 @@ private:
     std::shared_ptr<IAssetAccessor> inner_;
 };
 
-// Counts the requests that pass through: outside the cache it sees all of them, inside only the network ones
+// Counts the requests that pass through.
 class CountingAccessor final : public IAssetAccessor {
 public:
     CountingAccessor(std::shared_ptr<IAssetAccessor> inner, std::shared_ptr<NetStats> stats, bool network)
@@ -719,14 +714,14 @@ SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgen
         if (userAgent && *userAgent) {
             curlOptions.userAgent = userAgent;
         }
-        // curl's built-in CA path is whatever the build machine had, so look up this system's bundle
+        // Use this system's CA bundle rather than the build machine's.
         curlOptions.certificateFile = systemCaBundle();
         std::shared_ptr<IAssetAccessor> accessor = std::make_shared<CesiumCurl::CurlAssetAccessor>(curlOptions);
         accessor = std::make_shared<CountingAccessor>(accessor, rt->stats, true);
         accessor = std::make_shared<GunzipAssetAccessor>(accessor);
         if (cachePath && *cachePath) {
             accessor = std::make_shared<FreshTilesAccessor>(accessor);
-            // about two to four gigabytes of tiles: a day's work in the field, so revisits cost nothing
+            // Holds about two to four gigabytes of tiles.
             auto cache = std::make_shared<SqliteCache>(rt->logger, std::string(cachePath), 65536);
             accessor = std::make_shared<CachingAssetAccessor>(rt->logger, accessor, cache);
         }
@@ -750,7 +745,7 @@ SA_API void sa_runtime_destroy(sa_runtime* rt) {
     if (!rt) {
         return;
     }
-    // tilesets tear down asynchronously; keep pumping until each has finished
+    // Pump until each tileset finishes tearing down.
     for (auto& done : rt->dying) {
         while (!done.isReady()) {
             rt->asyncSystem.dispatchMainThreadTasks();
@@ -775,7 +770,7 @@ SA_API int32_t sa_next_event(sa_runtime* rt, sa_event* out) {
     }
     rt->current = std::move(rt->events.front());
     rt->events.pop_front();
-    // vectors moved with their buffers, so the pointers in ev still hold
+    // Moved vectors keep their buffers, so pointers stay valid.
     if (!rt->current.prims.empty()) {
         rt->current.ev.primitives = rt->current.prims.data();
     }
@@ -804,7 +799,7 @@ SA_API sa_tileset* sa_tileset_create(sa_runtime* rt, int32_t kind, const char* u
         TilesetExternals externals{rt->accessor, rt->resources, rt->asyncSystem, rt->credits, rt->logger};
         TilesetOptions options;
         options.enableOcclusionCulling = false;
-        // tiles beside the view are not fetched ahead: they cost data and are often never looked at
+        // Skip prefetching siblings to save data.
         options.preloadSiblings = false;
         options.requestHeaders = parseHeaders(headers);
         options.loadErrorCallback = [rt](const TilesetLoadFailureDetails& d) { rt->loadError("tileset: " + d.message); };
@@ -912,7 +907,7 @@ SA_API int32_t sa_tileset_add_overlay(sa_tileset* ts, const sa_overlay_desc* d) 
             break;
         case SA_OVERLAY_ION: {
             auto ion = new IonRasterOverlay(name, d->ion_asset_id, str(d->key), ro);
-            // ion's Google assets take options such as {"mapType":"roadmap"}
+            // Asset options for ion's Google imagery.
             if (d->style && *d->style) {
                 ion->setAssetOptions(std::string(d->style));
             }

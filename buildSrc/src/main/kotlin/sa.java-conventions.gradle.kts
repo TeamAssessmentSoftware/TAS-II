@@ -28,7 +28,7 @@ dependencies {
 
 tasks.withType<Test>().configureEach {
     useJUnitPlatform()
-    // headless unless a test opts into a real display
+    // Headless unless a test asks for a display.
     systemProperty("java.awt.headless", System.getProperty("java.awt.headless", "true"))
     jvmArgs("--enable-native-access=ALL-UNNAMED")
     testLogging {

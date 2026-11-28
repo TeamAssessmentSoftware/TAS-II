@@ -7,17 +7,14 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import org.junit.jupiter.api.Test;
 
-/**
- * Reads a built tile back by the published quantized-mesh layout and checks every vertex against the heights
- * it was built from. The quantized-mesh-tile Python library decoded a tile over Mount Rainier the same way.
- */
+/** Tests that built terrain tiles decode back to the heights they came from. */
 class QuantizedMeshTest {
 
     private static final double WEST = -121.9;
     private static final double SOUTH = 46.7;
     private static final double SIZE = 0.35;
 
-    // a smooth hill, so every vertex has a different height
+    // Smooth hill so every vertex differs.
     private static double hill(double lat, double lon) {
         return 300 + 4000 * Math.exp(-(Math.pow(lat - 46.85, 2) + Math.pow(lon + 121.76, 2)) / 0.01);
     }
@@ -46,7 +43,7 @@ class QuantizedMeshTest {
             double lon = WEST + SIZE * arrays[0][k] / 32767.0;
             double lat = SOUTH + SIZE * arrays[1][k] / 32767.0;
             double h = min + (max - min) * arrays[2][k] / 32767.0;
-            // quantizing to 15 bits over a 4 km range leaves about 0.12 m
+            // 15-bit quantizing over 4 km leaves about 0.12 m of error.
             assertThat(h).as("vertex %d", k).isCloseTo(hill(lat, lon), within(0.5));
         }
         int triangles = b.getInt();

@@ -1,8 +1,5 @@
 #!/usr/bin/env bash
-# Builds the sa_cesium shim for Linux packages inside AlmaLinux 8 (glibc 2.28), so the .deb, .rpm,
-# pacman and AppImage builds load on any distro from 2018 on. gcc-toolset links the newer C++ runtime
-# parts into the shim, which leaves only the system libstdc++ of GCC 8 as a requirement.
-# Output: native/build/portable/out/libsa_cesium.so. First run takes about an hour on four cores.
+# Builds the shim for the Linux packages in an AlmaLinux 8 container so it loads on glibc 2.28.
 set -euo pipefail
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -10,7 +7,7 @@ DEPS="${TAS2_PORTABLE_DEPS:-$HOME/.cache/tas2-deps-el8}"
 IMAGE="docker.io/library/almalinux:8"
 mkdir -p "$DEPS" "$HERE/build/portable"
 
-# rootless podman: root in the container is the calling user on the host, so outputs stay ours
+# Rootless podman keeps the output owned by the calling user.
 podman run --rm \
     -v "$HERE:/src/native:Z" -v "$DEPS:/deps:Z" \
     -e TAS2_DEPS=/deps -e SA_NATIVE_BUILD=/src/native/build/portable -e HOME=/deps/home \

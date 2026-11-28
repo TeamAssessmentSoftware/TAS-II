@@ -7,9 +7,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
-/**
- * A small immutable XML element, used for CoT detail so unknown content round-trips untouched.
- */
+/** Small immutable XML element that keeps unknown CoT detail intact. */
 public record XmlElement(String name, Map<String, String> attributes, List<XmlElement> children, String text) {
 
     public XmlElement {
@@ -78,7 +76,7 @@ public record XmlElement(String name, Map<String, String> attributes, List<XmlEl
                 case '\r' -> out.append("&#13;");
                 case '\t' -> out.append(attribute ? "&#9;" : "\t");
                 default -> {
-                    // XML 1.0 cannot carry other control characters at all
+                    // XML 1.0 cannot carry other control characters.
                     if (c >= 0x20 || c == '\t') {
                         out.append(c);
                     }

@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-/** Checks the ALERT pane's messages against ATAK's EmergencyManager format, which every TAK client reads. */
+/** Tests the emergency messages against ATAK's format. */
 class EmergencyTest {
 
     private static final CotBuilders.Identity ME = new CotBuilders.Identity("ANDROID-me", "VIPER", "Cyan",
@@ -25,7 +25,7 @@ class EmergencyTest {
         XmlElement link = e.detailChild("link").orElseThrow();
         assertThat(link.attr("uid")).isEqualTo("ANDROID-me");
         assertThat(link.attr("relation")).isEqualTo("p-p");
-        // survives our own XML round trip, as it will on the wire
+        // Survives an XML round trip.
         assertThat(CotXml.parse(CotXml.write(e))).isEqualTo(e);
     }
 

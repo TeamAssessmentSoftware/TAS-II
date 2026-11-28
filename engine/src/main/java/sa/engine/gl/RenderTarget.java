@@ -33,7 +33,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.IntBuffer;
 
-/** A multisampled framebuffer for one globe, resolved and read back into an int ARGB array. */
+/** Multisampled framebuffer for one globe, read back as ARGB ints. */
 final class RenderTarget implements AutoCloseable {
 
     private final int samples;
@@ -112,7 +112,7 @@ final class RenderTarget implements AutoCloseable {
         glBindFramebuffer(GL_READ_FRAMEBUFFER, resolveFbo);
         glPixelStorei(GL_PACK_ALIGNMENT, 4);
         pixels.clear();
-        // BGRA with 8_8_8_8_REV lands as 0xAARRGGBB ints; the projection is flipped, so rows come top first
+        // BGRA with 8_8_8_8_REV reads back as 0xAARRGGBB ints.
         glReadPixels(0, 0, width, height, GL_BGRA, GL_UNSIGNED_INT_8_8_8_8_REV, pixels);
         IntBuffer ints = pixels.asIntBuffer();
         ints.get(dst, 0, Math.min(dst.length, width * height));

@@ -10,25 +10,21 @@ import java.util.Optional;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Geodesy;
 
-/**
- * Routes as ATAK, WinTAK and TAKX send them: a b-m-r event with one link per point in order, checkpoints
- * (b-m-p-w, named CP1, CP2...) and control points (b-m-p-c, unnamed bends), and link_attr for the line and
- * the plan. The Routes pane writes them; received ones list there and draw on the globes.
- */
+/** Routes in the b-m-r format ATAK sends. */
 public final class TakRoutes {
 
     public static final String TYPE = "b-m-r";
     public static final String CHECKPOINT = "b-m-p-w";
     public static final String CONTROL = "b-m-p-c";
-    /** ATAK's own route stale time; archive tells receivers to keep the route after it. */
+    /** Route stale time. */
     public static final Duration STALE = Duration.ofDays(1);
     private static final int WHITE = 0xFFFFFFFF;
 
-    /** One point of a route; only checkpoints carry a name. */
+    /** One route point, named only when it is a checkpoint. */
     public record Point(String uid, boolean checkpoint, String name, GeoPoint at) {
     }
 
-    /** How the route is meant to be travelled, in the words ATAK writes and its route details show. */
+    /** How the route is meant to be travelled. */
     public record Plan(String method, String direction, String routeType, String order, String transport,
                        String planning, String prefix) {
         public static final Plan DEFAULT = new Plan("Driving", "Infil", "Primary", "Ascending Check Points",
@@ -44,7 +40,7 @@ public final class TakRoutes {
             return points.stream().map(Point::at).toList();
         }
 
-        /** Length along the ground, point to point, for the Routes list. */
+        /** Ground length from point to point. */
         public double lengthMetres() {
             double sum = 0;
             for (int i = 1; i < points.size(); i++) {
@@ -57,11 +53,7 @@ public final class TakRoutes {
     private TakRoutes() {
     }
 
-    /**
-     * ATAK's names for a new route's points: the start is the route's name and SP (VPU driving out, TGT on foot
-     * out), the end VDO (EP out, TGT on foot in), and the points between count up from the prefix, or down
-     * for descending routes.
-     */
+    /** Default names for a new route's points. */
     public static List<String> names(String routeName, int count, Plan plan) {
         boolean driving = plan.method().equals("Driving");
         boolean infil = plan.direction().equals("Infil");
@@ -85,20 +77,20 @@ public final class TakRoutes {
         return TYPE.equals(e.type());
     }
 
-    /** The route a b-m-r event carries, or empty if it is not one or has fewer than two readable points. */
+    /** Reads the route in a b-m-r event. */
     public static Optional<Route> read(CotEvent e) {
         if (!isRoute(e)) {
             return Optional.empty();
         }
         List<Point> pts = new ArrayList<>();
         for (XmlElement link : e.detail().children()) {
-            // the creator's own link has no point; only route points do
+            // Only route points have a point attribute.
             String point = link.name().equals("link") ? link.attr("point") : null;
             GeoPoint at = point == null ? null : parse(point);
             if (at == null) {
                 continue;
             }
-            // ATAK treats a link without a type as a control point and gives it a uid of its own
+            // A link without a type is a control point.
             boolean checkpoint = CHECKPOINT.equals(link.attr("type"));
             String uid = link.attr("uid") != null ? link.attr("uid") : e.uid() + "." + pts.size();
             String name = checkpoint && link.attr("callsign") != null ? link.attr("callsign") : "";
@@ -117,7 +109,7 @@ public final class TakRoutes {
         return Optional.of(new Route(e.uid(), e.callsign().orElse("Route"), pts, color, stroke, plan));
     }
 
-    /** The b-m-r event for a route, written with the elements and attribute names ATAK reads. */
+    /** Writes the b-m-r event for a route. */
     public static CotEvent write(Route r, CotBuilders.Identity creator, Instant now) {
         List<XmlElement> d = new ArrayList<>();
         for (Point p : r.points()) {
@@ -130,7 +122,7 @@ public final class TakRoutes {
             "stroke", Integer.toString(Math.round(r.strokeWeight())), "style", "0", "type", plan.transport(),
             "method", plan.method(), "direction", plan.direction(), "routetype", plan.routeType(),
             "order", plan.order(), "planningmethod", plan.planning(), "prefix", plan.prefix())));
-        // ATAK writes the line's look again in the shape elements WinTAK and TAKX read
+        // Line style repeated in the shape elements.
         d.add(XmlElement.of("strokeColor", ordered("value", Integer.toString(r.colorArgb()))));
         d.add(XmlElement.of("strokeWeight", ordered("value", Float.toString(r.strokeWeight()))));
         d.add(XmlElement.of("strokeStyle", ordered("value", "solid")));
@@ -148,7 +140,7 @@ public final class TakRoutes {
             null, null, null);
     }
 
-    // "lat,lon" or "lat,lon,hae", as ATAK writes link points
+    // Parses a link point with optional height.
     private static GeoPoint parse(String s) {
         String[] f = s.split(",");
         if (f.length < 2) {

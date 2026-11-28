@@ -1,15 +1,5 @@
 #!/usr/bin/env python3
-"""Records every CoT message other TAK clients put on the local network, for interop fixtures.
-
-Joins the mesh SA group (239.2.3.1:6969) and the chat group (224.10.10.1:17012) and, with --tcp, takes
-direct sends on a TCP port the way ATAK's own 4242 listener does. Each message is saved as it arrived
-(<n>-<type>.bin) and in readable form (<n>-<type>.xml for XML senders, <n>-<type>.txt with the protobuf
-fields decoded by Google's library from the official takproto files). A line per message goes to stdout.
-
-    python3 -m venv .venv && .venv/bin/pip install grpcio-tools
-    .venv/bin/python -m grpc_tools.protoc -I <atak-civ>/takproto --python_out=<out> <atak-civ>/takproto/*.proto
-    PYTHONPATH=<out> .venv/bin/python tools/interop/cot_capture.py --out <dir> [--iface 10.0.0.14] [--tcp 4242 --listen 10.0.0.14]
-"""
+"""Records CoT traffic from other TAK clients on the local network."""
 import argparse
 import os
 import re
@@ -26,7 +16,7 @@ GROUPS = [("239.2.3.1", 6969), ("224.10.10.1", 17012)]
 
 
 def describe(data):
-    """Returns (cot type, uid, readable text, extension) for one mesh packet or stream message."""
+    """Decodes one packet into its type, uid, readable text and file extension."""
     if data[:1] == b"<" or data.lstrip()[:1] == b"<":
         text = data.decode("utf-8", "replace")
         kind = re.search(r'\btype="([^"]*)"', text)
@@ -51,8 +41,7 @@ def save(out, n, source, data):
 
 
 def split_stream(buf):
-    """Pulls whole messages off a TCP stream: XML events end with </event>; protobuf ones are 0xBF
-    followed by a varint length, as ATAK's TCP sender writes them."""
+    """Splits whole XML or protobuf messages off a TCP stream."""
     out = []
     while buf:
         if buf[:1] == b"\xbf":
@@ -94,7 +83,7 @@ def main():
     for group, port in GROUPS:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        # bound to the group itself, so only that group's traffic arrives
+        # Bind to the group so only its traffic arrives.
         s.bind((group, port))
         s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
                      struct.pack("4s4s", socket.inet_aton(group), socket.inet_aton(args.iface)))

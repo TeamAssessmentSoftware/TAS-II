@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 
-/** Our GeoChat messages read back the same through XML and TAK Protocol, and receipts are not messages. */
+/** Tests GeoChat round trips and receipt handling. */
 class GeoChatTest {
 
     private static final CotBuilders.Identity ME = new CotBuilders.Identity("TAS2-me", "ME", "Cyan",
@@ -29,7 +29,7 @@ class GeoChatTest {
 
     @Test
     void readsAtakAllChatRoomsMessage() throws java.io.IOException {
-        // sent from ATAK 5.6's All Chat Rooms on 2026-11-28 and caught on the chat group 224.10.10.1:17012
+        // Message captured from ATAK 5.6 on the chat group.
         byte[] b;
         try (java.io.InputStream in = GeoChatTest.class.getResourceAsStream("/atak56/chat-all-rooms.bin")) {
             b = in.readAllBytes();

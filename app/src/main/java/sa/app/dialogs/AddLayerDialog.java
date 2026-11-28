@@ -24,10 +24,7 @@ import sa.app.ui.Theme;
 import sa.engine.ImagerySource;
 import sa.engine.TilesetSource;
 
-/**
- * Adds any imagery server or 3D tileset: XYZ, WMS, WMTS, TMS or 3D Tiles, with optional auth
- * headers and a refresh interval for live feeds.
- */
+/** Dialog for adding an imagery server or 3D tileset. */
 public final class AddLayerDialog {
 
     private static final String[] KINDS = {"XYZ tiles", "WMS", "WMTS", "TMS", "3D Tiles / terrain"};

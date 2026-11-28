@@ -1,9 +1,6 @@
 package sa.engine;
 
-/**
- * Where a globe camera is: its eye position, then heading (degrees true), pitch (degrees, -90 looks
- * straight down, 0 at the horizon) and vertical field of view.
- */
+/** Camera position, heading, pitch and field of view in degrees. */
 public record CameraState(double latitude, double longitude, double height, double heading, double pitch,
                           double fovY) {
 

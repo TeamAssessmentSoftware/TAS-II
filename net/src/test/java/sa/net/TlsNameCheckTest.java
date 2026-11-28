@@ -19,13 +19,10 @@ import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/**
- * A TAK Server's certificate must name the server TAS II connects to. A local TLS server with a certificate
- * for "localhost" only, made by the JDK's keytool, is reached by name and by address.
- */
+/** Tests that the TLS connection checks the server's name on its certificate. */
 class TlsNameCheckTest {
 
-    // a new store password each run, used only by this test's own key stores
+    // Random password for this test's key stores.
     private static final String PASSWORD = UUID.randomUUID().toString();
     private static final char[] PASS = PASSWORD.toCharArray();
     @TempDir
@@ -60,7 +57,7 @@ class TlsNameCheckTest {
                 try (SSLSocket s = (SSLSocket) server.accept()) {
                     s.startHandshake();
                 } catch (Exception e) {
-                    // a client that refused the certificate ends its handshake here
+                    // The client refused the certificate.
                 }
             }
         });

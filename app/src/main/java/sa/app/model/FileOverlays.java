@@ -5,13 +5,10 @@ import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 
-/**
- * KML and KMZ files imported onto the map, listed under Overlays ▸ File Overlays. Each keeps the uids of the
- * map items it made, so a whole file can be flown to or removed at once. EDT only.
- */
+/** Imported KML and KMZ files and the items each one made. */
 public final class FileOverlays {
 
-    /** One imported file: its name as the Overlays tree shows it and the items it put in the store. */
+    /** One imported file with its name and item uids. */
     public record Overlay(String id, String name, List<String> uids) {
         public Overlay {
             uids = List.copyOf(uids);

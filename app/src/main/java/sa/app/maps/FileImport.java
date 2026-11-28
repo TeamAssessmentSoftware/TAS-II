@@ -32,23 +32,20 @@ import sa.core.geo.Geodesy;
 import sa.core.kml.Kml;
 import sa.engine.CameraState;
 
-/**
- * The KML/KMZ Import and Export buttons on the Maps and Data tabs, files dropped on a globe and the --import
- * start option. Imported files land under Overlays ▸ File Overlays and the focused globe flies to them.
- */
+/** KML and KMZ import and export, including files dropped on a globe. */
 public final class FileImport {
 
     private static final Logger LOG = LoggerFactory.getLogger(FileImport.class);
-    // KMZ archives are capped at this inside the reader; plain KML files get the same limit here
+    // Size limit for KML files.
     private static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
-    // file managers on Linux offer text/uri-list; Java turns it into a file list on most, not all
+    // Linux file managers drop files as a URI list.
     private static final DataFlavor URI_LIST = uriList();
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HHmm").withZone(ZoneOffset.UTC);
 
     private FileImport() {
     }
 
-    /** KML/KMZ Import: asks for one or more files and imports them. */
+    /** Asks for files and imports them. */
     public static void choose(Component parent, AppContext app) {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("KML/KMZ Import");
@@ -63,10 +60,7 @@ public final class FileImport {
         }
     }
 
-    /**
-     * Reads the files off the event thread, then adds each as a file overlay. Files that are not KML or KMZ
-     * are reported, not guessed at. {@code parent} null means no dialogs, for --import.
-     */
+    /** Reads files in the background and adds each as a file overlay. */
     public static void open(Component parent, AppContext app, List<Path> files) {
         Thread.startVirtualThread(() -> {
             for (Path file : files) {
@@ -93,7 +87,7 @@ public final class FileImport {
         });
     }
 
-    /** KML/KMZ Export: writes every item shown on the map to a .kml or .kmz file the user names. */
+    /** Exports the map's visible items to a KML or KMZ file. */
     public static void export(Component parent, AppContext app) {
         List<MapItem> items = app.store.all().stream().filter(i -> !app.store.isHidden(i.uid())).toList();
         if (items.isEmpty()) {
@@ -138,7 +132,7 @@ public final class FileImport {
         }
     }
 
-    /** Lets files be dragged onto the globes, as TAKX imports them. */
+    /** Accepts files dropped on the globes. */
     public static void acceptDrops(JComponent target, AppContext app) {
         target.setTransferHandler(new TransferHandler() {
             @Override
@@ -166,7 +160,7 @@ public final class FileImport {
         }
     }
 
-    // the files in a drop, from a Java file list or a text/uri-list of file: URIs
+    // Files in a drop, from a file list or a URI list.
     static List<Path> dropped(Transferable t) {
         List<Path> out = new ArrayList<>();
         try {
@@ -192,7 +186,7 @@ public final class FileImport {
         return n.endsWith(".kml") || n.endsWith(".kmz");
     }
 
-    // adds one read file to the map and the Overlays tree, then shows it on the focused globe
+    // Adds one file's features to the map and flies to them.
     private static void add(AppContext app, String name, List<Kml.Feature> features) {
         String id = UUID.randomUUID().toString().substring(0, 8);
         List<MapItem> items = KmlFiles.toItems(id, features, app.comms.identity(), Instant.now());
@@ -206,7 +200,7 @@ public final class FileImport {
         goTo(app, items);
     }
 
-    /** Flies the focused globe to show all the given items; Overlays uses it for a whole file. */
+    /** Flies the focused globe to show the given items. */
     public static void goTo(AppContext app, List<MapItem> items) {
         GlobePane g = app.activeGlobe();
         if (g == null || g.controller() == null || items.isEmpty()) {

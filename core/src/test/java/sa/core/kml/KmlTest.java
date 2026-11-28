@@ -12,7 +12,7 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-/** Checks the KML reader against GDAL's reading of the same file (tools/vectors/make_kml_vectors.sh). */
+/** Tests the KML reader against GDAL. */
 class KmlTest {
 
     private static Path resource(String name, Path dir) throws IOException {
@@ -59,7 +59,7 @@ class KmlTest {
     @Test
     void stylesFollowStyleUrlStyleMapAndInlineStyle(@TempDir Path dir) throws IOException {
         List<Kml.Feature> f = Kml.read(resource("sample.kml", dir));
-        // KML writes colours aabbggrr: ff00ffff is opaque yellow, ff0000ff opaque red, ffff0000 opaque blue
+        // KML colours are aabbggrr.
         assertThat(f.get(0).style().iconArgb()).isEqualTo(0xFFFFFF00);
         assertThat(f.get(1).style().lineArgb()).isEqualTo(0xFFFF0000);
         assertThat(f.get(2).style().fillArgb()).isEqualTo(0x7F00FF00);
@@ -90,7 +90,7 @@ class KmlTest {
             List<Kml.Feature> f = Kml.parse(evil);
             assertThat(f).allSatisfy(x -> assertThat(x.name()).doesNotContain("root:"));
         } catch (IOException refused) {
-            // refusing the file outright is fine too
+            // Refusing the file is also fine.
         }
     }
 }

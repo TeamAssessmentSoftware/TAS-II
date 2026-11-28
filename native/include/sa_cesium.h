@@ -1,4 +1,4 @@
-// C API over Cesium Native for the Java engine. All calls on one thread unless noted.
+// C API over Cesium Native for the Java engine, called from one thread.
 #ifndef SA_CESIUM_H
 #define SA_CESIUM_H
 
@@ -46,7 +46,7 @@ enum {
     SA_OVERLAY_AZURE = 8,
 };
 
-// 8-byte fields first, so the layout has no padding on any 64-bit target
+// 8-byte fields first so 64-bit layouts have no padding.
 typedef struct sa_primitive {
     double model[16];            // column-major, primitive space to ECEF metres
     const float* positions;      // xyz per vertex
@@ -101,19 +101,19 @@ SA_API int32_t sa_sizeof_event(void);
 SA_API int32_t sa_sizeof_primitive(void);
 SA_API int32_t sa_sizeof_overlay_desc(void);
 
-// Copies the last error on this thread into buf; returns its full length.
+// Copies this thread's last error into buf and returns its full length.
 SA_API int32_t sa_last_error(char* buf, int32_t cap);
 
 SA_API sa_runtime* sa_runtime_create(const char* cache_db_path, const char* user_agent, int32_t worker_threads);
-// Requests this session into out[3]: all of them, those that went to the network, and the network bytes.
+// Writes this session's request, network request and byte counts into out.
 SA_API void sa_runtime_stats(sa_runtime* rt, int64_t* out);
-// Waits for pending tileset teardown, then frees everything. Tilesets and views must be destroyed first.
+// Frees the runtime after its tilesets and views are destroyed.
 SA_API void sa_runtime_destroy(sa_runtime* rt);
-// Runs Cesium's main-thread work. Call once a frame before updating views.
+// Runs Cesium's main-thread work once a frame before views update.
 SA_API void sa_runtime_tick(sa_runtime* rt);
-// Pops the oldest event into out. Pointers in it stay valid until the next call. Returns 0 when empty.
+// Pops the oldest event, whose pointers stay valid until the next call, or returns 0.
 SA_API int32_t sa_next_event(sa_runtime* rt, sa_event* out);
-// Pops the oldest load failure message; returns its length, 0 when none.
+// Pops the oldest load error and returns its length, or 0.
 SA_API int32_t sa_next_load_error(sa_runtime* rt, char* buf, int32_t cap);
 
 SA_API sa_tileset* sa_tileset_create(sa_runtime* rt, int32_t kind, const char* url, int64_t ion_asset_id,
@@ -121,17 +121,16 @@ SA_API sa_tileset* sa_tileset_create(sa_runtime* rt, int32_t kind, const char* u
 SA_API void sa_tileset_destroy(sa_tileset* ts);
 SA_API int32_t sa_tileset_add_overlay(sa_tileset* ts, const sa_overlay_desc* desc);
 SA_API int32_t sa_tileset_remove_overlay(sa_tileset* ts, int32_t overlay_id);
-// Starts the loads every view of this tileset asked for. Call after updating its views.
+// Starts the loads the tileset's views asked for.
 SA_API void sa_tileset_load(sa_tileset* ts);
 // 0..100
 SA_API float sa_tileset_progress(sa_tileset* ts);
 
 SA_API sa_view* sa_view_create(sa_tileset* ts);
 SA_API void sa_view_destroy(sa_view* view);
-// camera: position xyz, direction xyz, up xyz (ECEF), width, height, horizontal fov, vertical fov (radians).
-// Returns the number of tiles to draw, or -1 on error.
+// Updates a view from an ECEF camera array and returns the tile count, or -1 on error.
 SA_API int32_t sa_view_update(sa_view* view, const double* camera, float delta_seconds);
-// Tile ids to draw this frame, in no particular order. Returns how many were written.
+// Writes this frame's tile ids and returns how many.
 SA_API int32_t sa_view_tiles(sa_view* view, int64_t* out, int32_t cap);
 // Tiles still waiting to load for this view.
 SA_API int32_t sa_view_pending(sa_view* view);

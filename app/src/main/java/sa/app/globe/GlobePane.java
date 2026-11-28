@@ -48,15 +48,7 @@ import sa.engine.CameraState;
 import sa.engine.Frame;
 import sa.engine.GlobeView;
 
-/**
- * One globe on screen, laid out as a TAKX globe: navigation column on the left, eye altitude and
- * pointer position at the bottom left, your position at the bottom right, a cyan border while
- * focused. Clicking an item opens the radial menu.
- *
- * Input: left drag pans, right drag (or press and hold, then drag) tilts and turns, the wheel or a
- * two-finger trackpad scroll zooms, Ctrl speeds it up, double click zooms in. Keys: arrows pan,
- * Shift+arrows turn and tilt, + and - zoom, Esc cancels, Enter finishes a drawing.
- */
+/** One globe on screen with its navigation controls, readouts and input handling. */
 public final class GlobePane extends JComponent {
 
     public interface PointerListener {
@@ -87,12 +79,12 @@ public final class GlobePane extends JComponent {
     private boolean active;
     private Optional<GeoPoint> pointer = Optional.empty();
 
-    // one-shot pick or a drawing in progress
+    // One-shot pick or a drawing in progress.
     private Consumer<GeoPoint> pick;
     private Runnable fullscreenHandler;
     private boolean fullscreen;
     private sa.app.maps.Elevation elevation;
-    // set while a tool waits for an item to be clicked, such as Bloodhound's target
+    // Set while a tool waits for an item click.
     private Consumer<MapItem> pickItem;
     private String banner;
     private Drawings.Kind drawKind;
@@ -100,7 +92,7 @@ public final class GlobePane extends JComponent {
     private final List<GeoPoint> drawPoints = new ArrayList<>();
     private Consumer<List<GeoPoint>> drawDone;
 
-    // gesture state
+    // Gesture state.
     private Point pressAt;
     private Point lastDrag;
     private boolean orbiting;
@@ -172,7 +164,7 @@ public final class GlobePane extends JComponent {
         repaint();
     }
 
-    /** Arms a one-shot map click with a banner telling the user what to do. Esc cancels. */
+    /** Arms a one-shot map click with a prompt banner. */
     public void armPick(String prompt, Consumer<GeoPoint> onPick) {
         cancelInteraction();
         pick = onPick;
@@ -181,7 +173,7 @@ public final class GlobePane extends JComponent {
         repaint();
     }
 
-    /** Waits for a click on an item and hands it over; clicks on empty map keep waiting, Esc cancels. */
+    /** Waits for a click on an item and passes it on. */
     public void armPickItem(String prompt, Consumer<MapItem> onPick) {
         cancelInteraction();
         pickItem = onPick;
@@ -190,7 +182,7 @@ public final class GlobePane extends JComponent {
         repaint();
     }
 
-    /** Starts drawing a shape; {@code done} gets its points when the user finishes. */
+    /** Starts drawing a shape and passes its points on when finished. */
     public void armDraw(Drawings.Kind kind, boolean freehandStroke, String prompt, Consumer<List<GeoPoint>> done) {
         cancelInteraction();
         drawKind = kind;
@@ -225,7 +217,7 @@ public final class GlobePane extends JComponent {
         return me == null ? Optional.empty() : Optional.of(Geodesy.inverse(me, to));
     }
 
-    // painting
+    // Painting.
 
     @Override
     protected void paintComponent(Graphics g0) {
@@ -279,7 +271,7 @@ public final class GlobePane extends JComponent {
 
     private void drawShapes(Graphics2D g, Camera cam) {
         g.setFont(getFont().deriveFont(Font.BOLD, 12f));
-        // shapes other clients drew, under everything else, as their sender styled them
+        // Received shapes go under everything else.
         String selectedUid = store.selected().map(MapItem::uid).orElse(null);
         for (MapItem item : store.all()) {
             if (item.shape().isPresent() && !store.isHidden(item.uid())) {
@@ -289,7 +281,7 @@ public final class GlobePane extends JComponent {
         for (Drawings.Shape s : drawings.all()) {
             drawShape(g, cam, s.kind(), s.points(), s.color(), s.title(), false);
         }
-        // Bloodhound follows both ends as they move; it waits quietly while either has no position
+        // Bloodhound line between its two ends.
         drawings.bloodhound().ifPresent(b -> {
             GeoPoint from = b.fromUid() == null ? self.position()
                 : store.get(b.fromUid()).map(MapItem::position).orElse(null);
@@ -372,7 +364,7 @@ public final class GlobePane extends JComponent {
             if (store.isHidden(item.uid())) {
                 continue;
             }
-            // a received shape is drawn by drawShapes; here it only gets a target at its centre to select it
+            // Shapes only get a click target here, since drawShapes draws them.
             if (item.shape().isPresent()) {
                 cam.project(item.shape().get().centre().withHeight(0)).ifPresent(c ->
                     hits.add(new Hit(new Rectangle((int) c.x - 18, (int) c.y - 18, 36, 36), item.uid())));
@@ -400,7 +392,7 @@ public final class GlobePane extends JComponent {
                 tag(g, item.title(), x, y + 28);
             }
             g.setComposite(AlphaComposite.SrcOver);
-            // touch needs a bigger target than a mouse
+            // Larger target for touch.
             hits.add(new Hit(new Rectangle((int) x - 18, (int) y - 18, 36, 36), item.uid()));
         }
         GeoPoint me = self.position();
@@ -431,7 +423,7 @@ public final class GlobePane extends JComponent {
         g.drawString(text, x, (int) baseline);
     }
 
-    // TAKX: compass, zoom, tilt dial and tilt slider down the left edge
+    // Draws the navigation column.
     private void drawNav(Graphics2D g) {
         Color fg = Color.WHITE;
         Color bg = new Color(60, 60, 60, 200);
@@ -471,10 +463,10 @@ public final class GlobePane extends JComponent {
         g.setStroke(new BasicStroke(1));
         g.drawLine(zoom.x + 4, zoom.y + zoom.height / 2, zoom.x + zoom.width - 4, zoom.y + zoom.height / 2);
 
-        // tilt dial: shows how far from straight down the camera looks
+        // Tilt dial.
         Rectangle dial = navDial();
         double tilt = 90 + view.camera().pitch();
-        // a quarter circle pivoting on its bottom left corner; the red tick sits at the camera's angle
+        // Quarter circle with a red tick at the camera's tilt.
         int r = dial.width;
         int ax = dial.x - r;
         int ay = dial.y;
@@ -488,7 +480,7 @@ public final class GlobePane extends JComponent {
         g.setFont(getFont().deriveFont(Font.BOLD, 11f));
         g.drawString(String.format(Locale.ROOT, "%.0f°", down), dial.x + 1, dial.y + r - 2);
 
-        // tilt slider: a cone, wider at the bottom; the knob shows the tilt
+        // Tilt slider.
         Rectangle s = navSlider();
         Path2D.Double cone = new Path2D.Double();
         cone.moveTo(s.x + s.width / 2.0, s.y);
@@ -507,7 +499,7 @@ public final class GlobePane extends JComponent {
         g.drawRoundRect(s.x - 1, knobY - 7, s.width + 2, 14, 10, 10);
     }
 
-    // the fullscreen button heads the navigation column; the rest sits below it
+    // Fullscreen button at the top of the navigation column.
     private Rectangle navFull() {
         return new Rectangle(18, 12, 28, 28);
     }
@@ -528,18 +520,18 @@ public final class GlobePane extends JComponent {
         return new Rectangle(22, 224, 20, 110);
     }
 
-    /** What the fullscreen button does; MainFrame hides or shows everything round the workspaces. */
+    /** Sets the fullscreen button's action. */
     public void setFullscreenHandler(Runnable r) {
         fullscreenHandler = r;
     }
 
-    /** Draws the button as exit fullscreen while the workspaces fill the screen. */
+    /** Switches the button between enter and exit fullscreen. */
     public void setFullscreen(boolean on) {
         fullscreen = on;
         repaint();
     }
 
-    // four corner brackets, pointing out to enter fullscreen and in to leave it
+    // Corner brackets pointing out to enter and in to exit.
     private void drawFullscreenButton(Graphics2D g, Color bg, Color fg) {
         Rectangle r = navFull();
         g.setColor(bg);
@@ -585,7 +577,7 @@ public final class GlobePane extends JComponent {
         int tw = fm.stringWidth(text);
         int tx = x + px / 2 - tw / 2;
         int ty = y - 6;
-        // the distance sits on a half-transparent black oval so it reads over any imagery
+        // Scale label on a translucent black oval.
         int pillH = fm.getAscent() + fm.getDescent() + 2;
         g.setColor(new Color(0, 0, 0, 128));
         g.fillRoundRect(tx - 9, ty - fm.getAscent() - 1, tw + 18, pillH, pillH, pillH);
@@ -593,7 +585,7 @@ public final class GlobePane extends JComponent {
         g.drawString(text, tx, ty);
     }
 
-    // bottom left: eye altitude, the position under the pointer and its elevation
+    // Eye altitude, pointer position and elevation readout.
     private void drawReadout(Graphics2D g) {
         if (view == null) {
             return;
@@ -606,7 +598,7 @@ public final class GlobePane extends JComponent {
         } else {
             sb.append("  Off Globe");
         }
-        // white with a thin pure black outline, readable over snow and sea alike
+        // White text with a black outline.
         Font font = new Font(Font.MONOSPACED, Font.PLAIN, 13);
         java.awt.Shape outline = font.createGlyphVector(g.getFontRenderContext(), sb.toString())
             .getOutline(6, getHeight() - 8);
@@ -617,7 +609,7 @@ public final class GlobePane extends JComponent {
         g.fill(outline);
     }
 
-    // bottom right, as TAKX: NO GPS and how to set a position, or who and where we are
+    // Own position box, or the NO GPS prompt.
     private void drawPositionOverlay(Graphics2D g) {
         Palette p = Theme.palette();
         List<String> lines = new ArrayList<>();
@@ -652,7 +644,7 @@ public final class GlobePane extends JComponent {
         int h = lineH * lines.size() + 8;
         int x = getWidth() - w - 16;
         int y = getHeight() - h - 8;
-        // a rounded, fairly transparent black box so the lines read over bright imagery
+        // Translucent rounded box behind the text.
         g.setColor(new Color(0, 0, 0, 140));
         g.fillRoundRect(x - 10, y, w + 20, h, 14, 14);
         int ty = y + 4 + fm.getAscent();
@@ -663,7 +655,7 @@ public final class GlobePane extends JComponent {
         }
     }
 
-    // Elev in the readout: metres above sea level from the terrain tiles, an ellipsis while one loads
+    // Elevation text, or an ellipsis while the tile loads.
     private String elevationText(GeoPoint at, double eyeHeight) {
         if (elevation == null) {
             return "N/A";
@@ -675,7 +667,7 @@ public final class GlobePane extends JComponent {
         };
     }
 
-    /** The source of the readout's Elev; the globe redraws when a tile it waited for arrives. */
+    /** Sets the elevation source for the readout. */
     public void setElevation(sa.app.maps.Elevation e) {
         elevation = e;
         e.addListener(() -> SwingUtilities.invokeLater(this::repaint));
@@ -723,8 +715,7 @@ public final class GlobePane extends JComponent {
         return Optional.empty();
     }
 
-    // TAKX's right click: on a point it starts Quick Move, on a shape it opens the item menu, on empty map
-    // the quick-drop menu; while a tool is waiting for clicks it does nothing, so a slip cannot end a drawing
+    // Right click starts Quick Move on a point, opens the menu on a shape, or the drop menu on empty map.
     private void rightClick(Point p) {
         if (radial != null) {
             radial = null;
@@ -754,7 +745,7 @@ public final class GlobePane extends JComponent {
         }
     }
 
-    /** Where the last map menu was opened, or where Quick Move was told to go. */
+    /** Point where the last map menu opened or Quick Move was sent. */
     public GeoPoint radialPoint() {
         return radialPoint;
     }
@@ -772,7 +763,7 @@ public final class GlobePane extends JComponent {
         });
     }
 
-    // drawing input
+    // Drawing input.
 
     private void addDrawPoint(GeoPoint p) {
         drawPoints.add(p);
@@ -802,10 +793,10 @@ public final class GlobePane extends JComponent {
         done.accept(pts);
     }
 
-    // keyboard: TAKX's arrows, Shift+arrows, plus and minus
+    // Keyboard navigation.
 
     private void bindKeys() {
-        // Esc stops a tool that waits for clicks; with none waiting it leaves fullscreen
+        // Esc cancels the active tool, or leaves fullscreen.
         key("ESCAPE", () -> {
             if (pick == null && pickItem == null && drawKind == null && radial == null && fullscreen
                 && fullscreenHandler != null) {
@@ -879,7 +870,7 @@ public final class GlobePane extends JComponent {
             if (drawKind != null && freehand && SwingUtilities.isLeftMouseButton(e)) {
                 geoAt(e.getX(), e.getY()).ifPresent(drawPoints::add);
             }
-            // press and hold turns a touch or a left button into the right button
+            // Press and hold acts as a right button.
             stopHold();
             if (SwingUtilities.isLeftMouseButton(e) && drawKind == null) {
                 holdTimer = new Timer(HOLD_MS, ev -> {
@@ -958,7 +949,7 @@ public final class GlobePane extends JComponent {
             if (controller == null) {
                 return;
             }
-            // precise rotation keeps trackpad scrolling smooth; Ctrl speeds zooming up as in TAKX
+            // Ctrl zooms faster.
             double base = (e.getModifiersEx() & InputEvent.CTRL_DOWN_MASK) != 0 ? 1.6 : 1.15;
             controller.zoom(Math.pow(base, e.getPreciseWheelRotation()), e.getX(), e.getY());
         }

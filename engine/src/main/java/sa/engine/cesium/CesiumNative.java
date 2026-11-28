@@ -23,10 +23,7 @@ import java.util.stream.Collectors;
 import sa.engine.ImagerySource;
 import sa.engine.TilesetSource;
 
-/**
- * Bindings to the sa_cesium shim. Every call must come from the render thread.
- * Struct offsets mirror native/include/sa_cesium.h and are checked against the library at load.
- */
+/** Bindings to the sa_cesium shim, called from the render thread only. */
 public final class CesiumNative implements AutoCloseable {
 
     public static final int ABI_VERSION = 2;
@@ -115,7 +112,7 @@ public final class CesiumNative implements AutoCloseable {
         }
     }
 
-    /** Finds the library next to the app, under -Dsa.native.dir, or on java.library.path. */
+    /** Loads the shim from the app folder, sa.native.dir or the library path. */
     public static CesiumNative load(String cachePath, String userAgent) {
         String file = System.mapLibraryName("sa_cesium");
         List<Path> candidates = new ArrayList<>();
@@ -142,7 +139,7 @@ public final class CesiumNative implements AutoCloseable {
             + "; build it with native/build.sh or set -Dsa.native.dir");
     }
 
-    /** Requests this session: all of them, those that reached the network, and the network bytes. */
+    /** Request counts for this session. */
     public long[] stats() {
         try (Arena a = Arena.ofConfined()) {
             MemorySegment out = a.allocate(JAVA_LONG, 3);
@@ -161,7 +158,7 @@ public final class CesiumNative implements AutoCloseable {
         }
     }
 
-    /** Hands every queued event to the sink, oldest first. Returns how many there were. */
+    /** Hands queued events to the sink and returns how many there were. */
     public int drainEvents(TileEvents sink) {
         int count = 0;
         try {
@@ -429,12 +426,9 @@ public final class CesiumNative implements AutoCloseable {
         }
     }
 
-    /**
-     * We take XYZ placeholders as everyone writes them: {y} counts rows from the north, {-y} from the
-     * south. Cesium's {y} counts from the south and {reverseY} from the north.
-     */
+    /** Converts XYZ placeholders to Cesium's, which count rows from the south. */
     static String toCesiumTemplate(String url) {
-        // ArcGIS export URLs ask for the tile's Web Mercator bounds in one placeholder; Cesium names each edge
+        // Expands the ArcGIS bounding box placeholder.
         return url.replace("{bbox-epsg-3857}", "{minimumX},{minimumY},{maximumX},{maximumY}")
             .replace("{-y}", "\u0000").replace("{y}", "{reverseY}").replace("\u0000", "{y}");
     }
