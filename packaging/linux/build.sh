@@ -98,6 +98,6 @@ APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$appimagetool" --no-appstream --runtime-
     "$appdir" "$OUT/TAS_II-$VERSION-x86_64.AppImage" >/dev/null
 
 # Installer script shipped beside the packages.
-cp "$HERE/install.sh" "$HERE/tas-ii.desktop" "$OUT/"
+cp "$HERE/install.sh" "$HERE/tas-ii.desktop" "$ROOT/packaging/windows/install.ps1" "$OUT/"
 (cd "$OUT" && sha256sum -- * > SHA256SUMS)
 ls -la "$OUT"
