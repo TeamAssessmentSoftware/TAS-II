@@ -61,6 +61,13 @@ public final class Drawings {
         }
     }
 
+    /** Removes every drawing and stops Bloodhound. */
+    public void clear() {
+        shapes.clear();
+        bloodhound = null;
+        fire();
+    }
+
     /** Starts Bloodhound, or stops it when given null. */
     public void setBloodhound(Bloodhound b) {
         bloodhound = b;

@@ -77,6 +77,18 @@ public final class PointDropperPane {
             }
         };
         List<String> recentUids = new ArrayList<>();
+        // Drops rows whose points have left the map.
+        app.store.addListener((item, removed) -> {
+            if (!removed) {
+                return;
+            }
+            for (int r = recentUids.size() - 1; r >= 0; r--) {
+                if (app.store.get(recentUids.get(r)).isEmpty()) {
+                    recentUids.remove(r);
+                    recentModel.removeRow(r);
+                }
+            }
+        });
         JTable recent = new JTable(recentModel);
         recent.setFillsViewportHeight(true);
 

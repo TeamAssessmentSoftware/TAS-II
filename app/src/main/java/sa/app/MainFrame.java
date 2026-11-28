@@ -694,15 +694,14 @@ public final class MainFrame extends JFrame {
 
     // Removes received items and drawings but keeps our own markers.
     private void clearContent() {
-        int ok = JOptionPane.showConfirmDialog(this, "Remove everything received from others, imported files and all drawings?",
-            "Clear Content", JOptionPane.OK_CANCEL_OPTION);
+        int ok = JOptionPane.showConfirmDialog(this, "Remove everything on the map, including your own markers, "
+            + "drawings, routes and imported files? Contacts stay.", "Clear Content", JOptionPane.OK_CANCEL_OPTION);
         if (ok != JOptionPane.OK_OPTION) {
             return;
         }
-        app.store.all().stream().filter(i -> i.origin() != MapItem.Origin.MINE).map(MapItem::uid).toList()
-            .forEach(app.store::remove);
-        app.drawings.all().forEach(s -> app.drawings.remove(s.uid()));
-        app.files.clear();
+        following.clear();
+        app.projects.clearMap();
+        app.projects.saveNow();
     }
 
     // Saves the focused globe as an image in Pictures.

@@ -85,6 +85,20 @@ public final class ProjectFiles {
         }
     }
 
+    /** Takes everything off the map except live contacts, including our own items, drawings and files. */
+    public void clearMap() {
+        boolean was = switching;
+        switching = true;
+        try {
+            app.store.removeAll(app.store.all().stream().filter(i -> i.kind() != MapItem.Kind.CONTACT)
+                .map(MapItem::uid).toList());
+            app.drawings.clear();
+            app.files.clear();
+        } finally {
+            switching = was;
+        }
+    }
+
     /** Saves the open project and starts an empty one. */
     public void newProject(Component parent) {
         if (JOptionPane.showConfirmDialog(parent, "Start a new, empty project? " + name() + " stays saved as it is.",
@@ -143,9 +157,7 @@ public final class ProjectFiles {
     private void switchTo(Path file, Project.Content content) {
         switching = true;
         try {
-            List<String> kept = app.store.all().stream().filter(Project::keeps).map(MapItem::uid).toList();
-            app.store.removeAll(kept);
-            app.files.clear();
+            clearMap();
             if (content != null) {
                 apply(content);
             }
