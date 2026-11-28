@@ -11,11 +11,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import javax.imageio.ImageIO;
@@ -30,7 +32,7 @@ public final class Elevation {
     private static final Logger LOG = LoggerFactory.getLogger(Elevation.class);
     private static final String TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png";
     private static final int SIZE = 256;
-    private static final int KEEP = 48;
+    private static final int KEEP = 192;
     // Upper bound on a tile's size.
     private static final int MAX_BYTES = 2 * 1024 * 1024;
     private static final long RETRY_MS = 60_000;
@@ -45,6 +47,8 @@ public final class Elevation {
         }
     };
     private final Set<String> loading = ConcurrentHashMap.newKeySet();
+    // Tiles being read or downloaded, so callers wanting the same one share a single fetch.
+    private final Map<String, CompletableFuture<float[]>> inflight = new ConcurrentHashMap<>();
     private final Map<String, Long> failedAt = new ConcurrentHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
@@ -138,6 +142,60 @@ public final class Elevation {
         if (failed != null && System.currentTimeMillis() - failed < RETRY_MS) {
             return null;
         }
+        CompletableFuture<float[]> mine = new CompletableFuture<>();
+        CompletableFuture<float[]> other = inflight.putIfAbsent(key, mine);
+        if (other != null) {
+            return other.join();
+        }
+        float[] heights = null;
+        try {
+            heights = load(z, x, y, key);
+            return heights;
+        } finally {
+            inflight.remove(key, mine);
+            mine.complete(heights);
+        }
+    }
+
+    /** Loads the given tiles of one zoom level in parallel and waits for all of them. */
+    public void prefetch(int z, List<int[]> xy) throws InterruptedException {
+        List<Thread> threads = new ArrayList<>(xy.size());
+        for (int[] t : xy) {
+            threads.add(Thread.startVirtualThread(() -> tile(z, t[0], t[1])));
+        }
+        for (Thread t : threads) {
+            t.join();
+        }
+    }
+
+    /** Lists the tiles at a zoom level that cover a latitude and longitude box. */
+    static List<int[]> covering(double west, double south, double east, double north, int zoom) {
+        int x0 = tileX(west, zoom);
+        int x1 = tileX(east, zoom);
+        int y0 = tileY(north, zoom);
+        int y1 = tileY(south, zoom);
+        List<int[]> out = new ArrayList<>();
+        for (int x = x0; x <= x1; x++) {
+            for (int y = y0; y <= y1; y++) {
+                out.add(new int[] {x, y});
+            }
+        }
+        return out;
+    }
+
+    private static int tileX(double lon, int zoom) {
+        double n = 1 << zoom;
+        return (int) Math.min(n - 1, Math.max(0, Math.floor((lon + 180) / 360 * n)));
+    }
+
+    private static int tileY(double lat, int zoom) {
+        double n = 1 << zoom;
+        double r = Math.toRadians(Math.max(-85.05, Math.min(85.05, lat)));
+        return (int) Math.min(n - 1, Math.max(0, Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)));
+    }
+
+    // Reads a tile from disk or the network and keeps it in memory.
+    private float[] load(int z, int x, int y, String key) {
         try {
             Path file = cache.resolve(z + "").resolve(x + "").resolve(y + ".png");
             byte[] png = Files.isRegularFile(file) ? Files.readAllBytes(file) : download(z, x, y, file);

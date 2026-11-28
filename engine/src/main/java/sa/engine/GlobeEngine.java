@@ -28,6 +28,8 @@ public final class GlobeEngine implements AutoCloseable {
     private static final Logger LOG = LoggerFactory.getLogger(GlobeEngine.class);
     // Redraw interval while tiles load.
     private static final long LOADING_FRAME_MS = 50;
+    // Stops drawing a view that waits this long with no tile arriving and no request starting.
+    private static final long STALL_MS = 20_000;
     private static final int TAIL_FRAMES = 3;
 
     private final LinkedBlockingQueue<Runnable> tasks = new LinkedBlockingQueue<>();
@@ -44,6 +46,8 @@ public final class GlobeEngine implements AutoCloseable {
     private CesiumNative cesium;
     // Latest request counts for OpenGL Info.
     private volatile long[] lastStats;
+    // Render thread only.
+    private long lastActivity = System.currentTimeMillis();
     private GpuStore store;
     private GlRenderer renderer;
     private Tileset base;
@@ -347,6 +351,9 @@ public final class GlobeEngine implements AutoCloseable {
         long nowMs = System.currentTimeMillis();
         for (GlobeView v : views) {
             boolean dirty = v.takeDirty();
+            if (dirty) {
+                lastActivity = System.currentTimeMillis();
+            }
             boolean due = v.tail > 0 && nowMs - v.lastRender >= LOADING_FRAME_MS;
             if ((dirty || due) && v.target != null) {
                 drawing.add(v);
@@ -390,7 +397,12 @@ public final class GlobeEngine implements AutoCloseable {
         for (Tileset t : all) {
             cesium.loadTiles(t.handle);
         }
-        drainEvents();
+        int events = drainEvents();
+        long nowActive = System.currentTimeMillis();
+        if (events > 0 || cesium.stats()[0] != beforeFrame[0]) {
+            lastActivity = nowActive;
+        }
+        boolean stalled = nowActive - lastActivity > STALL_MS;
 
         for (GlobeView v : drawing) {
             Camera cam = cams.get(v);
@@ -404,7 +416,7 @@ public final class GlobeEngine implements AutoCloseable {
             }
             int[] dst = v.backBuffer(cam.width(), cam.height());
             renderer.draw(v.target, cam, lists.get(v), layers, dst);
-            boolean loading = pending.get(v) > 0;
+            boolean loading = pending.get(v) > 0 && !stalled;
             logLoad(v, loading, beforeFrame);
             v.tail = loading ? TAIL_FRAMES : Math.max(0, v.tail - 1);
             v.lastRender = System.currentTimeMillis();
@@ -416,12 +428,13 @@ public final class GlobeEngine implements AutoCloseable {
         }
     }
 
-    private void drainEvents() {
-        cesium.drainEvents(store);
+    private int drainEvents() {
+        int count = cesium.drainEvents(store);
         Optional<String> err;
         while ((err = cesium.nextLoadError()).isPresent()) {
             report(err.get());
         }
+        return count;
     }
 
     // Swaps in a fresh copy of each live layer once it has drawn.

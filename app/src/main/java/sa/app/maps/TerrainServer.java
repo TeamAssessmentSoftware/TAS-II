@@ -68,7 +68,14 @@ public final class TerrainServer implements AutoCloseable {
         double size = 180.0 / (1 << z);
         double west = -180 + col * size;
         double south = -90 + row * size;
-        int heightZoom = Math.min(15, z + 1);
+        // The 65 by 65 mesh gets two height pixels per sample from the tile's own zoom.
+        int heightZoom = Math.min(15, z);
+        try {
+            elevation.prefetch(heightZoom, Elevation.covering(west, south, west + size, south + size, heightZoom));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return;
+        }
         boolean[] missing = {false};
         byte[] mesh = QuantizedMesh.encode(west, south, west + size, south + size, GRID, (lat, lon) -> {
             double h = elevation.heightAt(lat, lon, heightZoom);
