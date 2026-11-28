@@ -27,7 +27,8 @@ public record MapItem(
 
     public enum Kind { CONTACT, MARKER, SPOT }
 
-    public enum Origin { MINE, MESH, SERVER }
+    /** Where an item came from: made here, received over mesh or a TAK Server, or imported from a KML file. */
+    public enum Origin { MINE, MESH, SERVER, FILE }
 
     /** The outline a drawing tool made, for shapes; points have none. */
     public Optional<TakGraphics.Shape> shape() {
@@ -69,7 +70,9 @@ public record MapItem(
         // a freehand event carries no point of its own, so it sits where its first stroke starts
         GeoPoint at = shape != null && shape.kind() == TakGraphics.ShapeKind.FREEHAND
             ? shape.centre() : new GeoPoint(e.lat(), e.lon(), hae);
-        return new MapItem(e.uid(), title, e.type(), at, kindOf(e), origin, e.time(), e.stale(), remarks, e, shape,
+        // imported file overlays stay until the user removes them
+        Instant stale = origin == Origin.FILE ? null : e.stale();
+        return new MapItem(e.uid(), title, e.type(), at, kindOf(e), origin, e.time(), stale, remarks, e, shape,
             TakGraphics.pointStyle(e));
     }
 }

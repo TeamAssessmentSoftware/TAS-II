@@ -70,6 +70,8 @@ import sa.net.TakServerConnection;
 public final class MainFrame extends JFrame {
 
     private static final String LATER = PaneKit.LATER;
+    private static final String KML_IMPORT = "Import a KML or KMZ file as an overlay; you can also drop one on a globe";
+    private static final String KML_EXPORT = "Save everything shown on the map as a KML or KMZ file";
     private static final Color SHAPE_COLOUR = new Color(0xFFE35E);
     private static final Color MEASURE_COLOUR = new Color(0x2F7DFF);
 
@@ -124,6 +126,8 @@ public final class MainFrame extends JFrame {
         JPanel centre = new JPanel(new BorderLayout());
         centre.add(app.docks.side(Pane.Side.LEFT), BorderLayout.WEST);
         centre.add(app.workspace, BorderLayout.CENTER);
+        // KML and KMZ files dropped on either globe import as file overlays, as in TAKX
+        sa.app.maps.FileImport.acceptDrops(app.workspace, app);
         centre.add(app.docks.side(Pane.Side.RIGHT), BorderLayout.EAST);
         centre.add(app.docks.side(Pane.Side.BOTTOM), BorderLayout.SOUTH);
 
@@ -239,8 +243,8 @@ public final class MainFrame extends JFrame {
             .button("elevationfiles", "Load Elevation Files", "landscape_2", LATER, () -> { })
             .separator()
             .button("image", "Image", "image", LATER, () -> { })
-            .button("kmlimport", "KML/KMZ Import", "upload_file", LATER, () -> { })
-            .button("kmlexport", "KML/KMZ Export", "open_in_new", LATER, () -> { })
+            .button("kmlimport", "KML/KMZ Import", "upload_file", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app))
+            .button("kmlexport", "KML/KMZ Export", "open_in_new", KML_EXPORT, () -> sa.app.maps.FileImport.export(this, app))
             .button("shp", "SHP", "description", LATER, () -> { })
             .button("mapset", "Map Set Builder", "grid_on", LATER, () -> { })
             .button("terrain", "Terrain Discovery", "landscape_2", LATER, () -> { })
@@ -252,11 +256,15 @@ public final class MainFrame extends JFrame {
 
         ribbon.tab("Data");
         for (String fmt : new String[] {"CSV", "GPX", "KML", "NMEA", "RML"}) {
-            ribbon.tab("Data").button("import" + fmt, fmt, "upload_file", "Import " + fmt + ". " + LATER, () -> { });
+            boolean kml = fmt.equals("KML");
+            ribbon.tab("Data").button("import" + fmt, fmt, "upload_file", kml ? KML_IMPORT : "Import " + fmt + ". " + LATER,
+                kml ? () -> sa.app.maps.FileImport.choose(this, app) : () -> { });
         }
         ribbon.tab("Data").separator();
         for (String fmt : new String[] {"CSV", "GPX", "KML", "NMEA", "RML"}) {
-            ribbon.tab("Data").button("export" + fmt, fmt, "download", "Export " + fmt + ". " + LATER, () -> { });
+            boolean kml = fmt.equals("KML");
+            ribbon.tab("Data").button("export" + fmt, fmt, "download", kml ? KML_EXPORT : "Export " + fmt + ". " + LATER,
+                kml ? () -> sa.app.maps.FileImport.export(this, app) : () -> { });
         }
 
         ribbon.tab("Draw")
@@ -328,10 +336,10 @@ public final class MainFrame extends JFrame {
             .button("localdp", "Local DP", "public", "Type a position to point at in your own workspaces only", this::localPointer);
 
         ribbon.select("Home");
-        for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image", "kmlimport", "kmlexport",
+        for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
             "shp", "mapset", "terrain", "addfav", "managefav", "rangefan", "plugins", "drifter", "bloodhound", "help",
-            "report", "dp1", "dp2", "dp3", "importCSV", "importGPX", "importKML", "importNMEA", "importRML",
-            "exportCSV", "exportGPX", "exportKML", "exportNMEA", "exportRML")) {
+            "report", "dp1", "dp2", "dp3", "importCSV", "importGPX", "importNMEA", "importRML",
+            "exportCSV", "exportGPX", "exportNMEA", "exportRML")) {
             ribbon.setEnabled(id, false);
         }
         app.docks.addListener((id, open) -> {
@@ -615,7 +623,7 @@ public final class MainFrame extends JFrame {
 
     // Clear Content: removes received items and all drawings; our own markers stay
     private void clearContent() {
-        int ok = JOptionPane.showConfirmDialog(this, "Remove everything received from others and all drawings?",
+        int ok = JOptionPane.showConfirmDialog(this, "Remove everything received from others, imported files and all drawings?",
             "Clear Content", JOptionPane.OK_CANCEL_OPTION);
         if (ok != JOptionPane.OK_OPTION) {
             return;
@@ -623,6 +631,7 @@ public final class MainFrame extends JFrame {
         app.store.all().stream().filter(i -> i.origin() != MapItem.Origin.MINE).map(MapItem::uid).toList()
             .forEach(app.store::remove);
         app.drawings.all().forEach(s -> app.drawings.remove(s.uid()));
+        app.files.clear();
     }
 
     // Screen Shot ▸ Focused globe: saves the globe as it looks now to the Pictures folder

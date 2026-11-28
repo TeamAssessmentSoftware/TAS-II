@@ -141,7 +141,13 @@ public final class CotBuilders {
      */
     public static CotEvent spot(String uid, String title, double lat, double lon, int argb, boolean textOnly,
                                 Identity creator, Instant now) {
-        CotEvent base = marker(uid, "b-m-p-s-m", title, lat, lon, "", creator, now);
+        return spot(uid, title, lat, lon, argb, textOnly, "", creator, now);
+    }
+
+    /** A spot with remarks; KML import uses it to keep a placemark's description. */
+    public static CotEvent spot(String uid, String title, double lat, double lon, int argb, boolean textOnly,
+                                String remarks, Identity creator, Instant now) {
+        CotEvent base = marker(uid, "b-m-p-s-m", title, lat, lon, remarks, creator, now);
         List<XmlElement> d = new ArrayList<>(base.detail().children());
         d.add(XmlElement.of("usericon", ordered("iconsetpath",
             "COT_MAPPING_SPOTMAP/b-m-p-s-m/" + (textOnly ? "LABEL" : Integer.toString(argb)))));

@@ -30,6 +30,8 @@ public final class AppContext {
     public final DockManager docks;
     // shapes and measure lines drawn on the globes; shared so both globes show the same drawings
     public final sa.app.model.Drawings drawings;
+    // KML and KMZ files imported onto the map, for Overlays ▸ File Overlays
+    public final sa.app.model.FileOverlays files = new sa.app.model.FileOverlays();
     private final List<Note> notes = new ArrayList<>();
     private final List<Runnable> noteListeners = new CopyOnWriteArrayList<>();
 

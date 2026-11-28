@@ -45,6 +45,29 @@ public final class MapItemStore {
         listeners.forEach(l -> l.changed(item, false));
     }
 
+    /** Adds many items with one change notice, so a large KML import does not refresh every list per item. */
+    public void putAll(Collection<MapItem> batch) {
+        assertEdt();
+        batch.forEach(i -> items.put(i.uid(), i));
+        listeners.forEach(l -> l.changed(null, false));
+    }
+
+    /** Removes many items with one change notice; used when a file overlay is removed. */
+    public void removeAll(Collection<String> uids) {
+        assertEdt();
+        boolean any = false;
+        for (String uid : uids) {
+            any |= items.remove(uid) != null;
+            hidden.remove(uid);
+        }
+        if (selected != null && !items.containsKey(selected)) {
+            selected = null;
+        }
+        if (any) {
+            listeners.forEach(l -> l.changed(null, true));
+        }
+    }
+
     public void remove(String uid) {
         assertEdt();
         MapItem old = items.remove(uid);
@@ -96,11 +119,12 @@ public final class MapItemStore {
         return selected == null ? Optional.empty() : get(selected);
     }
 
-    /** Drops contacts and received markers that went stale long ago; our own items stay. */
+    /** Drops contacts and received markers that went stale long ago; our own items and imported files stay. */
     public void sweep(Instant now) {
         List<String> drop = new ArrayList<>();
         for (MapItem i : items.values()) {
-            if (i.origin() != MapItem.Origin.MINE && i.stale() != null && now.isAfter(i.stale().plusSeconds(3600))) {
+            boolean received = i.origin() == MapItem.Origin.MESH || i.origin() == MapItem.Origin.SERVER;
+            if (received && i.stale() != null && now.isAfter(i.stale().plusSeconds(3600))) {
                 drop.add(i.uid());
             }
         }

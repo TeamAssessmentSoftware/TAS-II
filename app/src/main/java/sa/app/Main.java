@@ -66,6 +66,9 @@ public final class Main {
         MapLayers layers = new MapLayers(engine, settings);
         AppContext app = new AppContext(settings, self, store, comms, engine, layers, workspace, new DockManager(),
             drawings);
+        // logout, shutdown or kill end the JVM without Quit: release the GL context first, or NVIDIA's EGL
+        // crashes in its exit handlers while the render thread still holds it
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> release(app), "sa-shutdown"));
         if (engine != null) {
             engine.addErrorListener(app::notify);
         }
@@ -102,6 +105,9 @@ public final class Main {
             if (!pane.isBlank()) {
                 app.docks.setOpen(pane.trim(), true);
             }
+        }
+        if (args.containsKey("import")) {
+            sa.app.maps.FileImport.open(null, app, List.of(java.nio.file.Path.of(args.get("import"))));
         }
         if (args.containsKey("tab")) {
             frame.ribbon().select(args.get("tab"));
@@ -158,15 +164,20 @@ public final class Main {
     static void shutdown(AppContext app) {
         Thread exit = new Thread(() -> {
             try {
-                app.comms.close();
-                if (app.engine != null) {
-                    app.engine.close();
-                }
+                release(app);
             } finally {
                 System.exit(0);
             }
         }, "sa-exit");
         exit.start();
+    }
+
+    // stops networking and the globe engine; Quit runs it, then the shutdown hook again, which finds it done
+    private static void release(AppContext app) {
+        app.comms.close();
+        if (app.engine != null) {
+            app.engine.close();
+        }
     }
 
     static Map<String, String> parse(String[] argv) {

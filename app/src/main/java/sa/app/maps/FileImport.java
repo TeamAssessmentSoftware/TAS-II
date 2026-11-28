@@ -41,6 +41,8 @@ public final class FileImport {
     private static final Logger LOG = LoggerFactory.getLogger(FileImport.class);
     // KMZ archives are capped at this inside the reader; plain KML files get the same limit here
     private static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
+    // file managers on Linux offer text/uri-list; Java turns it into a file list on most, not all
+    private static final DataFlavor URI_LIST = uriList();
     private static final DateTimeFormatter STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd HHmm").withZone(ZoneOffset.UTC);
 
     private FileImport() {
@@ -156,9 +158,6 @@ public final class FileImport {
         });
     }
 
-    // file managers on Linux offer text/uri-list; Java turns it into a file list on most, not all
-    private static final DataFlavor URI_LIST = uriList();
-
     private static DataFlavor uriList() {
         try {
             return new DataFlavor("text/uri-list;class=java.lang.String");
@@ -167,7 +166,8 @@ public final class FileImport {
         }
     }
 
-    private static List<Path> dropped(Transferable t) {
+    // the files in a drop, from a Java file list or a text/uri-list of file: URIs
+    static List<Path> dropped(Transferable t) {
         List<Path> out = new ArrayList<>();
         try {
             if (t.isDataFlavorSupported(DataFlavor.javaFileListFlavor)) {

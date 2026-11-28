@@ -66,8 +66,10 @@ overrides:
       - libfontconfig.so.1()(64bit)
       - libEGL.so.1()(64bit)
       - libGL.so.1()(64bit)
-      # Mesa's EGL (mesa-libEGL, Mesa-libEGL1), which brings its software renderer for VMs
+      # Mesa's EGL (mesa-libEGL, Mesa-libEGL1) and its DRI drivers, which hold the software renderer for VMs;
+      # RHEL 8's mesa-libEGL does not pull the drivers in, so name them for Fedora/RHEL, openSUSE and Mageia
       - libEGL_mesa.so.0()(64bit)
+      - (mesa-dri-drivers or Mesa-dri or lib64dri-drivers)
       # Java's font manager needs at least one font; Fedora, RHEL and openSUSE all provide font(dejavusans)
       - font(dejavusans)
       - ca-certificates

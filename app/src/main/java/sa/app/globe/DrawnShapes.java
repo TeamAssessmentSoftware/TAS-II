@@ -79,8 +79,8 @@ public final class DrawnShapes {
         return new TakGraphics.Shape(kind, centre, lines, rings, stroke, 3f, TakGraphics.StrokeStyle.SOLID, fill, false);
     }
 
-    // the middle of the points' extent, where ATAK puts a shape's centre and its name
-    private static GeoPoint middle(List<GeoPoint> pts) {
+    /** The middle of the points' extent, where ATAK puts a shape's centre and its name; KML import uses it too. */
+    public static GeoPoint middle(List<GeoPoint> pts) {
         double minLat = 90;
         double maxLat = -90;
         double minLon = 180;

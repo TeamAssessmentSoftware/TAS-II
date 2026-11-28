@@ -51,19 +51,20 @@ elif command -v pacman >/dev/null 2>&1 && [ -n "$(pick 'tas-ii-*.pkg.tar.zst')" 
 else
     TAR="$(pick 'tas-ii-*-linux-x86_64.tar.gz')"
     [ -n "$TAR" ] || { echo "No tas-ii-*-linux-x86_64.tar.gz next to $0" >&2; exit 1; }
-    # the same libraries the packages list, under each smaller distribution's own names
+    # the same libraries the packages list, under each smaller distribution's own names, plus tar and gzip
+    # to unpack the app, which minimal installs lack
     if command -v xbps-install >/dev/null 2>&1; then
         xbps-install -Sy libX11 libXext libXrender libXtst libXi freetype fontconfig libglvnd mesa-dri \
-            dejavu-fonts-ttf ca-certificates
+            dejavu-fonts-ttf ca-certificates tar gzip
     elif command -v eopkg >/dev/null 2>&1; then
         eopkg install -y libx11 libxext libxrender libxtst libxi freetype2 fontconfig mesalib font-dejavu \
-            ca-certs || true
+            ca-certs tar gzip || true
     elif command -v apk >/dev/null 2>&1; then
         echo "Alpine uses musl; TAS II needs glibc. Use the AppImage on a glibc system instead." >&2
         exit 1
     else
         echo "Unknown package manager: make sure libX11, libXext, libXrender, libXtst, libXi, freetype,"
-        echo "fontconfig, a TrueType font, Mesa (EGL and its drivers) and CA certificates are installed."
+        echo "fontconfig, a TrueType font, Mesa (EGL and its drivers), CA certificates, tar and gzip are installed."
     fi
     rm -rf /opt/tas-ii
     tar xzf "$TAR" -C /opt

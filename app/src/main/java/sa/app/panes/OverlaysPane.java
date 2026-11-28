@@ -4,8 +4,11 @@ import java.awt.BorderLayout;
 import java.awt.Dimension;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.function.Predicate;
 import javax.swing.JComponent;
+import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
 import javax.swing.JScrollPane;
 import javax.swing.JSplitPane;
 import javax.swing.JTable;
@@ -17,6 +20,8 @@ import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import sa.app.AppContext;
 import sa.app.globe.GlobePane;
+import sa.app.maps.FileImport;
+import sa.app.model.FileOverlays;
 import sa.app.model.MapItem;
 import sa.app.ui.PaneKit;
 import sa.app.ui.Theme;
@@ -28,7 +33,12 @@ import sa.app.ui.Theme;
  */
 public final class OverlaysPane {
 
-    private record Category(String name, Predicate<MapItem> filter) {
+    // a tree entry and the items it lists; overlay is set for one imported file under File Overlays
+    private record Category(String name, Predicate<MapItem> filter, FileOverlays.Overlay overlay) {
+        Category(String name, Predicate<MapItem> filter) {
+            this(name, filter, null);
+        }
+
         @Override
         public String toString() {
             return name;
@@ -39,20 +49,25 @@ public final class OverlaysPane {
     }
 
     public static JComponent create(AppContext app) {
+        // imported KML items list only under File Overlays, not again as markers or shapes
+        Predicate<MapItem> live = i -> i.origin() != MapItem.Origin.FILE;
         DefaultMutableTreeNode home = new DefaultMutableTreeNode(new Category("Home", i -> true));
-        DefaultMutableTreeNode alerts = new DefaultMutableTreeNode(new Category("Alerts", i -> i.cotType().startsWith("b-a")));
+        DefaultMutableTreeNode alerts = new DefaultMutableTreeNode(new Category("Alerts",
+            live.and(i -> i.cotType().startsWith("b-a"))));
         alerts.add(new DefaultMutableTreeNode(new Category("Data Mon", i -> false)));
         home.add(alerts);
         home.add(new DefaultMutableTreeNode(new Category("Groups", i -> false)));
-        home.add(new DefaultMutableTreeNode(new Category("Team", i -> i.kind() == MapItem.Kind.CONTACT)));
-        home.add(new DefaultMutableTreeNode(new Category("Annotations", i -> i.kind() == MapItem.Kind.SPOT)));
-        home.add(new DefaultMutableTreeNode(new Category("File Overlays", i -> false)));
+        home.add(new DefaultMutableTreeNode(new Category("Team", live.and(i -> i.kind() == MapItem.Kind.CONTACT))));
+        home.add(new DefaultMutableTreeNode(new Category("Annotations", live.and(i -> i.kind() == MapItem.Kind.SPOT))));
+        DefaultMutableTreeNode files = new DefaultMutableTreeNode(new Category("File Overlays", live.negate()));
+        home.add(files);
         home.add(new DefaultMutableTreeNode(new Category("Markers",
-            i -> i.kind() == MapItem.Kind.MARKER && !i.cotType().startsWith("b-a"))));
+            live.and(i -> i.kind() == MapItem.Kind.MARKER && !i.cotType().startsWith("b-a")))));
         home.add(new DefaultMutableTreeNode(new Category("Media", i -> false)));
         home.add(new DefaultMutableTreeNode(new Category("Navigation", i -> false)));
-        home.add(new DefaultMutableTreeNode(new Category("Shapes", i -> i.cotType().startsWith("u-d"))));
-        JTree tree = new JTree(new DefaultTreeModel(home));
+        home.add(new DefaultMutableTreeNode(new Category("Shapes", live.and(i -> i.cotType().startsWith("u-d")))));
+        DefaultTreeModel treeModel = new DefaultTreeModel(home);
+        JTree tree = new JTree(treeModel);
         tree.setRootVisible(true);
         tree.setRowHeight(30);
         tree.setBackground(Theme.palette().background());
@@ -86,6 +101,58 @@ public final class OverlaysPane {
         });
         tree.setSelectionRow(0);
         app.store.addListener((item, removed) -> model.refresh());
+
+        // one entry per imported file under File Overlays, rebuilt when a file is added or removed
+        app.files.addListener(() -> {
+            files.removeAllChildren();
+            for (FileOverlays.Overlay o : app.files.all()) {
+                Set<String> uids = Set.copyOf(o.uids());
+                files.add(new DefaultMutableTreeNode(new Category(o.name(), i -> uids.contains(i.uid()), o)));
+            }
+            treeModel.nodeStructureChanged(files);
+            tree.expandPath(new TreePath(files.getPath()));
+            // a removed file's entry was selected: show what is left under File Overlays
+            if (tree.getSelectionPath() == null) {
+                tree.setSelectionPath(new TreePath(files.getPath()));
+            }
+            model.refresh();
+        });
+        // right click on an imported file: fly to all of it, or take it off the map
+        tree.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                popup(e);
+            }
+
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent e) {
+                popup(e);
+            }
+
+            private void popup(java.awt.event.MouseEvent e) {
+                TreePath p = tree.getPathForLocation(e.getX(), e.getY());
+                if (!e.isPopupTrigger() || p == null) {
+                    return;
+                }
+                FileOverlays.Overlay o = ((Category) ((DefaultMutableTreeNode) p.getLastPathComponent()).getUserObject()).overlay();
+                if (o == null) {
+                    return;
+                }
+                tree.setSelectionPath(p);
+                JPopupMenu menu = new JPopupMenu();
+                JMenuItem go = new JMenuItem("Go To");
+                go.addActionListener(a -> FileImport.goTo(app,
+                    o.uids().stream().flatMap(uid -> app.store.get(uid).stream()).toList()));
+                JMenuItem remove = new JMenuItem("Remove");
+                remove.addActionListener(a -> {
+                    app.store.removeAll(o.uids());
+                    app.files.remove(o.id());
+                });
+                menu.add(go);
+                menu.add(remove);
+                menu.show(tree, e.getX(), e.getY());
+            }
+        });
 
         JScrollPane left = new JScrollPane(tree);
         left.setPreferredSize(new Dimension(170, 200));

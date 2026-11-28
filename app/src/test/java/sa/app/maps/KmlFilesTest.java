@@ -92,6 +92,31 @@ class KmlFilesTest {
     }
 
     @Test
+    void linuxFileManagerDropsGiveFilePaths() throws Exception {
+        // GNOME Files and Dolphin offer text/uri-list with CRLF lines, percent-encoding and # comments
+        java.awt.datatransfer.DataFlavor uris = new java.awt.datatransfer.DataFlavor("text/uri-list;class=java.lang.String");
+        Path a = Path.of("/tmp/My Maps/a.kml");
+        String list = "# dropped\r\n" + a.toUri() + "\r\n" + Path.of("/tmp/b.kmz").toUri() + "\r\n";
+        java.awt.datatransfer.Transferable t = new java.awt.datatransfer.Transferable() {
+            @Override
+            public java.awt.datatransfer.DataFlavor[] getTransferDataFlavors() {
+                return new java.awt.datatransfer.DataFlavor[] {uris};
+            }
+
+            @Override
+            public boolean isDataFlavorSupported(java.awt.datatransfer.DataFlavor f) {
+                return uris.equals(f);
+            }
+
+            @Override
+            public Object getTransferData(java.awt.datatransfer.DataFlavor f) {
+                return list;
+            }
+        };
+        assertThat(FileImport.dropped(t)).containsExactly(a, Path.of("/tmp/b.kmz"));
+    }
+
+    @Test
     void descriptionsLoseTheirMarkup() {
         String html = "<div>Line one<br/>Line &amp; two</div><p>Three</p><!-- note -->";
         assertThat(KmlFiles.plainText(html)).doesNotContain("<", ">", "&amp;").contains("Line one", "Three");
