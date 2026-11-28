@@ -275,7 +275,7 @@ public final class PaneKit {
     }
 
     public static JLabel hint(String text) {
-        JLabel l = new JLabel("<html>" + text + "</html>");
+        JLabel l = PlainLabelUI.html("<html>" + text + "</html>");
         l.setForeground(Theme.palette().textDim());
         l.setFont(l.getFont().deriveFont(11f));
         return l;

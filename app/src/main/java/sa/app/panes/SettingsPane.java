@@ -89,7 +89,7 @@ public final class SettingsPane {
             BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.palette().line()),
             BorderFactory.createEmptyBorder(6, 4, 6, 4)));
         row.add(new JLabel(Icons.get(p.icon(), 26)), BorderLayout.WEST);
-        JLabel text = new JLabel("<html><b>" + p.title() + "</b><br>" + p.blurb() + "</html>");
+        JLabel text = sa.app.ui.PlainLabelUI.html("<html><b>" + p.title() + "</b><br>" + p.blurb() + "</html>");
         row.add(text, BorderLayout.CENTER);
         row.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         row.addMouseListener(new MouseAdapter() {

@@ -112,7 +112,7 @@ public final class PropertiesPane {
         c.gridx = 1;
         c.weightx = 1;
         c.fill = GridBagConstraints.HORIZONTAL;
-        grid.add(new JLabel("<html>" + escape(value) + "</html>"), c);
+        grid.add(sa.app.ui.PlainLabelUI.html("<html>" + escape(value) + "</html>"), c);
         return r + 1;
     }
 

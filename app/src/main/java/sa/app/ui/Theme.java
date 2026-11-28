@@ -48,6 +48,8 @@ public final class Theme {
         d.put("ToolTip.background", Palette.hex(p.chrome()));
         FlatLaf.setGlobalExtraDefaults(d);
         FlatDarkLaf.setup();
+        // labels and cells show outside text as typed, never as HTML
+        UIManager.put("LabelUI", PlainLabelUI.class.getName());
         UIManager.put("defaultFont", pickFont());
         FlatLaf.updateUI();
     }
