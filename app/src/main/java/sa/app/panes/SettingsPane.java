@@ -149,8 +149,7 @@ public final class SettingsPane {
             new JLabel(ifaces.isBlank() ? "every interface that is up" : ifaces));
     }
 
-    // map service keys, one block per provider TAS II knows: name, key field, what the key needs and a link to
-    // get one; stacked rather than in two columns, so it reads in a narrow pane
+    // Builds the Tool Preferences page with a key field for each map provider.
     private static JComponent toolPreferences(AppContext app) {
         Settings s = app.settings;
         java.util.List<sa.app.maps.MapCatalog.Provider> providers = sa.app.maps.MapCatalog.PROVIDERS;

@@ -10,13 +10,10 @@ import javax.swing.SwingUtilities;
 import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
 
-/**
- * An HTML label that wraps to the width its pane gives it and asks for the height the wrapped text needs,
- * so hints and long values fit narrow panes instead of running off the edge. PlainLabelUI.html makes them.
- */
+/** HTML label that wraps its text to the width it is given. */
 final class WrapLabel extends JLabel {
 
-    // a second copy of the text, laid out only to measure, so the label's own layout is left alone
+    // Separate copy of the text used only for measuring.
     private View measure;
     private String measuredText;
     private Font measuredFont;
@@ -46,7 +43,7 @@ final class WrapLabel extends JLabel {
         return new Dimension(min.width, heightAt(getWidth() > 0 ? getWidth() : super.getPreferredSize().width));
     }
 
-    // a column of rows gives a label its maximum height, so that must follow the wrapped height too
+    // Keeps the maximum height in step with the wrapped height.
     @Override
     public Dimension getMaximumSize() {
         Dimension max = super.getMaximumSize();
@@ -56,7 +53,7 @@ final class WrapLabel extends JLabel {
         return new Dimension(max.width, getPreferredSize().height);
     }
 
-    // the height depends on the width, so a new width needs one more layout pass once this one is over
+    // Lays out again after a width change, since the height depends on it.
     @Override
     public void setBounds(int x, int y, int w, int h) {
         boolean newWidth = w != getWidth();
@@ -82,7 +79,7 @@ final class WrapLabel extends JLabel {
         return (int) Math.ceil(measure.getPreferredSpan(View.Y_AXIS)) + in.top + in.bottom;
     }
 
-    // the width inside the parent, so a hint in a row of controls wraps instead of being cut off
+    // Width available inside the parent.
     private int room() {
         Container p = getParent();
         if (p == null || p.getWidth() <= 0) {

@@ -35,10 +35,7 @@ public final class PlainLabelUI extends FlatLabelUI {
         super.installUI(c);
     }
 
-    /**
-     * A label that renders HTML, for our own markup only; escape anything that came from outside. It wraps to
-     * the width it is given.
-     */
+    /** Makes a wrapping HTML label, for our own markup only. */
     public static JLabel html(String html) {
         return new WrapLabel(html);
     }

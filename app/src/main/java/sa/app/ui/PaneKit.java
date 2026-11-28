@@ -281,10 +281,7 @@ public final class PaneKit {
         return l;
     }
 
-    /**
-     * A link that opens a web page in the browser, such as where to get a map key in Tool Preferences. Where
-     * no browser can be opened it copies the address and says so.
-     */
+    /** Link button that opens a web page, or copies the address when no browser opens. */
     public static JButton link(String text, String url) {
         JButton b = new JButton(text);
         b.putClientProperty(com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE,
