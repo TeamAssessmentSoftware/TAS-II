@@ -75,7 +75,9 @@ public final class TakGraphics {
         OBSERVATION_POST,
         DIGITAL_POINTER,
         /** an icon from a user iconset, named by {@code iconPath} */
-        ICON
+        ICON,
+        /** an emergency beacon (911, In Contact, Ring The Bell, Geo-fence Breached), drawn red */
+        ALERT
     }
 
     public record PointStyle(Glyph glyph, Integer color, Integer textColor, String iconPath, boolean hideLabel) {
@@ -154,6 +156,9 @@ public final class TakGraphics {
         String t = e.type();
         boolean hide = e.detailChild("hideLabel").isPresent();
         Integer color = color(e, "color").orElse(null);
+        if (t.startsWith("b-a-")) {
+            return new PointStyle(Glyph.ALERT, 0xFFFF0000, null, null, false);
+        }
         String icon = e.detailChild("usericon").map(u -> u.attr("iconsetpath")).orElse("");
         Optional<XmlElement> ref = e.detailChild("__refpoint");
         if (ref.isPresent()) {

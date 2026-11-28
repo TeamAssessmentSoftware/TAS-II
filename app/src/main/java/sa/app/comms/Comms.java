@@ -33,6 +33,9 @@ public final class Comms implements AutoCloseable {
     private final Self self;
     private final MapItemStore store;
     private final ChatLog chat = new ChatLog();
+    private final List<java.util.function.Consumer<String>> alertListeners = new CopyOnWriteArrayList<>();
+    // who raised each live emergency, so the cancel can name them; ATAK's cancel carries no callsign
+    private final Map<String, String> alertsSeen = new ConcurrentHashMap<>();
     // ATAK and TAKX send chat and alerts straight to the endpoint our beacon gives, not to the mesh groups
     private final sa.net.DirectLink direct = new sa.net.DirectLink(this::received);
     private final int directPort;
@@ -56,6 +59,11 @@ public final class Comms implements AutoCloseable {
         timer.scheduleAtFixedRate(() -> SwingUtilities.invokeLater(() -> store.sweep(Instant.now())),
             60, 60, TimeUnit.SECONDS);
         self.addListener(() -> timer.execute(this::beacon));
+    }
+
+    /** Told on the EDT when someone raises or cancels an emergency, with a line for the notification list. */
+    public void addAlertListener(java.util.function.Consumer<String> l) {
+        alertListeners.add(l);
     }
 
     /** The conversations the Chats pane shows. */
@@ -196,6 +204,25 @@ public final class Comms implements AutoCloseable {
             e.detailChild("link").map(l -> l.attr("uid")).ifPresent(uid ->
                 SwingUtilities.invokeLater(() -> store.remove(uid)));
             return;
+        }
+        // an emergency cancel takes the beacon off the map rather than replacing it
+        if ("b-a-o-can".equals(e.type())) {
+            String who = alertsSeen.remove(e.uid());
+            if (who != null) {
+                SwingUtilities.invokeLater(() -> {
+                    store.remove(e.uid());
+                    alertListeners.forEach(l -> l.accept("Alert cancelled: " + who));
+                });
+            }
+            return;
+        }
+        if (e.type().startsWith("b-a-") && !alertsSeen.containsKey(e.uid())) {
+            String kind = e.detailChild("emergency").map(x -> x.attr("type")).filter(s -> s != null && !s.isBlank())
+                .orElse("Alert");
+            String who = e.detailChild("emergency").map(x -> x.text()).filter(s -> !s.isBlank())
+                .orElse(e.callsign().orElse(e.uid()));
+            alertsSeen.put(e.uid(), who);
+            SwingUtilities.invokeLater(() -> alertListeners.forEach(l -> l.accept(kind + ": " + who)));
         }
         // chat goes to the Chats pane, never the map; read and delivered receipts are not kept
         if (sa.core.cot.GeoChat.isChatTraffic(e)) {

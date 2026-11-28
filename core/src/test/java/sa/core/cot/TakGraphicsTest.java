@@ -191,6 +191,15 @@ class TakGraphicsTest {
     }
 
     @Test
+    void atakAlertIsAnAlertGlyph() throws IOException {
+        CotEvent alert = packet("alert-911.bin");
+        assertThat(alert.type()).isEqualTo("b-a-o-tbl");
+        assertThat(TakGraphics.pointStyle(alert).glyph()).isEqualTo(Glyph.ALERT);
+        assertThat(alert.detailChild("emergency").orElseThrow().attr("type")).isEqualTo("911 Alert");
+        assertThat(packet("alert-cancel.bin").uid()).isEqualTo(alert.uid());
+    }
+
+    @Test
     void pointStylesFollowAtak() throws IOException {
         assertThat(TakGraphics.pointStyle(packet("marker-hostile.bin")).glyph()).isEqualTo(Glyph.FRAME);
         assertThat(TakGraphics.pointStyle(packet("control-point.bin")).glyph()).isEqualTo(Glyph.CONTROL_POINT);

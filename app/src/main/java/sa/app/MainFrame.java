@@ -97,6 +97,8 @@ public final class MainFrame extends JFrame {
         }, () -> app.docks.setOpen("notifications", true), () -> app.docks.setOpen("takserver", true));
         app.addNoteListener(() -> status.setMessageCount(app.notes().size()));
         app.comms.addTrafficListener(status::blink);
+        // emergencies from other users land in System Messages, as TAKX lists them
+        app.comms.addAlertListener(app::notify);
 
         registerPanes();
         ribbon = new Ribbon(Ribbon.appMenuButton(this::appMenu), null);

@@ -128,6 +128,13 @@ final class ItemGraphics {
                 g.draw(new Path2D.Double(new java.awt.geom.Line2D.Double(x, y - 13, x, y + 13)));
             }
             case ICON -> badge(g, iconFor(st.iconPath()), x, y);
+            case ALERT -> {
+                g.setColor(new Color(255, 40, 40, 90));
+                g.fill(new Ellipse2D.Double(x - 20, y - 20, 40, 40));
+                g.setColor(new Color(0xE0201B));
+                g.fill(new Ellipse2D.Double(x - 13, y - 13, 26, 26));
+                Icons.get("sos", 18, Color.WHITE).paintIcon(null, g, (int) Math.round(x - 9), (int) Math.round(y - 9));
+            }
             default -> Symbols.frame(g, item.affiliation(), x, y, 20);
         }
         return st == null || !st.hideLabel();

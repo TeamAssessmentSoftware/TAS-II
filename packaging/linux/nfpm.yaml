@@ -55,6 +55,8 @@ overrides:
       - libfontconfig.so.1()(64bit)
       - libEGL.so.1()(64bit)
       - libGL.so.1()(64bit)
+      # Java's font manager needs at least one font; Fedora, RHEL and openSUSE all provide font(dejavusans)
+      - font(dejavusans)
       - ca-certificates
   archlinux:
     depends:
@@ -68,4 +70,5 @@ overrides:
       - freetype2
       - fontconfig
       - libglvnd
+      - ttf-font
       - ca-certificates
