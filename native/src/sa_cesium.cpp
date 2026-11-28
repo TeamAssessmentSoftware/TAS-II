@@ -746,10 +746,12 @@ SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgen
         accessor = std::make_shared<CountingAccessor>(accessor, rt->stats, true);
         accessor = std::make_shared<GunzipAssetAccessor>(accessor);
         if (cachePath && *cachePath) {
+            std::shared_ptr<IAssetAccessor> direct = accessor;
             accessor = std::make_shared<FreshTilesAccessor>(accessor);
             // Holds about two to four gigabytes of tiles.
             auto cache = std::make_shared<SqliteCache>(rt->logger, std::string(cachePath), 65536);
             accessor = std::make_shared<CachingAssetAccessor>(rt->logger, accessor, cache);
+            accessor = std::make_shared<LoopbackBypass>(accessor, direct);
         }
         rt->accessor = std::make_shared<CountingAccessor>(accessor, rt->stats, false);
         rt->credits = std::make_shared<CesiumUtility::CreditSystem>();
