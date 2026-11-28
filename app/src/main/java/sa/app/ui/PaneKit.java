@@ -296,8 +296,9 @@ public final class PaneKit {
         b.setToolTipText(url);
         b.addActionListener(e -> Thread.ofVirtual().start(() -> {
             try {
-                java.awt.Desktop.getDesktop().browse(java.net.URI.create(url));
+                Browser.open(url);
             } catch (java.io.IOException | RuntimeException ex) {
+                org.slf4j.LoggerFactory.getLogger(PaneKit.class).info("could not open {}: {}", url, ex.toString());
                 javax.swing.SwingUtilities.invokeLater(() -> {
                     java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
                         .setContents(new java.awt.datatransfer.StringSelection(url), null);
