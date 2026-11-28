@@ -78,12 +78,17 @@ def regional(tas, known_urls):
         url = re.sub(r"\{switch:([^,}]+)[^}]*\}", r"\1", url)
         if r.get("type") not in ("tms", "wms") or not url.startswith("http") or url in known_urls:
             continue
-        if re.search(r"\{(?!z\}|x\}|y\}|-y\}|minimumX|minimumY|maximumX|maximumY)[^}]*\}", url):
+        if re.search(r"\{(?!z\}|x\}|y\}|-y\}|key\}|minimumX|minimumY|maximumX|maximumY)[^}]*\}", url):
             continue
         zooms = r.get("zoomExtent") or [0, 19]
+        # the index carries LINZ's key for map editors; TAS II asks for the user's own instead
+        provider = None
+        if "basemaps.linz.govt.nz" in url:
+            url = re.sub(r"([?&]api=)[^&]+", r"\1{key}", url)
+            provider = "linz"
         maps.append({"id": "region:" + r["id"], "name": r["name"],
                      "group": REGIONAL_GROUPS.get(r.get("category"), "Other"), "maxLevel": int(zooms[1] or 19),
-                     "minLevel": int(zooms[0] or 0), "credit": r.get("description") or "", "provider": None,
+                     "minLevel": int(zooms[0] or 0), "credit": r.get("description") or "", "provider": provider,
                      # each source sets its own terms; downloading stays off until they are known
                      "download": False, "region": True, "type": "xyz", "url": url,
                      "overlay": bool(r.get("overlay"))})
@@ -102,6 +107,9 @@ def main():
     known = {m.get("url") for m in own + base}
     region = regional(tas, known)
     catalog["maps"] = own + [e for e in base if e["id"] not in {m["id"] for m in own}] + region
+    providers.append({"id": "linz", "name": "LINZ Basemaps", "keyName": "API key",
+                      "signupUrl": "https://basemaps.linz.govt.nz",
+                      "note": "A free key from Toitu Te Whenua LINZ for New Zealand imagery and maps."})
     have = {p["id"] for p in catalog["providers"]}
     catalog["providers"] += [p for p in providers if p["id"] not in have]
     CATALOG.write_text(json.dumps(catalog, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
