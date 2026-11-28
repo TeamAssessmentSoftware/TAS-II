@@ -9,7 +9,7 @@ maintainer: Team Assessment Software <grangedevgroup@gmail.com>
 vendor: Team Assessment Software
 description: TAK client with two globe workspaces, laid out like TAKX
 homepage: https://github.com/TeamAssessmentSoftware
-license: Proprietary
+license: GPL-3.0-only
 
 contents:
   - src: ${IMAGE}

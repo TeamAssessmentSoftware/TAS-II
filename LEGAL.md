@@ -1,6 +1,6 @@
 # Legal
 
-This page says what TAS II is and is not, who owns what, and what you take on when you use it. [LICENSE](LICENSE) governs the software. If this page and LICENSE ever disagree, LICENSE wins.
+This page says what TAS II is and is not, who owns what, and what you take on when you use it. TAS II is free software under the GNU General Public License, version 3 ([LICENSE](LICENSE)). The notices here add to that licence only as its section 7 allows, for warranty and liability, legal notices and trademarks, and take away none of the rights it gives.
 
 ## An independent project
 
@@ -11,7 +11,7 @@ This page says what TAS II is and is not, who owns what, and what you take on wh
 
 ## Names and trademarks
 
-- ATAK, iTAK, WinTAK, TAKX, TAK Server and other product names belong to their owners. TAS II names them only to say which software it can exchange data with.
+- ATAK, iTAK, WinTAK, TAKX, TAK Server and other product names belong to their owners. TAS II names them only to say which software it can exchange data with. The GPL grants no right to use any of these names or marks, nor the names Team Assessment Software, TAS and TAS II, beyond describing the software truthfully.
 - TAS II does not use their logos or artwork.
 - Cesium, Google, Microsoft, Bing, Esri, OpenStreetMap, NASA and every other name mentioned belong to their owners.
 
@@ -25,7 +25,7 @@ This page says what TAS II is and is not, who owns what, and what you take on wh
 
 ## Third-party software
 
-These parts keep their own licences (LICENSE, section 10):
+These parts keep their own licences:
 
 | Part | Licence |
 | --- | --- |
@@ -63,7 +63,7 @@ These parts keep their own licences (LICENSE, section 10):
 
 ## No warranty
 
-- TAS II is provided "as is", without warranty of any kind, and the owner is not liable for damage arising from it (LICENSE, section 13).
+- TAS II is provided "as is", without warranty of any kind, and no copyright holder is liable for damage arising from it (GPL, sections 15 and 16).
 - Positions, ranges, bearings, heights and maps can be wrong, late or missing. Do not rely on TAS II alone where a mistake could hurt someone or damage property. Check against an independent source.
 - TAS II is not certified, accredited or approved for any government network, for operational use, for navigation or for emergency response.
 
@@ -71,7 +71,7 @@ These parts keep their own licences (LICENSE, section 10):
 
 - Using TAS II lawfully, including what you share and the networks you join.
 - Not tracking people without their consent or where the law forbids it.
-- Following the export control and sanctions laws that apply to you (LICENSE, section 5l).
+- Following the export control and sanctions laws that apply to you.
 
 ## Privacy
 

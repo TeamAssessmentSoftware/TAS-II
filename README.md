@@ -1,4 +1,4 @@
-> **Proprietary and confidential.** Copyright (c) 2026 Grange Dev Group, publishing as Team Assessment Software. All rights reserved. See [LICENSE](LICENSE).
+> Copyright (c) 2026 Grange Dev Group, publishing as Team Assessment Software. TAS II is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3. It comes with no warranty. See [LICENSE](LICENSE) and [LEGAL.md](LEGAL.md).
 
 # TAS II
 
