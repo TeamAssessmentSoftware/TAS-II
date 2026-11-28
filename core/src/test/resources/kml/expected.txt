@@ -1,0 +1,5 @@
+Points|Alpha|White House <b>HQ</b>|POINT|-77.0365,38.8977
+Routes|Route 1||LINE|-77.0502,38.8893 -77.0353,38.8895 -77.009,38.8899
+Routes|Area A||POLYGON|-77.04,38.88 -77.02,38.88 -77.02,38.87 -77.04,38.87 -77.04,38.88
+Routes|Multi||POINT|-77.01,38.88
+Routes|Multi||LINE|-77.01,38.88 -77.0,38.885

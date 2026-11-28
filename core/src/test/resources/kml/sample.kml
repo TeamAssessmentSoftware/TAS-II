@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2">
+<Document>
+  <name>TAS II KML test</name>
+  <Style id="red"><LineStyle><color>ff0000ff</color><width>3</width></LineStyle><PolyStyle><color>7f00ff00</color></PolyStyle></Style>
+  <Style id="yellowpin"><IconStyle><color>ff00ffff</color></IconStyle></Style>
+  <StyleMap id="pin"><Pair><key>normal</key><styleUrl>#yellowpin</styleUrl></Pair><Pair><key>highlight</key><styleUrl>#red</styleUrl></Pair></StyleMap>
+  <Folder>
+    <name>Points</name>
+    <Placemark><name>Alpha</name><description><![CDATA[White House <b>HQ</b>]]></description><styleUrl>#pin</styleUrl>
+      <Point><coordinates>-77.0365,38.8977,0</coordinates></Point></Placemark>
+    <Placemark><name>No geometry</name></Placemark>
+  </Folder>
+  <Folder>
+    <name>Routes</name>
+    <Placemark><name>Route 1</name><styleUrl>#red</styleUrl>
+      <LineString><coordinates>
+        -77.0502,38.8893,0 -77.0353,38.8895,0
+        -77.0090,38.8899,0
+      </coordinates></LineString></Placemark>
+    <Placemark><name>Area A</name><styleUrl>#red</styleUrl>
+      <Polygon><outerBoundaryIs><LinearRing><coordinates>-77.04,38.88 -77.02,38.88 -77.02,38.87 -77.04,38.87 -77.04,38.88</coordinates></LinearRing></outerBoundaryIs>
+      <innerBoundaryIs><LinearRing><coordinates>-77.035,38.877 -77.025,38.877 -77.025,38.873 -77.035,38.877</coordinates></LinearRing></innerBoundaryIs></Polygon></Placemark>
+    <Placemark><name>Multi</name><Style><LineStyle><color>ffff0000</color></LineStyle></Style>
+      <MultiGeometry><Point><coordinates>-77.0100,38.8800</coordinates></Point>
+        <LineString><coordinates>-77.0100,38.8800 -77.0000,38.8850</coordinates></LineString></MultiGeometry></Placemark>
+  </Folder>
+</Document>
+</kml>
