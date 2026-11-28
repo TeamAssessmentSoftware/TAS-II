@@ -1,8 +1,10 @@
 package sa.app.model;
 
 import java.time.Instant;
+import java.util.Optional;
 import sa.core.cot.Affiliation;
 import sa.core.cot.CotEvent;
+import sa.core.cot.TakGraphics;
 import sa.core.geo.GeoPoint;
 
 /**
@@ -19,11 +21,18 @@ public record MapItem(
     Instant updated,
     Instant stale,
     String remarks,
-    CotEvent lastEvent) {
+    CotEvent lastEvent,
+    TakGraphics.Shape shapeOrNull,
+    TakGraphics.PointStyle style) {
 
     public enum Kind { CONTACT, MARKER, SPOT }
 
     public enum Origin { MINE, MESH, SERVER }
+
+    /** The outline a drawing tool made, for shapes; points have none. */
+    public Optional<TakGraphics.Shape> shape() {
+        return Optional.ofNullable(shapeOrNull);
+    }
 
     public Affiliation affiliation() {
         return Affiliation.of(cotType).orElse(Affiliation.UNKNOWN);
@@ -46,7 +55,12 @@ public record MapItem(
         String title = e.callsign().orElse(e.uid());
         String remarks = e.detailChild("remarks").map(r -> r.text()).orElse("");
         double hae = e.hasHeight() ? e.hae() : Double.NaN;
-        return new MapItem(e.uid(), title, e.type(), new GeoPoint(e.lat(), e.lon(), hae), kindOf(e), origin,
-            e.time(), e.stale(), remarks, e);
+        // parsed once here: freehand strokes are nested XML and would be too slow to read every frame
+        TakGraphics.Shape shape = TakGraphics.shape(e).orElse(null);
+        // a freehand event carries no point of its own, so it sits where its first stroke starts
+        GeoPoint at = shape != null && shape.kind() == TakGraphics.ShapeKind.FREEHAND
+            ? shape.centre() : new GeoPoint(e.lat(), e.lon(), hae);
+        return new MapItem(e.uid(), title, e.type(), at, kindOf(e), origin, e.time(), e.stale(), remarks, e, shape,
+            TakGraphics.pointStyle(e));
     }
 }

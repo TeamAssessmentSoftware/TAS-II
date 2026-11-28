@@ -93,7 +93,7 @@ final class Shapes {
         return out;
     }
 
-    private static List<GeoPoint> box(GeoPoint a, GeoPoint b, boolean square) {
+    static List<GeoPoint> box(GeoPoint a, GeoPoint b, boolean square) {
         double lat1 = a.latitude();
         double lon1 = a.longitude();
         double lat2 = b.latitude();

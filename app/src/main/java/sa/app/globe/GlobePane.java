@@ -262,6 +262,13 @@ public final class GlobePane extends JComponent {
 
     private void drawShapes(Graphics2D g, Camera cam) {
         g.setFont(getFont().deriveFont(Font.BOLD, 12f));
+        // shapes other clients drew, under everything else, as their sender styled them
+        String selectedUid = store.selected().map(MapItem::uid).orElse(null);
+        for (MapItem item : store.all()) {
+            if (item.shape().isPresent() && !store.isHidden(item.uid())) {
+                ItemGraphics.drawShape(g, cam, item, item.shape().get(), item.uid().equals(selectedUid));
+            }
+        }
         for (Drawings.Shape s : drawings.all()) {
             drawShape(g, cam, s.kind(), s.points(), s.color(), s.title(), false);
         }
@@ -339,6 +346,12 @@ public final class GlobePane extends JComponent {
             if (store.isHidden(item.uid())) {
                 continue;
             }
+            // a received shape is drawn by drawShapes; here it only gets a target at its centre to select it
+            if (item.shape().isPresent()) {
+                cam.project(item.shape().get().centre().withHeight(0)).ifPresent(c ->
+                    hits.add(new Hit(new Rectangle((int) c.x - 18, (int) c.y - 18, 36, 36), item.uid())));
+                continue;
+            }
             Optional<Point2D.Double> at = cam.project(item.position().withHeight(0));
             if (at.isEmpty()) {
                 continue;
@@ -351,13 +364,15 @@ public final class GlobePane extends JComponent {
             if (item.isStale(now)) {
                 g.setComposite(AlphaComposite.getInstance(AlphaComposite.SRC_OVER, 0.45f));
             }
-            Symbols.frame(g, item.affiliation(), x, y, 20);
+            boolean labelBelow = ItemGraphics.drawPoint(g, item, x, y);
             if (store.selected().map(s -> s.uid().equals(item.uid())).orElse(false)) {
                 g.setColor(new Color(0x00E5FF));
                 g.setStroke(new BasicStroke(2, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10, new float[] {4, 3}, 0));
                 g.draw(new Rectangle((int) x - 17, (int) y - 17, 34, 34));
             }
-            tag(g, item.title(), x, y + 28);
+            if (labelBelow) {
+                tag(g, item.title(), x, y + 28);
+            }
             g.setComposite(AlphaComposite.SrcOver);
             // touch needs a bigger target than a mouse
             hits.add(new Hit(new Rectangle((int) x - 18, (int) y - 18, 36, 36), item.uid()));

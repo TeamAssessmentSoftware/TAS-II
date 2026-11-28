@@ -29,6 +29,7 @@ import javax.swing.WindowConstants;
 import sa.app.dialogs.AddLayerDialog;
 import sa.app.dialogs.GoToDialog;
 import sa.app.globe.CameraController;
+import sa.app.globe.DrawnShapes;
 import sa.app.globe.GlobePane;
 import sa.app.model.Drawings;
 import sa.app.model.MapItem;
@@ -76,7 +77,8 @@ public final class MainFrame extends JFrame {
     private final StatusBar status;
     // globes following an item from the radial menu's Center On, keyed by globe
     private final Map<GlobePane, String> following = new HashMap<>();
-    private int shapeCount;
+    // next number for each default drawing name, so names run Rectangle 1, Rectangle 2 as in ATAK
+    private final java.util.Map<String, Integer> shapeCounts = new java.util.HashMap<>();
 
     public MainFrame(AppContext app) {
         super(Product.NAME);
@@ -296,8 +298,8 @@ public final class MainFrame extends JFrame {
 
         ribbon.tab("Range & Bearing")
             .button("dynmeasure", "Dynamic Measure", "straighten", "Measure as you move: click the start, then the end",
-                () -> measure())
-            .button("measure", "Measure", "straighten", "Click two points to measure between them", () -> measure())
+                () -> measure(true))
+            .button("measure", "Measure", "straighten", "Click two points to measure between them", () -> measure(false))
             .button("bullseye", "Bullseye", "adjust", "Click the centre, then the edge", () -> draw(Drawings.Kind.RANGE_RING, false))
             .button("rbcircle", "R&B Circle", "trip_origin", "Click the centre, then the edge",
                 () -> draw(Drawings.Kind.RANGE_RING, false))
@@ -355,24 +357,53 @@ public final class MainFrame extends JFrame {
                 default -> "Click the first point, then the second.";
             };
             g.armDraw(kind, freehand, prompt, pts -> {
-                String title = null;
+                String title;
                 if (kind == Drawings.Kind.LABEL) {
                     title = JOptionPane.showInputDialog(this, "Text:", "Text Label", JOptionPane.PLAIN_MESSAGE);
                     if (title == null || title.isBlank()) {
                         return;
                     }
-                } else if (kind != Drawings.Kind.RANGE_RING) {
-                    title = "Shape " + (++shapeCount);
+                } else {
+                    title = shapeName(kind, freehand);
                 }
-                app.drawings.add(kind, title, pts, SHAPE_COLOUR);
+                addDrawn(kind, freehand, pts, title, SHAPE_COLOUR);
             });
         });
     }
 
-    // Range & Bearing Measure: a blue line labelled with distance and true bearing
-    private void measure() {
+    // Range & Bearing Measure leaves an R&B arrow that can be sent; Dynamic Measure's line is gone once
+    // the tool is used again, as in TAKX
+    private void measure(boolean dynamic) {
         globe().ifPresent(g -> g.armDraw(Drawings.Kind.MEASURE, false, "Click the start, then the end. Esc to cancel.",
-            pts -> app.drawings.add(Drawings.Kind.MEASURE, null, pts, MEASURE_COLOUR)));
+            pts -> {
+                if (dynamic) {
+                    app.drawings.clear(Drawings.Kind.MEASURE);
+                    app.drawings.add(Drawings.Kind.MEASURE, null, pts, MEASURE_COLOUR);
+                } else {
+                    addDrawn(Drawings.Kind.MEASURE, false, pts, shapeName(Drawings.Kind.MEASURE, false), MEASURE_COLOUR);
+                }
+            }));
+    }
+
+    // a finished drawing becomes one of our items, written as ATAK writes it, so it lists in Overlays and
+    // goes to other clients with Send as CoT
+    private void addDrawn(Drawings.Kind kind, boolean freehand, List<GeoPoint> pts, String title, Color colour) {
+        DrawnShapes.toCot(java.util.UUID.randomUUID().toString(), kind, freehand, pts, title, colour,
+                app.comms.identity(), Instant.now())
+            .ifPresent(e -> app.store.put(MapItem.from(e, MapItem.Origin.MINE)));
+    }
+
+    // ATAK's default names, numbered per tool: Drawing Circle 1, Rectangle 1, Shape 1, R&B 1 ...
+    private String shapeName(Drawings.Kind kind, boolean freehand) {
+        String base = switch (kind) {
+            case CIRCLE -> "Drawing Circle";
+            case RECTANGLE, SQUARE -> "Rectangle";
+            case ELLIPSE -> "Ellipse";
+            case RANGE_RING -> "R&B Circle";
+            case ARROW, MEASURE -> "R&B";
+            default -> freehand && kind == Drawings.Kind.POLYLINE ? "Freehand" : "Shape";
+        };
+        return base + " " + shapeCounts.merge(base, 1, Integer::sum);
     }
 
     // what each wedge of the radial menu does for the item it was opened on

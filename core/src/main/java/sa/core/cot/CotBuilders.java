@@ -5,7 +5,10 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import sa.core.geo.GeoPoint;
+import sa.core.geo.Geodesy;
 
 /** Builds the messages we send: our SA beacon and markers we place. */
 public final class CotBuilders {
@@ -56,6 +59,153 @@ public final class CotBuilders {
         XmlElement detail = new XmlElement("detail", Map.of(), d, "");
         return new CotEvent(uid, type, "h-g-i-g-o", now, now, now.plus(MARKER_STALE), lat, lon, CotEvent.UNKNOWN,
             CotEvent.UNKNOWN, CotEvent.UNKNOWN, detail, null, null, null);
+    }
+
+    public static final Duration SHAPE_STALE = Duration.ofHours(24);
+
+    /**
+     * A drawn shape written the way ATAK's drawing tools send it (types u-d-f, u-d-r, u-d-c-c, u-d-c-e,
+     * u-d-f-m, u-rb-a, u-r-b-c-c), so ATAK, WinTAK and TAKX draw what we drew. TakGraphics reads it back.
+     */
+    public static CotEvent shape(String uid, TakGraphics.Shape s, String title, Identity creator, Instant now) {
+        String type = switch (s.kind()) {
+            case POLYLINE, POLYGON -> "u-d-f";
+            case RECTANGLE -> "u-d-r";
+            case CIRCLE -> "u-d-c-c";
+            case ELLIPSE -> "u-d-c-e";
+            case FREEHAND -> "u-d-f-m";
+            case RANGE_BEARING_LINE -> "u-rb-a";
+            case RANGE_BEARING_CIRCLE -> "u-r-b-c-c";
+        };
+        List<XmlElement> d = new ArrayList<>();
+        GeoPoint at = s.centre();
+        switch (s.kind()) {
+            case POLYLINE, RECTANGLE -> s.lines().get(0).forEach(p -> d.add(linkPoint(p)));
+            case POLYGON -> {
+                List<GeoPoint> ring = s.lines().get(0);
+                ring.forEach(p -> d.add(linkPoint(p)));
+                // ATAK closes a polygon by repeating its first vertex
+                if (!samePlace(ring.get(0), ring.get(ring.size() - 1))) {
+                    d.add(linkPoint(ring.get(0)));
+                }
+            }
+            case CIRCLE, ELLIPSE, RANGE_BEARING_CIRCLE -> d.add(shapeRings(uid, s));
+            case FREEHAND -> {
+                for (List<GeoPoint> stroke : s.lines()) {
+                    d.add(XmlElement.of("link", ordered("line", CotXml.write(freehandStroke(stroke, s, title, now)))));
+                }
+            }
+            case RANGE_BEARING_LINE -> {
+                List<GeoPoint> l = s.lines().get(0);
+                at = l.get(0);
+                Geodesy.Inverse r = Geodesy.inverse(l.get(0), l.get(1));
+                d.add(value("range", r.distanceMetres()));
+                d.add(value("bearing", r.initialBearing()));
+                d.add(value("inclination", 0));
+                d.add(XmlElement.of("rangeUnits", ordered("value", "1")));
+                d.add(XmlElement.of("bearingUnits", ordered("value", "0")));
+                // 0 asks receivers to show the bearing as true, which is what we show
+                d.add(XmlElement.of("northRef", ordered("value", "0")));
+            }
+        }
+        d.add(XmlElement.of("__shapeExtras", ordered("cpvis", "true", "editable", "true")));
+        d.add(XmlElement.of("creator", ordered("uid", creator.uid(), "callsign", creator.callsign(),
+            "time", CotXml.formatTime(now), "type", "a-f-G-U-C")));
+        d.add(XmlElement.of("archive", Map.of()));
+        d.add(XmlElement.of("labels_on", ordered("value", Boolean.toString(s.labelsOn()))));
+        d.add(XmlElement.of("contact", ordered("callsign", title)));
+        if (s.kind() == TakGraphics.ShapeKind.FREEHAND) {
+            d.add(XmlElement.of("color", ordered("value", Integer.toString(s.strokeArgb()))));
+        }
+        d.add(XmlElement.of("strokeColor", ordered("value", Integer.toString(s.strokeArgb()))));
+        d.add(XmlElement.of("strokeWeight", ordered("value", Float.toString(s.strokeWeight()))));
+        d.add(XmlElement.of("strokeStyle", ordered("value", s.strokeStyle().name().toLowerCase(Locale.ROOT))));
+        if (s.fillArgb() != null && s.closed()) {
+            d.add(XmlElement.of("fillColor", ordered("value", Integer.toString(s.fillArgb()))));
+        }
+        d.add(XmlElement.of("remarks", Map.of()));
+        XmlElement detail = new XmlElement("detail", Map.of(), d, "");
+        return new CotEvent(uid, type, "h-e", now, now, now.plus(SHAPE_STALE), at.latitude(), at.longitude(),
+            CotEvent.UNKNOWN, CotEvent.UNKNOWN, CotEvent.UNKNOWN, detail, null, null, null);
+    }
+
+    /**
+     * A spot map point: a coloured dot, or with {@code textOnly} just its name, as ATAK's Spot Map palette
+     * and TAKX's Text Label send them.
+     */
+    public static CotEvent spot(String uid, String title, double lat, double lon, int argb, boolean textOnly,
+                                Identity creator, Instant now) {
+        CotEvent base = marker(uid, "b-m-p-s-m", title, lat, lon, "", creator, now);
+        List<XmlElement> d = new ArrayList<>(base.detail().children());
+        d.add(XmlElement.of("usericon", ordered("iconsetpath",
+            "COT_MAPPING_SPOTMAP/b-m-p-s-m/" + (textOnly ? "LABEL" : Integer.toString(argb)))));
+        d.add(XmlElement.of("color", ordered("argb", Integer.toString(argb))));
+        return base.withDetail(new XmlElement("detail", Map.of(), d, ""));
+    }
+
+    private static XmlElement linkPoint(GeoPoint p) {
+        return XmlElement.of("link", ordered("point", p.latitude() + "," + p.longitude()));
+    }
+
+    private static XmlElement value(String name, double v) {
+        return XmlElement.of(name, ordered("value", Double.toString(v)));
+    }
+
+    // circles carry their radius as major and minor; ellipses their full axes, with swapAxis when the side
+    // across the bearing is the longer one, as ATAK writes it; the KML style mirrors the colours for exports
+    private static XmlElement shapeRings(String uid, TakGraphics.Shape s) {
+        List<XmlElement> rings = new ArrayList<>();
+        for (TakGraphics.Ring r : s.rings()) {
+            if (s.kind() != TakGraphics.ShapeKind.ELLIPSE) {
+                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(r.alongMetres()),
+                    "minor", Double.toString(r.alongMetres()), "angle", "360")));
+            } else if (r.acrossMetres() > r.alongMetres()) {
+                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(2 * r.acrossMetres()),
+                    "minor", Double.toString(2 * r.alongMetres()), "swapAxis", "true",
+                    "angle", Double.toString(Geodesy.normalizeBearing(r.bearingDegrees() + 90)))));
+            } else {
+                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(2 * r.alongMetres()),
+                    "minor", Double.toString(2 * r.acrossMetres()), "angle", Double.toString(r.bearingDegrees()))));
+            }
+        }
+        XmlElement line = new XmlElement("LineStyle", Map.of(), List.of(
+            new XmlElement("color", Map.of(), List.of(), kmlColor(s.strokeArgb())),
+            new XmlElement("width", Map.of(), List.of(), Float.toString(s.strokeWeight()))), "");
+        List<XmlElement> style = new ArrayList<>(List.of(line));
+        if (s.fillArgb() != null) {
+            style.add(new XmlElement("PolyStyle", Map.of(), List.of(
+                new XmlElement("color", Map.of(), List.of(), kmlColor(s.fillArgb()))), ""));
+        }
+        rings.add(new XmlElement("link", ordered("uid", uid + ".Style", "type", "b-x-KmlStyle", "relation", "p-c"),
+            List.of(new XmlElement("Style", Map.of(), style, "")), ""));
+        return new XmlElement("shape", Map.of(), rings, "");
+    }
+
+    // KML writes colours as aabbggrr
+    private static String kmlColor(int argb) {
+        return String.format(Locale.ROOT, "%02x%02x%02x%02x", (argb >>> 24) & 0xFF, argb & 0xFF,
+            (argb >>> 8) & 0xFF, (argb >>> 16) & 0xFF);
+    }
+
+    // one freehand stroke, a complete u-d-f event as ATAK nests them inside u-d-f-m
+    private static CotEvent freehandStroke(List<GeoPoint> pts, TakGraphics.Shape s, String title, Instant now) {
+        List<XmlElement> d = new ArrayList<>();
+        pts.forEach(p -> d.add(linkPoint(p)));
+        d.add(XmlElement.of("__shapeExtras", ordered("cpvis", "true", "editable", "true")));
+        d.add(XmlElement.of("archive", Map.of()));
+        d.add(XmlElement.of("labels_on", ordered("value", "false")));
+        d.add(XmlElement.of("contact", ordered("callsign", title)));
+        d.add(XmlElement.of("strokeColor", ordered("value", Integer.toString(s.strokeArgb()))));
+        d.add(XmlElement.of("strokeWeight", ordered("value", Float.toString(s.strokeWeight()))));
+        d.add(XmlElement.of("strokeStyle", ordered("value", s.strokeStyle().name().toLowerCase(Locale.ROOT))));
+        GeoPoint c = pts.get(pts.size() / 2);
+        return new CotEvent(java.util.UUID.randomUUID().toString(), "u-d-f", "h-e", now, now, now.plus(SHAPE_STALE),
+            c.latitude(), c.longitude(), CotEvent.UNKNOWN, CotEvent.UNKNOWN, CotEvent.UNKNOWN,
+            new XmlElement("detail", Map.of(), d, ""), null, null, null);
+    }
+
+    private static boolean samePlace(GeoPoint a, GeoPoint b) {
+        return a.latitude() == b.latitude() && a.longitude() == b.longitude();
     }
 
     /** The emergency types ATAK, WinTAK and TAKX send, with their CoT types; names appear in the ALERT pane. */

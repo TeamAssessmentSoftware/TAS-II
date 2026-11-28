@@ -1,0 +1,339 @@
+package sa.app.globe;
+
+import java.awt.BasicStroke;
+import java.awt.Color;
+import java.awt.FontMetrics;
+import java.awt.Graphics2D;
+import java.awt.geom.Ellipse2D;
+import java.awt.geom.Path2D;
+import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.geom.RoundRectangle2D;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Optional;
+import javax.swing.Icon;
+import sa.app.model.MapItem;
+import sa.app.ui.Icons;
+import sa.core.cot.TakGraphics;
+import sa.core.cot.TakGraphics.Glyph;
+import sa.core.geo.GeoPoint;
+import sa.core.geo.Geodesy;
+import sa.engine.Camera;
+
+/**
+ * Draws items from other TAK clients the way their sender drew them: drawn shapes with their own stroke,
+ * fill and dash, and point items as spot dots, labels, reference boxes, mission points or iconset icons.
+ * Used by GlobePane for everything in the item store; local drawings in progress go through Shapes.
+ */
+final class ItemGraphics {
+
+    private static final int RING_STEPS = 96;
+    // a segment longer than this gets intermediate points so it follows the curve of the earth
+    private static final double SEGMENT_METRES = 20_000;
+    private static final Color OUTLINE = new Color(0, 0, 0, 150);
+
+    private ItemGraphics() {
+    }
+
+    /** Strokes and fills one shape; a closed shape's title goes at its centre, as ATAK shows it. */
+    static void drawShape(Graphics2D g, Camera cam, MapItem item, TakGraphics.Shape s, boolean selected) {
+        Color stroke = argb(s.strokeArgb());
+        float width = Math.max(1.5f, s.strokeWeight());
+        for (List<GeoPoint> ring : outlines(s)) {
+            Path2D.Double path = project(cam, ring);
+            if (path == null) {
+                continue;
+            }
+            if (s.fillArgb() != null && s.closed()) {
+                g.setColor(argb(s.fillArgb()));
+                g.fill(path);
+            }
+            g.setStroke(new BasicStroke(width + 2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(selected ? new Color(0x00E5FF) : OUTLINE);
+            g.draw(path);
+            g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, dash(s, width), 0));
+            g.setColor(stroke);
+            g.draw(path);
+        }
+        if (s.kind() == TakGraphics.ShapeKind.RANGE_BEARING_LINE) {
+            List<GeoPoint> l = s.lines().get(0);
+            arrowHead(g, cam, l.get(0), l.get(1), stroke);
+            Geodesy.Inverse r = Geodesy.inverse(l.get(0), l.get(1));
+            GeoPoint mid = Geodesy.direct(l.get(0), r.initialBearing(), r.distanceMetres() / 2);
+            String text = Shapes.distance(r.distanceMetres()) + "  "
+                + String.format(Locale.ROOT, "%.0f°T", r.initialBearing());
+            cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
+            return;
+        }
+        // ATAK marks the centre and name of closed shapes only; open lines and freehand strokes carry neither
+        if (!s.closed()) {
+            return;
+        }
+        cam.project(s.centre()).ifPresent(p -> {
+            g.setColor(stroke);
+            g.fill(new Ellipse2D.Double(p.x - 3, p.y - 3, 6, 6));
+            tag(g, item.title(), p.x, p.y - 8);
+        });
+    }
+
+    /**
+     * Draws a point item's symbol at (x, y). Returns false when the symbol already carries the title
+     * (labels and reference points), so the caller does not write it a second time.
+     */
+    static boolean drawPoint(Graphics2D g, MapItem item, double x, double y) {
+        TakGraphics.PointStyle st = item.style();
+        Glyph glyph = st == null ? Glyph.FRAME : st.glyph();
+        switch (glyph) {
+            case SPOT -> {
+                g.setColor(argb(st.color()));
+                g.fill(new Ellipse2D.Double(x - 7, y - 7, 14, 14));
+                g.setColor(OUTLINE);
+                g.setStroke(new BasicStroke(1.5f));
+                g.draw(new Ellipse2D.Double(x - 7, y - 7, 14, 14));
+            }
+            case LABEL -> {
+                tag(g, item.title(), x, y + 5, argb(st.color()));
+                return false;
+            }
+            case REFERENCE -> {
+                referenceBox(g, item.title(), x, y, argb(st.color()), argb(st.textColor()));
+                return false;
+            }
+            case CONTROL_POINT -> {
+                g.setStroke(new BasicStroke(4f));
+                g.setColor(OUTLINE);
+                g.draw(new Ellipse2D.Double(x - 10, y - 10, 20, 20));
+                g.setStroke(new BasicStroke(2.5f));
+                g.setColor(new Color(0x2ECC40));
+                g.draw(new Ellipse2D.Double(x - 10, y - 10, 20, 20));
+            }
+            case INITIAL_POINT -> {
+                g.setStroke(new BasicStroke(4f));
+                g.setColor(OUTLINE);
+                g.draw(new Rectangle2D.Double(x - 9, y - 9, 18, 18));
+                g.setStroke(new BasicStroke(2.5f));
+                g.setColor(new Color(0x2F6BFF));
+                g.draw(new Rectangle2D.Double(x - 9, y - 9, 18, 18));
+            }
+            case WAYPOINT -> flag(g, x, y);
+            case SENSOR -> badge(g, "videocam", x, y);
+            case OBSERVATION_POST -> binoculars(g, x, y);
+            case DIGITAL_POINTER -> {
+                g.setColor(new Color(0xFF3B30));
+                g.setStroke(new BasicStroke(2.5f));
+                g.draw(new Ellipse2D.Double(x - 9, y - 9, 18, 18));
+                g.draw(new Path2D.Double(new java.awt.geom.Line2D.Double(x - 13, y, x + 13, y)));
+                g.draw(new Path2D.Double(new java.awt.geom.Line2D.Double(x, y - 13, x, y + 13)));
+            }
+            case ICON -> badge(g, iconFor(st.iconPath()), x, y);
+            default -> Symbols.frame(g, item.affiliation(), x, y, 20);
+        }
+        return st == null || !st.hideLabel();
+    }
+
+    // iconset icons belong to the sender's iconset, which we do not ship; the file name picks a close
+    // match from our own icons so an airport still reads as an airport
+    static String iconFor(String path) {
+        String name = path == null ? "" : path.substring(path.lastIndexOf('/') + 1).toLowerCase(Locale.ROOT);
+        String[][] keys = {
+            {"airport", "airplane", "plane", "aircraft", "jet"}, {"flight"},
+            {"heli"}, {"flight"},
+            {"boat", "ship", "ferry", "marina", "sail"}, {"sailing"},
+            {"camera", "cctv"}, {"photo_camera"},
+            {"warning", "caution", "danger", "hazard"}, {"warning"},
+            {"hospital", "medic", "health", "first"}, {"emergency_home"},
+            {"house", "home", "lodging"}, {"emergency_home"},
+            {"radio", "antenna", "tower"}, {"settings_input_antenna"},
+            {"flag"}, {"flag"},
+            {"star"}, {"star"},
+            {"person", "man", "woman", "hiker"}, {"person"},
+            {"dog", "pet", "animal"}, {"pets"},
+        };
+        for (int i = 0; i < keys.length; i += 2) {
+            for (String k : keys[i]) {
+                if (name.contains(k)) {
+                    return keys[i + 1][0];
+                }
+            }
+        }
+        return "location_on";
+    }
+
+    static List<List<GeoPoint>> outlines(TakGraphics.Shape s) {
+        List<List<GeoPoint>> out = new ArrayList<>();
+        switch (s.kind()) {
+            case CIRCLE, RANGE_BEARING_CIRCLE, ELLIPSE -> s.rings().forEach(r -> out.add(ring(s.centre(), r)));
+            case POLYGON, RECTANGLE -> s.lines().forEach(l -> out.add(densify(l, true)));
+            default -> s.lines().forEach(l -> out.add(densify(l, false)));
+        }
+        return out;
+    }
+
+    private static List<GeoPoint> ring(GeoPoint c, TakGraphics.Ring r) {
+        List<GeoPoint> out = new ArrayList<>(RING_STEPS + 1);
+        double rot = Math.toRadians(r.bearingDegrees());
+        for (int i = 0; i <= RING_STEPS; i++) {
+            double t = 2 * Math.PI * i / RING_STEPS;
+            double along = r.alongMetres() * Math.cos(t);
+            double across = r.acrossMetres() * Math.sin(t);
+            double east = along * Math.sin(rot) + across * Math.cos(rot);
+            double north = along * Math.cos(rot) - across * Math.sin(rot);
+            out.add(Geodesy.direct(c, Math.toDegrees(Math.atan2(east, north)), Math.hypot(east, north)));
+        }
+        return out;
+    }
+
+    private static List<GeoPoint> densify(List<GeoPoint> pts, boolean close) {
+        List<GeoPoint> out = new ArrayList<>();
+        int n = pts.size();
+        // a closed shape that already repeats its first vertex needs no closing segment
+        boolean repeats = n > 1 && pts.get(0).latitude() == pts.get(n - 1).latitude()
+            && pts.get(0).longitude() == pts.get(n - 1).longitude();
+        int segments = close && !repeats ? n : n - 1;
+        for (int i = 0; i < segments; i++) {
+            GeoPoint a = pts.get(i);
+            GeoPoint b = pts.get((i + 1) % n);
+            Geodesy.Inverse r = Geodesy.inverse(a, b);
+            int steps = Math.max(1, (int) Math.ceil(r.distanceMetres() / SEGMENT_METRES));
+            for (int k = 0; k < steps; k++) {
+                out.add(k == 0 ? a : Geodesy.direct(a, r.initialBearing(), r.distanceMetres() * k / steps));
+            }
+        }
+        if (n > 0) {
+            out.add(close && !repeats ? pts.get(0) : pts.get(n - 1));
+        }
+        return out;
+    }
+
+    private static Path2D.Double project(Camera cam, List<GeoPoint> pts) {
+        Path2D.Double path = new Path2D.Double();
+        boolean penDown = false;
+        boolean any = false;
+        for (GeoPoint p : pts) {
+            Optional<Point2D.Double> s = cam.project(p.withHeight(0));
+            if (s.isEmpty()) {
+                penDown = false;
+                continue;
+            }
+            if (penDown) {
+                path.lineTo(s.get().x, s.get().y);
+            } else {
+                path.moveTo(s.get().x, s.get().y);
+                penDown = true;
+            }
+            any = true;
+        }
+        return any ? path : null;
+    }
+
+    private static float[] dash(TakGraphics.Shape s, float width) {
+        return switch (s.strokeStyle()) {
+            case DASHED -> new float[] {width * 4, width * 3};
+            case DOTTED -> new float[] {width, width * 2.5f};
+            default -> null;
+        };
+    }
+
+    private static void arrowHead(Graphics2D g, Camera cam, GeoPoint from, GeoPoint to, Color color) {
+        Optional<Point2D.Double> a = cam.project(from.withHeight(0));
+        Optional<Point2D.Double> b = cam.project(to.withHeight(0));
+        if (a.isEmpty() || b.isEmpty()) {
+            return;
+        }
+        double ang = Math.atan2(b.get().y - a.get().y, b.get().x - a.get().x);
+        Path2D.Double head = new Path2D.Double();
+        head.moveTo(b.get().x - 14 * Math.cos(ang - 0.45), b.get().y - 14 * Math.sin(ang - 0.45));
+        head.lineTo(b.get().x, b.get().y);
+        head.lineTo(b.get().x - 14 * Math.cos(ang + 0.45), b.get().y - 14 * Math.sin(ang + 0.45));
+        g.setStroke(new BasicStroke(3f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(color);
+        g.draw(head);
+    }
+
+    private static void flag(Graphics2D g, double x, double y) {
+        Path2D.Double cloth = new Path2D.Double();
+        cloth.moveTo(x - 6, y - 12);
+        cloth.lineTo(x + 9, y - 7);
+        cloth.lineTo(x - 6, y - 2);
+        cloth.closePath();
+        g.setStroke(new BasicStroke(2.5f));
+        g.setColor(OUTLINE);
+        g.draw(new java.awt.geom.Line2D.Double(x - 6, y - 12, x - 6, y + 10));
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(1.6f));
+        g.draw(new java.awt.geom.Line2D.Double(x - 6, y - 12, x - 6, y + 10));
+        g.setColor(new Color(0x2ECC40));
+        g.fill(cloth);
+        g.setColor(OUTLINE);
+        g.setStroke(new BasicStroke(1f));
+        g.draw(cloth);
+    }
+
+    private static void binoculars(Graphics2D g, double x, double y) {
+        g.setColor(new Color(30, 30, 30, 200));
+        g.fill(new RoundRectangle2D.Double(x - 13, y - 9, 26, 18, 8, 8));
+        g.setColor(Color.WHITE);
+        g.setStroke(new BasicStroke(2f));
+        g.draw(new Ellipse2D.Double(x - 10, y - 3, 8, 8));
+        g.draw(new Ellipse2D.Double(x + 2, y - 3, 8, 8));
+        g.fill(new Rectangle2D.Double(x - 8, y - 7, 4, 5));
+        g.fill(new Rectangle2D.Double(x + 4, y - 7, 4, 5));
+        g.fill(new Rectangle2D.Double(x - 2, y - 1, 4, 3));
+    }
+
+    // one of our icons on a dark disc, for sensors and iconset icons
+    private static void badge(Graphics2D g, String icon, double x, double y) {
+        g.setColor(new Color(30, 30, 30, 200));
+        g.fill(new Ellipse2D.Double(x - 12, y - 12, 24, 24));
+        Icon i = Icons.get(icon, 18, Color.WHITE);
+        i.paintIcon(null, g, (int) Math.round(x - 9), (int) Math.round(y - 9));
+    }
+
+    private static void referenceBox(Graphics2D g, String text, double x, double y, Color bg, Color fg) {
+        FontMetrics fm = g.getFontMetrics();
+        int w = fm.stringWidth(text) + 10;
+        int h = fm.getHeight() + 2;
+        Rectangle2D.Double box = new Rectangle2D.Double(x - w / 2.0, y - h / 2.0, w, h);
+        g.setColor(bg);
+        g.fill(box);
+        g.setColor(OUTLINE);
+        g.setStroke(new BasicStroke(1f));
+        g.draw(box);
+        g.setColor(fg);
+        g.drawString(text, (int) (x - w / 2.0 + 5), (int) (y + fm.getAscent() / 2.0 - 1));
+    }
+
+    private static void tag(Graphics2D g, String text, double cx, double baseline) {
+        tag(g, text, cx, baseline, Color.WHITE);
+    }
+
+    private static void tag(Graphics2D g, String text, double cx, double baseline, Color color) {
+        if (text == null || text.isEmpty()) {
+            return;
+        }
+        FontMetrics fm = g.getFontMetrics();
+        int x = (int) (cx - fm.stringWidth(text) / 2.0);
+        g.setColor(new Color(0, 0, 0, 170));
+        g.drawString(text, x + 1, (int) baseline + 1);
+        g.setColor(color);
+        g.drawString(text, x, (int) baseline);
+    }
+
+    // range and bearing text on a dark plate, the way ATAK labels its R&B lines
+    private static void tagBox(Graphics2D g, String text, double cx, double cy) {
+        FontMetrics fm = g.getFontMetrics();
+        int w = fm.stringWidth(text) + 8;
+        int h = fm.getHeight();
+        g.setColor(new Color(0, 0, 0, 190));
+        g.fill(new RoundRectangle2D.Double(cx - w / 2.0, cy - h / 2.0, w, h, 6, 6));
+        g.setColor(Color.WHITE);
+        g.drawString(text, (int) (cx - w / 2.0 + 4), (int) (cy + fm.getAscent() / 2.0 - 1));
+    }
+
+    private static Color argb(Integer v) {
+        int c = v == null ? 0xFFFFFFFF : v;
+        return new Color(c, true);
+    }
+}

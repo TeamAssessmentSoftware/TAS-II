@@ -213,7 +213,10 @@ public final class PointDropperPane {
         return stack.scroller();
     }
 
-    /** Places a point of one affiliation, adds it to the map and shares it with the mesh and servers. */
+    /**
+     * Places a point of one affiliation on the map. Like TAKX and ATAK it stays on this machine until the
+     * user sends it with Send as CoT from its radial menu.
+     */
     public static MapItem drop(AppContext app, Affiliation a, String name, int unitType, GeoPoint p) {
         String dimension = switch (unitType) {
             case 1 -> "A";
@@ -227,7 +230,6 @@ public final class PointDropperPane {
             p.latitude(), p.longitude(), "", app.comms.identity(), now);
         MapItem item = MapItem.from(e, MapItem.Origin.MINE);
         app.store.put(item);
-        app.comms.publish(e);
         return item;
     }
 
