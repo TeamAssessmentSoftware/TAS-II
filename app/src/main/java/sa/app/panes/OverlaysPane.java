@@ -83,9 +83,11 @@ public final class OverlaysPane {
         table.getColumnModel().getColumn(0).setMaxWidth(30);
         table.setFillsViewportHeight(true);
         table.setRowHeight(24);
+        // set while the list is rebuilt, so putting the selection back neither reselects nor flies the globe
+        boolean[] restoring = {false};
         table.getSelectionModel().addListSelectionListener(e -> {
             int row = table.getSelectedRow();
-            if (e.getValueIsAdjusting() || row < 0) {
+            if (e.getValueIsAdjusting() || row < 0 || restoring[0]) {
                 return;
             }
             MapItem item = model.rows.get(row);
@@ -103,7 +105,22 @@ public final class OverlaysPane {
             }
         });
         tree.setSelectionRow(0);
-        app.store.addListener((item, removed) -> model.refresh());
+        // contacts update every few seconds; the list is rebuilt for each change but keeps the selected row
+        app.store.addListener((item, removed) -> {
+            int row = table.getSelectedRow();
+            String keep = row >= 0 && row < model.rows.size() ? model.rows.get(row).uid() : null;
+            restoring[0] = true;
+            try {
+                model.refresh();
+                for (int i = 0; keep != null && i < model.rows.size(); i++) {
+                    if (model.rows.get(i).uid().equals(keep)) {
+                        table.setRowSelectionInterval(i, i);
+                    }
+                }
+            } finally {
+                restoring[0] = false;
+            }
+        });
 
         // one entry per imported file under File Overlays, built now for files a project brought back and
         // rebuilt when a file is added or removed
