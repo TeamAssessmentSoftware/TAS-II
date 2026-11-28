@@ -1,13 +1,61 @@
 #!/bin/sh
-# Installs TAS II from the packages beside it, or removes it with the remove argument.
+# Installs TAS II from the packages beside it or from the latest release, or removes it with the remove argument.
 set -eu
 
-HERE="$(cd "$(dirname "$0")" && pwd)"
+REPO=TeamAssessmentSoftware/TAS-II
+BASE="${TAS_II_BASE_URL:-https://github.com/$REPO/releases/latest/download}"
+
+# Downloads a file with curl or wget.
+get() {
+    if command -v curl >/dev/null 2>&1; then curl -fsSL "$1" -o "$2"
+    elif command -v wget >/dev/null 2>&1; then wget -qO "$2" "$1"
+    else echo "Install curl or wget first." >&2; exit 1
+    fi
+}
+
+# Downloads the one package this computer needs, checks it against SHA256SUMS and installs it.
+fetch() {
+    case "$(uname -s)" in
+        Linux) ;;
+        Darwin) echo "The macOS build of TAS II is not published yet." >&2; exit 1 ;;
+        *) echo "This installer is for Linux and macOS; on Windows use install.ps1." >&2; exit 1 ;;
+    esac
+    [ "$(uname -m)" = x86_64 ] || { echo "TAS II needs a 64-bit x86 computer." >&2; exit 1; }
+    if command -v apt-get >/dev/null 2>&1; then want='tas-ii_*_amd64.deb'
+    elif command -v dnf >/dev/null 2>&1 || command -v zypper >/dev/null 2>&1 || command -v yum >/dev/null 2>&1; then
+        want='tas-ii-*.x86_64.rpm'
+    elif command -v pacman >/dev/null 2>&1; then want='tas-ii-*.pkg.tar.zst'
+    else want='tas-ii-*-linux-x86_64.tar.gz'
+    fi
+    dir="$(mktemp -d)"
+    get "$BASE/SHA256SUMS" "$dir/SHA256SUMS"
+    name=""
+    for f in $(awk '{print $2}' "$dir/SHA256SUMS"); do
+        case "$f" in $want) name="$f"; break ;; esac
+    done
+    [ -n "$name" ] || { echo "The latest release has no package matching $want." >&2; exit 1; }
+    echo "Downloading $name"
+    get "$BASE/$name" "$dir/$name"
+    get "$BASE/install.sh" "$dir/install.sh"
+    extra=""
+    case "$name" in *.tar.gz) extra=tas-ii.desktop; get "$BASE/tas-ii.desktop" "$dir/tas-ii.desktop" ;; esac
+    (cd "$dir" && awk -v a="$name" -v b=install.sh -v c="$extra" '$2 == a || $2 == b || $2 == c' SHA256SUMS \
+        | sha256sum -c --quiet -) || { echo "The download does not match SHA256SUMS; nothing was installed." >&2; exit 1; }
+    sh "$dir/install.sh" install
+    rm -rf "$dir"
+}
+
+main() {
 ACTION="${1:-install}"
+HERE="$(cd "$(dirname "$0")" 2>/dev/null && pwd || pwd)"
+if [ "$ACTION" = install ] && ! ls "$HERE"/tas-ii[-_]*.* >/dev/null 2>&1; then
+    fetch
+    return
+fi
 
 if [ "$(id -u)" -ne 0 ]; then
-    if command -v sudo >/dev/null 2>&1; then exec sudo sh "$0" "$@"; fi
-    echo "Run as root: sudo sh $0 $ACTION" >&2
+    if [ -f "$0" ] && command -v sudo >/dev/null 2>&1; then exec sudo sh "$0" "$@"; fi
+    echo "Run as root: sudo sh install.sh $ACTION" >&2
     exit 1
 fi
 
@@ -70,3 +118,6 @@ else
     command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -q /usr/share/icons/hicolor || true
 fi
 echo "TAS II installed. Start it from the menu or with: tas-ii"
+}
+
+main "$@"

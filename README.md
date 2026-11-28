@@ -23,14 +23,30 @@ native/build.sh     # once: builds Cesium Native and the shim, about an hour
 
 `--shot out.png` saves a screenshot and exits, which helps when testing under Xvfb.
 
-## Install on Linux
+## Install
+
+Linux:
+
+```
+curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sh
+```
+
+Windows, in PowerShell:
+
+```
+irm https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.ps1 | iex
+```
+
+On macOS, use the Linux command. The Windows and macOS builds are not published yet, and until they are, both commands say so.
+
+The Linux command picks the package for your distribution (deb, rpm or pacman, or the tar.gz elsewhere), checks it against the release's SHA256SUMS and opens TAS II's ports in UFW or firewalld: UDP 6969 and 17012, TCP 4242 to 4251. Remove it with `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sudo sh -s remove`. The Windows command installs for your user only, in `%LOCALAPPDATA%\Programs\TAS II`, with a Start menu shortcut.
+
+To build and install the Linux packages yourself:
 
 ```
 ./gradlew :app:packageLinux
 sudo sh app/build/package/install.sh
 ```
-
-The first command builds a .deb, .rpm, pacman package, AppImage and .tar.gz. The install script picks the right one for your distribution and opens TAS II's ports in UFW or firewalld: UDP 6969 and 17012, TCP 4242 to 4251. `sudo sh install.sh remove` uninstalls.
 
 Settings are in `~/.config/tas2` on Linux, `%APPDATA%\Team Assessment Software\TAS II` on Windows and `~/Library/Application Support/TAS II` on macOS. Map tiles are cached in `~/.cache/tas2`.
 
