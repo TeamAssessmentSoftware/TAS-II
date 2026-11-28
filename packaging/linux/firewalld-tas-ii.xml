@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<service>
+  <short>TAS II</short>
+  <description>TAK client: mesh position and chat groups (UDP 6969, 17012) and direct CoT from other TAK clients (TCP 4242-4251).</description>
+  <port protocol="udp" port="6969"/>
+  <port protocol="udp" port="17012"/>
+  <port protocol="tcp" port="4242-4251"/>
+</service>

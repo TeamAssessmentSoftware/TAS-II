@@ -25,6 +25,14 @@ contents:
     dst: /usr/share/applications/tas-ii.desktop
   - src: tas-ii.png
     dst: /usr/share/icons/hicolor/256x256/apps/tas-ii.png
+  # firewalld reads services from here; the install script adds it to the default zone
+  - src: ${IMAGE}/lib/firewalld-tas-ii.xml
+    dst: /usr/lib/firewalld/services/tas-ii.xml
+
+# open TAS II's ports in UFW or firewalld on install, close them on removal (not on upgrade)
+scripts:
+  postinstall: ${HERE}/postinstall.sh
+  postremove: ${HERE}/postremove.sh
 
 overrides:
   deb:

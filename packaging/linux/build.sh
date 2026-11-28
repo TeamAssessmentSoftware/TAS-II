@@ -70,13 +70,18 @@ modules=$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-rel
     --java-options --sun-misc-unsafe-memory-access=allow \
     --java-options '-Dsa.native.dir=$APPDIR'
 IMAGE="$WORK/image/tas-ii"
+# the firewall helper and the UFW and firewalld definitions it installs travel inside the image, so the
+# packages' scripts and the AppImage and tar.gz builds all find them in lib/
+cp "$HERE/tas-ii-firewall" "$HERE/ufw-tas-ii" "$HERE/firewalld-tas-ii.xml" "$IMAGE/lib/"
+chmod 755 "$IMAGE/lib/tas-ii-firewall"
 # packages install files as root-owned and not group-writable, whatever the build user's umask was
 cp "$HERE/tas-ii.desktop" "$HERE/tas-ii.png" "$WORK/"
 chmod -R u=rwX,go=rX "$IMAGE" "$WORK/tas-ii.desktop" "$WORK/tas-ii.png"
 
 # deb, rpm and pacman share one file layout, described in nfpm.yaml; nfpm does not expand variables in
 # file paths, so the paths are filled in here
-sed -e "s#\${VERSION}#$VERSION#g" -e "s#\${IMAGE}#$IMAGE#g" -e "s#src: tas-ii\.#src: $WORK/tas-ii.#g" \
+sed -e "s#\${VERSION}#$VERSION#g" -e "s#\${IMAGE}#$IMAGE#g" -e "s#\${HERE}#$HERE#g" \
+    -e "s#src: tas-ii\.#src: $WORK/tas-ii.#g" \
     "$HERE/nfpm.yaml" > "$WORK/nfpm.yaml"
 for packager in deb rpm archlinux; do
     "$WORK/nfpm" package --config "$WORK/nfpm.yaml" --packager "$packager" --target "$OUT/"

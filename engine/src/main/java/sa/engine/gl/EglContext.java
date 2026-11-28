@@ -48,56 +48,76 @@ final class EglContext implements GlContext {
         this.platform = platform;
     }
 
+    /**
+     * Tries every way to an off-screen OpenGL 4.1 context until one works: each hardware GPU the driver lists
+     * (NVIDIA, AMD, Intel, both GPUs of a hybrid laptop), then Mesa's surfaceless and default displays, then
+     * Mesa's software renderer, so an unusable entry or a GPU too old for 4.1 still leaves a working globe.
+     * NVIDIA's default display crashed under XWayland and Xvfb on a GTX 950, which is why devices come first.
+     */
     static EglContext create() {
-        try {
-            return create(true);
-        } catch (IllegalStateException e) {
-            // a GPU that lists itself but will not give us a 4.1 context still leaves Mesa and the default display
-            org.slf4j.LoggerFactory.getLogger(EglContext.class).warn("EGL device path failed: {}", e.getMessage());
-            return create(false);
-        }
-    }
-
-    private static EglContext create(boolean tryDevice) {
         EGLCapabilities client = EGL.getCapabilities();
-        String platform = "default";
-        long dpy = 0;
-        String clientExt = EGL10.eglQueryString(0L, EGL_EXTENSIONS);
-        // a GPU device first: NVIDIA's own driver and Mesa both render off screen through it with no X or
-        // Wayland display, and NVIDIA's default display crashed under XWayland and Xvfb on a GTX 950
+        String ext = java.util.Objects.toString(EGL10.eglQueryString(0L, EGL_EXTENSIONS), "");
         // LWJGL's per-extension flags read false under libglvnd even when the extension is there, so the
         // extension string and the function addresses decide
-        String ext = clientExt == null ? "" : clientExt;
         boolean platformBase = client.eglGetPlatformDisplayEXT != 0L && ext.contains("EGL_EXT_platform_base");
-        long device = tryDevice && platformBase && ext.contains("EGL_EXT_platform_device")
-            && client.eglQueryDevicesEXT != 0L && client.eglQueryDeviceStringEXT != 0L ? pickDevice() : 0L;
-        if (device != 0L) {
-            dpy = EXTPlatformBase.eglGetPlatformDisplayEXT(EGL_PLATFORM_DEVICE_EXT, device, (IntBuffer) null);
-            platform = "device";
+        java.util.List<String> names = new java.util.ArrayList<>();
+        java.util.List<java.util.function.LongSupplier> displays = new java.util.ArrayList<>();
+        long[] software = {0L};
+        if (platformBase && ext.contains("EGL_EXT_platform_device") && client.eglQueryDevicesEXT != 0L
+            && client.eglQueryDeviceStringEXT != 0L) {
+            for (long d : devices()) {
+                String dext = EXTDeviceQuery.eglQueryDeviceStringEXT(d, EGL_EXTENSIONS);
+                if (dext != null && dext.contains("EGL_MESA_device_software")) {
+                    software[0] = software[0] == 0L ? d : software[0];
+                } else {
+                    names.add("device");
+                    displays.add(() -> EXTPlatformBase.eglGetPlatformDisplayEXT(EGL_PLATFORM_DEVICE_EXT, d,
+                        (IntBuffer) null));
+                }
+            }
         }
-        // surfaceless needs no X or Wayland display at all, so it works headless and under any compositor
-        if (dpy == 0 && platformBase && ext.contains("EGL_MESA_platform_surfaceless")) {
-            dpy = EXTPlatformBase.eglGetPlatformDisplayEXT(EGL_PLATFORM_SURFACELESS_MESA, 0L, (IntBuffer) null);
-            platform = "surfaceless";
+        if (platformBase && ext.contains("EGL_MESA_platform_surfaceless")) {
+            names.add("surfaceless");
+            // surfaceless takes a null native display, which LWJGL's checked wrapper refuses, so the entry point
+            // is called directly
+            long fn = client.eglGetPlatformDisplayEXT;
+            displays.add(() -> org.lwjgl.system.JNI.callPPP(EGL_PLATFORM_SURFACELESS_MESA, 0L, 0L, fn));
         }
+        names.add("default");
+        displays.add(() -> EGL10.eglGetDisplay(0L));
+        if (software[0] != 0L) {
+            names.add("software");
+            displays.add(() -> EXTPlatformBase.eglGetPlatformDisplayEXT(EGL_PLATFORM_DEVICE_EXT, software[0],
+                (IntBuffer) null));
+        }
+        IllegalStateException last = new IllegalStateException("EGL: no display could be initialised");
+        for (int i = 0; i < displays.size(); i++) {
+            long dpy = displays.get(i).getAsLong();
+            if (dpy == 0L) {
+                continue;
+            }
+            try {
+                return open(dpy, names.get(i));
+            } catch (IllegalStateException e) {
+                org.slf4j.LoggerFactory.getLogger(EglContext.class).info("EGL {} not usable: {}", names.get(i),
+                    e.getMessage());
+                last = e;
+            }
+        }
+        throw last;
+    }
+
+    // one display: initialise, pick a config and make a 4.1 core context current, or throw saying why not
+    private static EglContext open(long dpy, String platform) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer major = stack.mallocInt(1);
             IntBuffer minor = stack.mallocInt(1);
-            if (dpy != 0 && platform.equals("device") && !EGL10.eglInitialize(dpy, major, minor)
-                && platformBase && ext.contains("EGL_MESA_platform_surfaceless")) {
-                dpy = EXTPlatformBase.eglGetPlatformDisplayEXT(EGL_PLATFORM_SURFACELESS_MESA, 0L, (IntBuffer) null);
-                platform = "surfaceless";
-            }
-            if (dpy == 0 || !EGL10.eglInitialize(dpy, major, minor)) {
-                dpy = EGL10.eglGetDisplay(0L);
-                platform = "default";
-                if (dpy == 0 || !EGL10.eglInitialize(dpy, major, minor)) {
-                    throw new IllegalStateException("EGL: no display could be initialised");
-                }
+            if (!EGL10.eglInitialize(dpy, major, minor)) {
+                throw new IllegalStateException("cannot initialise (error 0x" + Integer.toHexString(EGL10.eglGetError()) + ")");
             }
             EGLCapabilities caps = EGL.createDisplayCapabilities(dpy, major.get(0), minor.get(0));
             if (!EGL12.eglBindAPI(EGL_OPENGL_API)) {
-                throw new IllegalStateException("EGL: desktop OpenGL is not available");
+                throw new IllegalStateException("desktop OpenGL is not available");
             }
             boolean surfaceless = caps.EGL_KHR_surfaceless_context;
             IntBuffer cfgAttribs = stack.ints(
@@ -108,7 +128,7 @@ final class EglContext implements GlContext {
             PointerBuffer configs = stack.mallocPointer(1);
             IntBuffer num = stack.mallocInt(1);
             if (!EGL10.eglChooseConfig(dpy, cfgAttribs, configs, num) || num.get(0) < 1) {
-                throw new IllegalStateException("EGL: no OpenGL config");
+                throw new IllegalStateException("no OpenGL config");
             }
             long config = configs.get(0);
             IntBuffer ctxAttribs = stack.ints(
@@ -117,7 +137,7 @@ final class EglContext implements GlContext {
                 EGL_NONE);
             long ctx = EGL10.eglCreateContext(dpy, config, 0L, ctxAttribs);
             if (ctx == 0) {
-                throw new IllegalStateException("EGL: could not create a 4.1 core context (error 0x"
+                throw new IllegalStateException("could not create a 4.1 core context (error 0x"
                     + Integer.toHexString(EGL10.eglGetError()) + ")");
             }
             long surf = 0;
@@ -125,7 +145,8 @@ final class EglContext implements GlContext {
                 surf = EGL10.eglCreatePbufferSurface(dpy, config, stack.ints(EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE));
             }
             if (!EGL10.eglMakeCurrent(dpy, surf, surf, ctx)) {
-                throw new IllegalStateException("EGL: make current failed (error 0x"
+                EGL10.eglDestroyContext(dpy, ctx);
+                throw new IllegalStateException("make current failed (error 0x"
                     + Integer.toHexString(EGL10.eglGetError()) + ")");
             }
             // GL entry points come from EGL, not GLX, so no X display is needed
@@ -134,28 +155,22 @@ final class EglContext implements GlContext {
         }
     }
 
-    // a hardware GPU if there is one, else Mesa's software device; 0 when the driver lists none
-    private static long pickDevice() {
+    // every EGL device the drivers list: NVIDIA's, Mesa's for each GPU, and Mesa's software one
+    private static long[] devices() {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             IntBuffer num = stack.mallocInt(1);
             if (!EXTDeviceEnumeration.eglQueryDevicesEXT(null, num) || num.get(0) < 1) {
-                return 0L;
+                return new long[0];
             }
-            PointerBuffer devices = stack.mallocPointer(num.get(0));
-            if (!EXTDeviceEnumeration.eglQueryDevicesEXT(devices, num)) {
-                return 0L;
+            PointerBuffer list = stack.mallocPointer(num.get(0));
+            if (!EXTDeviceEnumeration.eglQueryDevicesEXT(list, num)) {
+                return new long[0];
             }
-            long software = 0L;
-            for (int i = 0; i < num.get(0); i++) {
-                long d = devices.get(i);
-                String ext = EXTDeviceQuery.eglQueryDeviceStringEXT(d, EGL_EXTENSIONS);
-                if (ext != null && ext.contains("EGL_MESA_device_software")) {
-                    software = software == 0L ? d : software;
-                } else {
-                    return d;
-                }
+            long[] out = new long[num.get(0)];
+            for (int i = 0; i < out.length; i++) {
+                out[i] = list.get(i);
             }
-            return software;
+            return out;
         }
     }
 
