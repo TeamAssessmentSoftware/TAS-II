@@ -1004,6 +1004,10 @@ SA_API int32_t sa_view_update(sa_view* view, const double* c, float dt) {
             }
         }
         view->pending = r.workerThreadTileLoadQueueLength + r.mainThreadTileLoadQueueLength;
+        // Tiles already downloading and imagery not yet attached count as pending too.
+        if (view->pending == 0 && view->group.getPreviousLoadProgressPercentage() < 100.0f) {
+            view->pending = 1;
+        }
         return int32_t(view->tiles.size());
     } catch (const std::exception& ex) {
         setError(std::string("update: ") + ex.what());
