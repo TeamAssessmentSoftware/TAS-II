@@ -23,7 +23,7 @@ class ElevationTest {
 
     @Test
     void coveringTilesSpanTheBox() {
-        // Slippy-map tiles from Python's math module: (38.95, -77.10) is 292/391 and (38.80, -76.95) is 293/392.
+        // Corner tiles worked out separately with Python's math module.
         assertThat(Elevation.covering(-77.10, 38.80, -76.95, 38.95, 10))
             .containsExactlyInAnyOrder(new int[] {292, 391}, new int[] {292, 392}, new int[] {293, 391},
                 new int[] {293, 392});
