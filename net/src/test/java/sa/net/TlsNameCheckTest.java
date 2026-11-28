@@ -9,6 +9,7 @@ import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.security.KeyStore;
+import java.util.UUID;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLHandshakeException;
@@ -24,7 +25,9 @@ import org.junit.jupiter.api.io.TempDir;
  */
 class TlsNameCheckTest {
 
-    private static final char[] PASS = "changeit".toCharArray();
+    // a new store password each run, used only by this test's own key stores
+    private static final String PASSWORD = UUID.randomUUID().toString();
+    private static final char[] PASS = PASSWORD.toCharArray();
     @TempDir
     static Path dir;
     private static Path trust;
@@ -38,11 +41,11 @@ class TlsNameCheckTest {
         trust = dir.resolve("trust.p12");
         run(keytool, "-genkeypair", "-alias", "server", "-keyalg", "EC", "-groupname", "secp256r1",
             "-dname", "CN=localhost", "-ext", "SAN=dns:localhost", "-validity", "2", "-storetype", "PKCS12",
-            "-keystore", keys.toString(), "-storepass", "changeit", "-keypass", "changeit");
-        run(keytool, "-exportcert", "-alias", "server", "-keystore", keys.toString(), "-storepass", "changeit",
+            "-keystore", keys.toString(), "-storepass", PASSWORD, "-keypass", PASSWORD);
+        run(keytool, "-exportcert", "-alias", "server", "-keystore", keys.toString(), "-storepass", PASSWORD,
             "-file", cert.toString());
         run(keytool, "-importcert", "-noprompt", "-alias", "server", "-file", cert.toString(), "-storetype", "PKCS12",
-            "-keystore", trust.toString(), "-storepass", "changeit");
+            "-keystore", trust.toString(), "-storepass", PASSWORD);
         KeyStore ks = KeyStore.getInstance("PKCS12");
         try (InputStream in = Files.newInputStream(keys)) {
             ks.load(in, PASS);
