@@ -1,11 +1,9 @@
 package sa.app.globe;
 
 import java.util.List;
-import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.function.Consumer;
 import javax.swing.Timer;
-import sa.core.geo.Ecef;
 import sa.core.geo.GeoPoint;
 import sa.engine.Camera;
 import sa.engine.CameraState;
@@ -19,6 +17,9 @@ public final class CameraController {
 
     private final GlobeView view;
     private final List<Consumer<CameraState>> moved = new CopyOnWriteArrayList<>();
+    // the wheel and zoom buttons stop 10 m above the ground and at half the farthest the camera can be
+    private static final double MIN_ZOOM_HEIGHT = CameraState.MIN_HEIGHT * 5;
+    private static final double MAX_ZOOM_HEIGHT = CameraState.MAX_HEIGHT / 2;
     private Timer flight;
     private boolean locked;
 
@@ -54,19 +55,10 @@ public final class CameraController {
             return;
         }
         stopFlight();
-        Camera cam = view.currentCamera();
-        Optional<GeoPoint> a = cam.pickEllipsoid(fromX, fromY);
-        Optional<GeoPoint> b = cam.pickEllipsoid(toX, toY);
-        if (a.isEmpty() || b.isEmpty()) {
-            return;
-        }
-        CameraState s = cam.state();
-        double dLat = a.get().latitude() - b.get().latitude();
-        double dLon = GeoPoint.normalizeLongitude(a.get().longitude() - b.get().longitude());
-        apply(s.withPosition(s.latitude() + dLat, s.longitude() + dLon));
+        CameraMath.pan(view.currentCamera(), fromX, fromY, toX, toY).ifPresent(this::apply);
     }
 
-    /** factor below 1 zooms in, toward the pixel under the pointer. */
+    /** factor below 1 zooms in, toward the pixel under the pointer; from very high up it only changes height. */
     public void zoom(double factor, double atX, double atY) {
         if (locked) {
             return;
@@ -74,59 +66,69 @@ public final class CameraController {
         stopFlight();
         Camera cam = view.currentCamera();
         CameraState s = cam.state();
-        double h = clampHeight(s.height() * factor);
-        double realFactor = h / s.height();
-        Optional<GeoPoint> anchor = cam.pickEllipsoid(atX, atY);
-        if (anchor.isPresent() && s.height() < 5_000_000) {
-            GeoPoint g = anchor.get();
-            double lat = g.latitude() + (s.latitude() - g.latitude()) * realFactor;
-            double lon = g.longitude() + GeoPoint.normalizeLongitude(s.longitude() - g.longitude()) * realFactor;
-            apply(new CameraState(lat, lon, h, s.heading(), s.pitch(), s.fovY()));
-        } else {
-            apply(s.withHeight(h));
-        }
+        apply(s.height() < 5_000_000
+            ? CameraMath.zoom(cam, factor, atX, atY, MIN_ZOOM_HEIGHT, MAX_ZOOM_HEIGHT)
+            : s.withHeight(Math.max(MIN_ZOOM_HEIGHT, Math.min(MAX_ZOOM_HEIGHT, s.height() * factor))));
     }
 
-    /** Orbits around the ground point at the centre of the view. */
+    /** Turns and tilts around the ground point at the centre of the view. */
     public void orbit(double dHeading, double dPitch) {
-        stopFlight();
-        Camera cam = view.currentCamera();
-        CameraState s = cam.state();
-        double newPitch = Math.max(-90, Math.min(-5, s.pitch() + dPitch));
-        double newHeading = s.heading() + dHeading;
-        Optional<GeoPoint> target = cam.pickEllipsoid(cam.width() / 2.0, cam.height() / 2.0);
-        if (target.isEmpty()) {
-            apply(s.withOrientation(newHeading, newPitch));
+        if (locked) {
             return;
         }
-        double[] t = Ecef.fromGeodetic(target.get().latitude(), target.get().longitude(), 0);
-        double[] e = cam.eye();
-        double dist = Math.sqrt(sq(e[0] - t[0]) + sq(e[1] - t[1]) + sq(e[2] - t[2]));
-        // place the eye back along the new view direction, in the target's local frame
-        double lat = Math.toRadians(target.get().latitude());
-        double lon = Math.toRadians(target.get().longitude());
-        double[] east = {-Math.sin(lon), Math.cos(lon), 0};
-        double[] north = {-Math.sin(lat) * Math.cos(lon), -Math.sin(lat) * Math.sin(lon), Math.cos(lat)};
-        double[] up = {Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)};
-        double h = Math.toRadians(newHeading);
-        double p = Math.toRadians(newPitch);
-        double[] dir = new double[3];
-        for (int i = 0; i < 3; i++) {
-            dir[i] = Math.cos(p) * (Math.sin(h) * east[i] + Math.cos(h) * north[i]) + Math.sin(p) * up[i];
+        stopFlight();
+        apply(CameraMath.orbit(view.currentCamera(), dHeading, dPitch, null));
+    }
+
+    /** The tilt slider: tilts to {@code pitch} around the ground point at the centre of the view. */
+    public void tiltTo(double pitch) {
+        if (locked) {
+            return;
         }
-        GeoPoint eye = Ecef.toGeodetic(t[0] - dir[0] * dist, t[1] - dir[1] * dist, t[2] - dir[2] * dist);
-        apply(new CameraState(eye.latitude(), eye.longitude(), Math.max(CameraState.MIN_HEIGHT, eye.heightHae()),
-            newHeading, newPitch, s.fovY()));
+        stopFlight();
+        apply(CameraMath.orbit(view.currentCamera(), 0, 0, pitch));
     }
 
+    /** The compass and View ▸ Default Heading: north up, turning around the centre of the view. */
     public void resetHeading() {
-        CameraState s = state();
-        flyTo(new CameraState(s.latitude(), s.longitude(), s.height(), 0, s.pitch(), s.fovY()), 500);
+        swing(0.0, null);
     }
 
+    /** The tilt dial and View ▸ Default Tilt: straight down onto the centre of the view. */
     public void resetTilt() {
-        CameraState s = state();
-        flyTo(new CameraState(s.latitude(), s.longitude(), s.height(), s.heading(), -90, s.fovY()), 500);
+        swing(null, -90.0);
+    }
+
+    /** View ▸ Default Heading and Tilt. */
+    public void resetHeadingAndTilt() {
+        swing(0.0, -90.0);
+    }
+
+    // turns and tilts around the centre of the view over half a second, so the place in the middle stays there;
+    // looking past the horizon there is no centre, so it turns where the eye is
+    private void swing(Double heading, Double pitch) {
+        Camera cam = view.currentCamera();
+        CameraState s = cam.state();
+        var pivot = CameraMath.pivot(cam);
+        if (pivot.isEmpty()) {
+            flyTo(new CameraState(s.latitude(), s.longitude(), s.height(), heading != null ? heading : s.heading(),
+                pitch != null ? pitch : s.pitch(), s.fovY()), 500);
+            return;
+        }
+        CameraMath.Pivot p = pivot.get();
+        double dHeading = heading == null ? 0 : ((heading - p.heading() + 540) % 360) - 180;
+        double toPitch = pitch == null ? p.pitch() : pitch;
+        stopFlight();
+        long start = System.nanoTime();
+        flight = new Timer(15, e -> {
+            double t = Math.min(1, (System.nanoTime() - start) / 1e6 / 500);
+            double k = t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2;
+            apply(CameraMath.around(p, p.heading() + dHeading * k, p.pitch() + (toPitch - p.pitch()) * k, s.fovY()));
+            if (t >= 1) {
+                stopFlight();
+            }
+        });
+        flight.start();
     }
 
     public void lookAt(GeoPoint p, double height) {
@@ -171,11 +173,4 @@ public final class CameraController {
         moved.forEach(l -> l.accept(s));
     }
 
-    private static double clampHeight(double h) {
-        return Math.max(CameraState.MIN_HEIGHT * 5, Math.min(CameraState.MAX_HEIGHT / 2, h));
-    }
-
-    private static double sq(double v) {
-        return v * v;
-    }
 }

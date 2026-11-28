@@ -21,6 +21,41 @@ final class CameraMath {
     private CameraMath() {
     }
 
+    /** Where a view is pointed: the ground point at its centre, the eye's distance to it, heading and pitch there. */
+    record Pivot(GeoPoint target, double distance, double heading, double pitch) {
+    }
+
+    /** The view's pivot, or empty when its centre is past the horizon. */
+    static Optional<Pivot> pivot(Camera cam) {
+        Optional<GeoPoint> centre = cam.pickEllipsoid(cam.width() / 2.0, cam.height() / 2.0);
+        if (centre.isEmpty()) {
+            return Optional.empty();
+        }
+        GeoPoint c = centre.get();
+        double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), 0);
+        double[] eye = cam.eye();
+        double[][] f = frame(c.latitude(), c.longitude());
+        // heading and pitch of the current view, measured where it meets the ground
+        double[] view = unit(sub(t, eye));
+        double pitch = Math.toDegrees(Math.asin(clamp(dot(view, f[2]))));
+        double[] ahead = flat(view, vectors(cam.state())[2], f[2]);
+        double heading = Math.toDegrees(Math.atan2(dot(ahead, f[0]), dot(ahead, f[1])));
+        return Optional.of(new Pivot(c, norm(sub(t, eye)), heading, pitch));
+    }
+
+    /** The camera looking at the pivot's target from its distance, at this heading and pitch measured there. */
+    static CameraState around(Pivot p, double heading, double pitch, double fovY) {
+        GeoPoint c = p.target();
+        double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), 0);
+        double[][] f = frame(c.latitude(), c.longitude());
+        double h = Math.toRadians(heading);
+        double pr = Math.toRadians(clampPitch(pitch));
+        double[] across = add(scale(f[0], Math.sin(h)), scale(f[1], Math.cos(h)));
+        double[] dir = add(scale(across, Math.cos(pr)), scale(f[2], Math.sin(pr)));
+        double[] up = add(scale(across, -Math.sin(pr)), scale(f[2], Math.cos(pr)));
+        return fromVectors(sub(t, scale(dir, p.distance())), dir, up, fovY);
+    }
+
     /**
      * Right drag, Shift+arrows and the tilt slider: turns by {@code dHeading} and tilts by {@code dPitch} around
      * the ground point at the centre of the view, keeping that point and the distance to it. With
@@ -28,27 +63,13 @@ final class CameraMath {
      */
     static CameraState orbit(Camera cam, double dHeading, double dPitch, Double toPitch) {
         CameraState s = cam.state();
-        Optional<GeoPoint> centre = cam.pickEllipsoid(cam.width() / 2.0, cam.height() / 2.0);
-        if (centre.isEmpty()) {
+        Optional<Pivot> pivot = pivot(cam);
+        if (pivot.isEmpty()) {
             double pitch = toPitch != null ? toPitch : s.pitch() + dPitch;
             return s.withOrientation(s.heading() + dHeading, clampPitch(pitch));
         }
-        GeoPoint c = centre.get();
-        double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), 0);
-        double[] eye = cam.eye();
-        double dist = norm(sub(t, eye));
-        double[][] f = frame(c.latitude(), c.longitude());
-        // heading and pitch of the current view, measured where it meets the ground
-        double[] view = unit(sub(t, eye));
-        double pitch = Math.toDegrees(Math.asin(clamp(dot(view, f[2]))));
-        double[] ahead = flat(view, vectors(s)[2], f[2]);
-        double heading = Math.toDegrees(Math.atan2(dot(ahead, f[0]), dot(ahead, f[1])));
-        double h = Math.toRadians(heading + dHeading);
-        double p = Math.toRadians(clampPitch(toPitch != null ? toPitch : pitch + dPitch));
-        double[] across = add(scale(f[0], Math.sin(h)), scale(f[1], Math.cos(h)));
-        double[] dir = add(scale(across, Math.cos(p)), scale(f[2], Math.sin(p)));
-        double[] up = add(scale(across, -Math.sin(p)), scale(f[2], Math.cos(p)));
-        return fromVectors(sub(t, scale(dir, dist)), dir, up, s.fovY());
+        Pivot p = pivot.get();
+        return around(p, p.heading() + dHeading, toPitch != null ? toPitch : p.pitch() + dPitch, s.fovY());
     }
 
     /**
@@ -71,31 +92,48 @@ final class CameraMath {
         if (angle < 1e-12) {
             return Optional.of(s);
         }
-        axis = unit(axis);
-        double[][] v = vectors(s);
-        double[] eye = rotate(v[0], axis, angle);
-        // a sphere's rotation, on an ellipsoid: keep the height above ground so panning north does not climb
-        GeoPoint g = Ecef.toGeodetic(eye[0], eye[1], eye[2]);
-        eye = Ecef.fromGeodetic(g.latitude(), g.longitude(), s.height());
-        return Optional.of(fromVectors(eye, rotate(v[1], axis, angle), rotate(v[2], axis, angle), s.fovY()));
+        return Optional.of(rotated(s, unit(axis), angle));
     }
 
     /**
-     * Mouse wheel and zoom buttons: moves the eye along the ray through the pointer, so the ground under it stays
-     * under it, by {@code factor} of the height (below 1 zooms in). Past the horizon it only changes height.
+     * Mouse wheel and zoom buttons: changes height by {@code factor} (below 1 zooms in) and keeps the ground under
+     * the pointer under it, with heading and tilt as they were. Past the horizon it only changes height.
      */
     static CameraState zoom(Camera cam, double factor, double atX, double atY, double minHeight, double maxHeight) {
         CameraState s = cam.state();
-        double target = Math.max(minHeight, Math.min(maxHeight, s.height() * factor));
+        double h = Math.max(minHeight, Math.min(maxHeight, s.height() * factor));
         Optional<GeoPoint> anchor = cam.pickEllipsoid(atX, atY);
         if (anchor.isEmpty()) {
-            return s.withHeight(target);
+            return s.withHeight(h);
         }
-        double k = target / s.height();
+        // first guess: the eye slid along the line to the anchor; then pans put the anchor back under the pointer
         double[] g = Ecef.fromGeodetic(anchor.get().latitude(), anchor.get().longitude(), 0);
-        double[][] v = vectors(s);
-        double[] eye = add(g, scale(sub(v[0], g), k));
-        return fromVectors(eye, v[1], v[2], s.fovY());
+        double[] slid = add(g, scale(sub(vectors(s)[0], g), h / s.height()));
+        GeoPoint e = Ecef.toGeodetic(slid[0], slid[1], slid[2]);
+        CameraState z = new CameraState(e.latitude(), e.longitude(), h, s.heading(), s.pitch(), s.fovY());
+        for (int i = 0; i < 3; i++) {
+            Camera c = new Camera(z, cam.width(), cam.height());
+            var at = c.project(anchor.get());
+            if (at.isEmpty() || Math.hypot(at.get().x - atX, at.get().y - atY) < 0.05) {
+                break;
+            }
+            z = pan(c, at.get().x, at.get().y, atX, atY).orElse(z);
+        }
+        return z;
+    }
+
+    // the camera carried by a rotation of the globe: same height and tilt, heading turned with the ground so the
+    // view does not spin; the heading travels as a level vector, which stays meaningful looking straight down
+    private static CameraState rotated(CameraState s, double[] axis, double angle) {
+        double[][] f = frame(s.latitude(), s.longitude());
+        double h = Math.toRadians(s.heading());
+        double[] ahead = add(scale(f[0], Math.sin(h)), scale(f[1], Math.cos(h)));
+        double[] eye = rotate(Ecef.fromGeodetic(s.latitude(), s.longitude(), s.height()), axis, angle);
+        GeoPoint g = Ecef.toGeodetic(eye[0], eye[1], eye[2]);
+        double[][] f2 = frame(g.latitude(), g.longitude());
+        double[] turned = rotate(ahead, axis, angle);
+        double heading = Math.toDegrees(Math.atan2(dot(turned, f2[0]), dot(turned, f2[1])));
+        return new CameraState(g.latitude(), g.longitude(), s.height(), heading, s.pitch(), s.fovY());
     }
 
     /** The camera state for an eye at {@code eye} looking along {@code dir}, with {@code up} toward the top of the view. */

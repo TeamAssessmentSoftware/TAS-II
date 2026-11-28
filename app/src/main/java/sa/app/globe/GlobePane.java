@@ -835,8 +835,7 @@ public final class GlobePane extends JComponent {
             if (tiltDrag) {
                 Rectangle s = navSlider();
                 double frac = Math.max(0, Math.min(1, (e.getY() - s.y) / (double) s.height));
-                CameraState st = controller.state();
-                controller.orbit(0, (-90 + 85 * (1 - frac)) - st.pitch());
+                controller.tiltTo(-90 + CameraMath.MAX_TILT * (1 - frac));
             } else if (drawKind != null && freehand) {
                 geoAt(e.getX(), e.getY()).ifPresent(drawPoints::add);
                 repaint();

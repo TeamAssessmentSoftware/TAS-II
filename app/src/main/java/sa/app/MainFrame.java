@@ -301,10 +301,7 @@ public final class MainFrame extends JFrame {
             .button("defheading", "Default Heading", "explore", "Turn north up", () -> controller().ifPresent(CameraController::resetHeading))
             .button("deftilt", "Default Tilt", "refresh", "Look straight down", () -> controller().ifPresent(CameraController::resetTilt))
             .button("defboth", "Default Heading and Tilt", "sync", "North up, looking straight down",
-                () -> controller().ifPresent(c -> {
-                    CameraState s = c.state();
-                    c.flyTo(new CameraState(s.latitude(), s.longitude(), s.height(), 0, -90, s.fovY()), 600);
-                }))
+                () -> controller().ifPresent(CameraController::resetHeadingAndTilt))
             .button("keepinview", "Keep in View", "center_focus_strong", "Keep the selected item in the middle of the globe",
                 () -> app.store.selected().ifPresent(i -> globe().ifPresent(g -> following.put(g, i.uid()))));
 
