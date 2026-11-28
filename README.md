@@ -4,6 +4,13 @@
 
 A desktop TAK client for Windows, Linux and macOS. It works like TAKX, with two map workspaces side by side, and talks to ATAK, iTAK, WinTAK, TAKX and TAK Server.
 
+<p align="center">
+  <img src="screenshots/main.jpg" width="49%" alt="Main window with Overlays and an imported plan">
+  <img src="screenshots/workspaces.jpg" width="49%" alt="Two workspaces, each with its own camera">
+  <img src="screenshots/terrain.jpg" width="49%" alt="3D terrain at Mount Rainier">
+  <img src="screenshots/maps.jpg" width="49%" alt="The Maps pane and its layer catalogue">
+</p>
+
 ## Build and run
 
 You need JDK 25, CMake 3.24 or newer, Ninja, a C++20 compiler and Git.
@@ -41,7 +48,9 @@ tools/      test data and interop helpers
 
 **Additional notice** 
 ```
-Please note this platform is not affiliated or endorsed by gov / tak.gov, we built this to make a slightly easier version of TAKX for cross platform support,
+Please note this platform is not affiliated or endorsed by gov / tak.gov, we built it as an independent, easier, cross platform TAK client that works alongside TAKX,
 Not everything is 100% done or working with all tak products, another issue is many third party assets, icons etc are not public or have their own licenses,
 Meaning we either cannot implement certain things or they need to be made from scratch, if you do use this platform please use it responsibly.
 ```
+
+See [LEGAL.md](LEGAL.md) for ownership, licences, map credits and disclaimers.
