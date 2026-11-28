@@ -404,18 +404,17 @@ public final class GlobePane extends JComponent {
         }
         GeoPoint me = self.position();
         if (me != null && Widgets.on(Widgets.Widget.SELF_LOCATION)) {
+            // Our own position as TAS shows it, a cyan dot in a white ring with a dark edge.
             cam.project(me.withHeight(0)).ifPresent(pt -> {
-                Path2D.Double arrow = new Path2D.Double();
-                arrow.moveTo(pt.x, pt.y - 13);
-                arrow.lineTo(pt.x + 9, pt.y + 10);
-                arrow.lineTo(pt.x, pt.y + 5);
-                arrow.lineTo(pt.x - 9, pt.y + 10);
-                arrow.closePath();
-                g.setColor(new Color(0x2F7DFF));
-                g.fill(arrow);
+                g.setStroke(new BasicStroke(2f));
+                g.setColor(new Color(0x1B1B1C));
+                g.draw(new Ellipse2D.Double(pt.x - 10.5, pt.y - 10.5, 21, 21));
+                Ellipse2D dot = new Ellipse2D.Double(pt.x - 8, pt.y - 8, 16, 16);
+                g.setColor(new Color(0x1C97EA));
+                g.fill(dot);
+                g.setStroke(new BasicStroke(2.5f));
                 g.setColor(Color.WHITE);
-                g.setStroke(new BasicStroke(1.5f));
-                g.draw(arrow);
+                g.draw(dot);
             });
         }
     }
