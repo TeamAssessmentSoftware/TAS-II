@@ -22,7 +22,7 @@ import sa.app.globe.GlobePane;
 import sa.app.globe.Symbols;
 import sa.app.model.MapItem;
 import sa.app.ui.Theme;
-import sa.core.coord.Mgrs;
+import sa.core.coord.CoordFormat;
 import sa.core.cot.Affiliation;
 import sa.core.geo.Geodesy;
 
@@ -99,7 +99,7 @@ final class ItemList extends JList<MapItem> {
             text.add(detail, BorderLayout.SOUTH);
             add(text, BorderLayout.CENTER);
             title.setText(v.title());
-            String where = Mgrs.format(v.position().latitude(), v.position().longitude(), 5);
+            String where = CoordFormat.MGRS.format(v.position());
             String rb = app.self.position() == null ? "" : rangeBearing(Geodesy.inverse(app.self.position(), v.position()));
             detail.setText(where + (rb.isEmpty() ? "" : "   " + rb));
             setBackground(selected ? Theme.palette().line() : Theme.palette().background());

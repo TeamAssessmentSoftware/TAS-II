@@ -536,8 +536,7 @@ public final class GlobePane extends JComponent {
             colors.add(p.alert());
         } else {
             lines.add("Callsign: " + self.callsign());
-            // TAKX writes MGRS as 18SUJ 23478 06483
-            lines.add(format == CoordFormat.MGRS ? format.format(me).replaceFirst(" ", "") : format.format(me));
+            lines.add(format.format(me));
             lines.add((me.hasHeight() ? String.format(Locale.ROOT, "%.0f", me.heightHae() * 3.28084) : "---")
                 + " ft MSL      --- °T");
             lines.add("--- kph        +/- ---m");

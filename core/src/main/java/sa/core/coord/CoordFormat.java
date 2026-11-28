@@ -32,7 +32,8 @@ public enum CoordFormat {
 
     public String format(double lat, double lon) {
         return switch (this) {
-            case MGRS -> Mgrs.format(lat, lon, 5);
+            // TAKX joins zone, band and square (11TLG 42097 06452); the parser takes either form
+            case MGRS -> Mgrs.format(lat, lon, 5).replaceFirst("^(\\d+[A-Z]) ", "$1");
             case UTM -> formatUtm(lat, lon);
             case DD -> String.format(Locale.ROOT, "%.5f° %s  %.5f° %s",
                 Math.abs(lat), lat >= 0 ? "N" : "S", Math.abs(lon), lon >= 0 ? "E" : "W");

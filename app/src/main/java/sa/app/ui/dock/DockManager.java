@@ -122,7 +122,12 @@ public final class DockManager {
         SideDock(Pane.Side side) {
             super(new BorderLayout());
             this.side = side;
-            this.size = side == Pane.Side.BOTTOM ? 220 : 340;
+            // TAKX's opening widths at 1920 px: left docks 360, right docks 440
+            this.size = switch (side) {
+                case BOTTOM -> 220;
+                case LEFT -> 360;
+                case RIGHT -> 440;
+            };
             Palette p = Theme.palette();
             setBackground(p.chrome());
             boolean vertical = side != Pane.Side.BOTTOM;

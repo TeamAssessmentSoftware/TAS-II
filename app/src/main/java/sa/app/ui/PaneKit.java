@@ -217,6 +217,50 @@ public final class PaneKit {
         return p;
     }
 
+    /**
+     * A line whose controls share the pane's full width, the way TAKX stretches its text fields and
+     * drop-downs. Controls listed in fixed keep their own width (buttons such as Clear).
+     */
+    public static JPanel stretch(JComponent[] grow, JComponent... fixed) {
+        return stretch(null, grow, fixed);
+    }
+
+    /** As stretch, with a fixed-width label in front, such as "Unit type". */
+    public static JPanel stretch(JComponent lead, JComponent[] grow, JComponent... fixed) {
+        JPanel p = new JPanel(new java.awt.GridBagLayout()) {
+            @Override
+            public Dimension getMaximumSize() {
+                return new Dimension(Integer.MAX_VALUE, getPreferredSize().height);
+            }
+        };
+        p.setOpaque(false);
+        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+        c.insets = new java.awt.Insets(2, 2, 2, 2);
+        c.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        if (lead != null) {
+            p.add(lead, c);
+        }
+        for (JComponent g : grow) {
+            c.weightx = 1;
+            // a narrow preferred width, so the shared width decides and placeholders are not cut short
+            g.setPreferredSize(new Dimension(40, g.getPreferredSize().height));
+            p.add(g, c);
+        }
+        c.weightx = 0;
+        for (JComponent f : fixed) {
+            p.add(f, c);
+        }
+        p.setAlignmentX(Component.LEFT_ALIGNMENT);
+        return p;
+    }
+
+    /** A line of buttons pushed to the right edge, as TAKX places OK and Cancel. */
+    public static JPanel trailing(JComponent... parts) {
+        JPanel p = row(parts);
+        ((FlowLayout) p.getLayout()).setAlignment(FlowLayout.RIGHT);
+        return p;
+    }
+
     public static JPanel column() {
         JPanel p = new JPanel();
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
