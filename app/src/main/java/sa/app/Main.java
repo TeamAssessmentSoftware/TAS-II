@@ -126,6 +126,9 @@ public final class Main {
             sa.app.ui.WindowPlacement.apply(frame, settings);
         }
         frame.setVisible(true);
+        if (!shot) {
+            sa.app.comms.FirewallSetup.onStart(settings, app::notify);
+        }
         if (shot) {
             capture(frame, Path.of(args.get("shot")), Integer.parseInt(args.getOrDefault("wait", "8")));
         }

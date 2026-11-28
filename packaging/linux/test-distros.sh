@@ -13,27 +13,37 @@ mkdir -p "$OUT"
 # distro name, image, package glob, install command (runs as root in the container)
 declare -A IMAGE GLOB INSTALL
 add() { IMAGE[$1]=$2; GLOB[$1]=$3; INSTALL[$1]=$4; }
-APT='export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq ./p/PKG xvfb libgl1-mesa-dri x11-utils >/dev/null'
+APT='export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq ./p/PKG xvfb x11-utils >/dev/null'
 add ubuntu-22.04 docker.io/library/ubuntu:22.04 '*.deb' "$APT"
 add ubuntu-24.04 docker.io/library/ubuntu:24.04 '*.deb' "$APT"
 add debian-12 docker.io/library/debian:12 '*.deb' "$APT"
 add debian-13 docker.io/library/debian:13 '*.deb' "$APT"
 add fedora-43 registry.fedoraproject.org/fedora:43 '*.rpm' \
-    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb mesa-dri-drivers >/dev/null'
+    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb >/dev/null'
 add rocky-9 docker.io/library/rockylinux:9 '*.rpm' \
-    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb mesa-dri-drivers >/dev/null'
+    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb >/dev/null'
 add alma-8 docker.io/library/almalinux:8 '*.rpm' \
-    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb mesa-dri-drivers >/dev/null'
+    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb >/dev/null'
 add opensuse-leap-15.6 registry.opensuse.org/opensuse/leap:15.6 '*.rpm' \
-    'zypper -q -n --no-gpg-checks install --allow-unsigned-rpm ./p/PKG xvfb-run Mesa-dri >/dev/null'
+    'zypper -q -n --no-gpg-checks install --allow-unsigned-rpm ./p/PKG xvfb-run >/dev/null'
 add opensuse-tumbleweed registry.opensuse.org/opensuse/tumbleweed '*.rpm' \
-    'zypper -q -n --no-gpg-checks install --allow-unsigned-rpm ./p/PKG xvfb-run Mesa-dri >/dev/null'
+    'zypper -q -n --no-gpg-checks install --allow-unsigned-rpm ./p/PKG xvfb-run >/dev/null'
 add arch docker.io/library/archlinux:latest '*.pkg.tar.zst' \
-    'pacman -Syu --noconfirm >/dev/null && pacman -U --noconfirm ./p/PKG >/dev/null && pacman -S --noconfirm xorg-server-xvfb mesa >/dev/null'
+    'pacman -Syu --noconfirm >/dev/null && pacman -U --noconfirm ./p/PKG >/dev/null && pacman -S --noconfirm xorg-server-xvfb >/dev/null'
+add mint-22 docker.io/linuxmintd/mint22-amd64 '*.deb' "$APT"
+add manjaro docker.io/manjarolinux/base:latest '*.pkg.tar.zst' \
+    'pacman -Syu --noconfirm >/dev/null && pacman -U --noconfirm ./p/PKG >/dev/null && pacman -S --noconfirm xorg-server-xvfb >/dev/null'
+add mageia-9 docker.io/library/mageia:9 '*.rpm' 'dnf -y -q install ./p/PKG x11-server-xvfb >/dev/null'
+# distros with no deb, rpm or pacman go through install.sh and the tar.gz, as their users would
+add void ghcr.io/void-linux/void-glibc:latest 'install.sh' \
+    'xbps-install -Syu xbps >/dev/null; xbps-install -Syu >/dev/null; xbps-install -y xorg-server-xvfb >/dev/null && sh ./p/install.sh >/dev/null'
+# the AppImage on a stock Ubuntu, unpacked instead of mounted because containers have no FUSE
+add appimage docker.io/library/ubuntu:24.04 '*.AppImage' \
+    'export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq xvfb x11-utils libfontconfig1 libx11-6 libxext6 libxrender1 libxtst6 libxi6 libegl1 libegl-mesa0 libgl1-mesa-dri >/dev/null && cp ./p/PKG /tmp/tas.AppImage && chmod +x /tmp/tas.AppImage && ln -s /tmp/tas.AppImage /usr/bin/tas-ii && mkdir -p /usr/share/applications && touch /usr/share/applications/tas-ii.desktop && export APPIMAGE_EXTRACT_AND_RUN=1'
 
 distros=("$@")
-[ ${#distros[@]} -gt 0 ] || distros=(ubuntu-22.04 ubuntu-24.04 debian-12 debian-13 fedora-43 rocky-9 alma-8 \
-    opensuse-leap-15.6 opensuse-tumbleweed arch)
+[ ${#distros[@]} -gt 0 ] || distros=(ubuntu-22.04 ubuntu-24.04 debian-12 debian-13 mint-22 fedora-43 rocky-9 alma-8 \
+    mageia-9 opensuse-leap-15.6 opensuse-tumbleweed arch manjaro void appimage)
 
 status=0
 for d in "${distros[@]}"; do

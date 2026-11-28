@@ -48,6 +48,9 @@ overrides:
       - libfontconfig1
       - libegl1
       - libgl1
+      # Mesa's EGL and software renderer, so the globe also draws in VMs and on machines without a usable GPU
+      - libegl-mesa0
+      - libgl1-mesa-dri
       # map tiles come over HTTPS; minimal installs lack the CA bundle
       - ca-certificates
   rpm:
@@ -63,6 +66,8 @@ overrides:
       - libfontconfig.so.1()(64bit)
       - libEGL.so.1()(64bit)
       - libGL.so.1()(64bit)
+      # Mesa's EGL (mesa-libEGL, Mesa-libEGL1), which brings its software renderer for VMs
+      - libEGL_mesa.so.0()(64bit)
       # Java's font manager needs at least one font; Fedora, RHEL and openSUSE all provide font(dejavusans)
       - font(dejavusans)
       - ca-certificates
@@ -78,5 +83,6 @@ overrides:
       - freetype2
       - fontconfig
       - libglvnd
+      - mesa
       - ttf-font
       - ca-certificates

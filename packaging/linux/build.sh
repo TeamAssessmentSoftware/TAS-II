@@ -100,5 +100,7 @@ chmod +x "$appdir/AppRun"
 APPIMAGE_EXTRACT_AND_RUN=1 ARCH=x86_64 "$appimagetool" --no-appstream --runtime-file "$runtime" \
     "$appdir" "$OUT/TAS_II-$VERSION-x86_64.AppImage" >/dev/null
 
+# one install command for every distribution, shipped beside the packages it picks from
+cp "$HERE/install.sh" "$HERE/tas-ii.desktop" "$OUT/"
 (cd "$OUT" && sha256sum -- * > SHA256SUMS)
 ls -la "$OUT"

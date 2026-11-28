@@ -48,6 +48,9 @@ public final class ConnectionsPane {
         JPanel servers = PaneKit.column();
         stack.add(new PaneKit.Section("TAK Servers", servers));
         stack.add(new PaneKit.Section("Add a TAK Server", serverForm(app)));
+        // other clients reach us on UDP 6969 and 17012 and TCP 4242-4251; this opens them if a firewall blocks them
+        stack.add(new PaneKit.Section("Firewall", PaneKit.row(PaneKit.command("Open Firewall Ports", "lock_open",
+            () -> sa.app.comms.FirewallSetup.openNow(app::notify)))));
 
         Runnable refresh = () -> {
             MeshTransport m = app.comms.mesh();

@@ -17,7 +17,9 @@ native/build.sh          # once: builds Cesium Native (about an hour) and the sa
 
 ## Install on Linux
 
-`./gradlew :app:packageDeb` builds `app/build/package/tas-ii_<version>_amd64.deb` with its own Java runtime and the native shim (run `native/build.sh` first). Install it with `sudo apt install ./tas-ii_0.1.0_amd64.deb`. TAS II then lives in `/opt/tas-ii`, starts from the TAS II menu entry or `/opt/tas-ii/bin/tas-ii`, and comes off again with `sudo apt remove tas-ii`. Windows and macOS installers are not built yet.
+`./gradlew :app:packageLinux` builds a `.deb`, `.rpm`, pacman package, AppImage and `.tar.gz` into `app/build/package`, with `install.sh` beside them (run `native/build-portable.sh` once first). On any distribution, `sudo sh install.sh` installs the right one: apt, dnf, zypper and pacman systems get their native package and its dependencies, others (Void, Solus and the like) get the tar.gz in `/opt/tas-ii` with a menu entry. `sudo sh install.sh remove` uninstalls. Packages run on glibc 2.28 or newer, which covers distributions from 2018 on; `packaging/linux/test-distros.sh` installs and starts each one in a container.
+
+Installing adds firewall rules for TAS II's own ports, UDP 6969 and 17012 (mesh) and TCP 4242 to 4251 (direct links from other TAK clients), in UFW or firewalld, and removing it takes them out. The AppImage, tar.gz and the Windows and macOS builds ask for the same once at first start through the system's administrator prompt; TAK Server ▸ Open Firewall Ports asks again. The globe draws on Intel, AMD and NVIDIA GPUs and falls back to software rendering in VMs.
 
 Settings live in `~/.config/tas2` on Linux, `%APPDATA%\Team Assessment Software\TAS II` on Windows and `~/Library/Application Support/TAS II` on macOS. Map tiles are cached in `~/.cache/tas2` (or under the settings folder).
 
