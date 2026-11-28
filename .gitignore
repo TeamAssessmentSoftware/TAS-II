@@ -8,3 +8,8 @@ native/build/
 *.iml
 .vscode/
 out/
+
+# secrets never belong in the repository
+.env
+*.pem
+*.key
