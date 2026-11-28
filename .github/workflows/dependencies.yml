@@ -1,0 +1,23 @@
+name: dependencies
+
+# Sends the resolved Gradle dependencies to GitHub, so Dependabot alerts cover the Java libraries too;
+# GitHub cannot read them from the version catalog on its own.
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  submit:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/dependency-submission@v6
