@@ -29,7 +29,12 @@ public final class Drawings {
         }
     }
 
+    /** Range & Bearing ▸ Bloodhound: a live line from one item, or our own position when from is null, to another. */
+    public record Bloodhound(String fromUid, String toUid) {
+    }
+
     private final Map<String, Shape> shapes = new LinkedHashMap<>();
+    private Bloodhound bloodhound;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
     public void addListener(Runnable r) {
@@ -57,6 +62,16 @@ public final class Drawings {
         if (shapes.values().removeIf(s -> s.kind() == kind)) {
             fire();
         }
+    }
+
+    /** Starts Bloodhound between two items, or stops it with null; one runs at a time, on every globe. */
+    public void setBloodhound(Bloodhound b) {
+        bloodhound = b;
+        fire();
+    }
+
+    public java.util.Optional<Bloodhound> bloodhound() {
+        return java.util.Optional.ofNullable(bloodhound);
     }
 
     public List<Shape> all() {

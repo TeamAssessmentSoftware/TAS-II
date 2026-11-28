@@ -267,6 +267,25 @@ final class ItemGraphics {
         };
     }
 
+    /** Bloodhound's line: dashed orange from start to target with an arrow, range and true bearing at its middle. */
+    static void drawBloodhound(Graphics2D g, Camera cam, GeoPoint from, GeoPoint to) {
+        Color orange = new Color(0xFF9800);
+        Path2D.Double path = project(cam, densify(List.of(from, to), false));
+        if (path != null) {
+            g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            g.setColor(OUTLINE);
+            g.draw(path);
+            g.setStroke(new BasicStroke(3, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 10, new float[] {12, 8}, 0));
+            g.setColor(orange);
+            g.draw(path);
+        }
+        arrowHead(g, cam, from, to, orange);
+        Geodesy.Inverse r = Geodesy.inverse(from, to);
+        GeoPoint mid = Geodesy.direct(from, r.initialBearing(), r.distanceMetres() / 2);
+        String text = Shapes.distance(r.distanceMetres()) + "  " + String.format(Locale.ROOT, "%.0f°T", r.initialBearing());
+        cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
+    }
+
     private static void arrowHead(Graphics2D g, Camera cam, GeoPoint from, GeoPoint to, Color color) {
         Optional<Point2D.Double> a = cam.project(from.withHeight(0));
         Optional<Point2D.Double> b = cam.project(to.withHeight(0));

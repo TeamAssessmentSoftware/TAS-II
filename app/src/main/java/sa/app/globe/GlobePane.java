@@ -89,6 +89,8 @@ public final class GlobePane extends JComponent {
 
     // one-shot pick or a drawing in progress
     private Consumer<GeoPoint> pick;
+    // set while a tool waits for an item to be clicked, such as Bloodhound's target
+    private Consumer<MapItem> pickItem;
     private String banner;
     private Drawings.Kind drawKind;
     private boolean freehand;
@@ -176,6 +178,15 @@ public final class GlobePane extends JComponent {
         repaint();
     }
 
+    /** Waits for a click on an item and hands it over; clicks on empty map keep waiting, Esc cancels. */
+    public void armPickItem(String prompt, Consumer<MapItem> onPick) {
+        cancelInteraction();
+        pickItem = onPick;
+        banner = prompt;
+        requestFocusInWindow();
+        repaint();
+    }
+
     /** Starts drawing a shape; {@code done} gets its points when the user finishes. */
     public void armDraw(Drawings.Kind kind, boolean freehandStroke, String prompt, Consumer<List<GeoPoint>> done) {
         cancelInteraction();
@@ -193,6 +204,7 @@ public final class GlobePane extends JComponent {
 
     public void cancelInteraction() {
         pick = null;
+        pickItem = null;
         drawKind = null;
         drawDone = null;
         drawPoints.clear();
@@ -273,6 +285,15 @@ public final class GlobePane extends JComponent {
         for (Drawings.Shape s : drawings.all()) {
             drawShape(g, cam, s.kind(), s.points(), s.color(), s.title(), false);
         }
+        // Bloodhound follows both ends as they move; it waits quietly while either has no position
+        drawings.bloodhound().ifPresent(b -> {
+            GeoPoint from = b.fromUid() == null ? self.position()
+                : store.get(b.fromUid()).map(MapItem::position).orElse(null);
+            GeoPoint to = store.get(b.toUid()).map(MapItem::position).orElse(null);
+            if (from != null && to != null) {
+                ItemGraphics.drawBloodhound(g, cam, from, to);
+            }
+        });
         if (drawKind != null && !drawPoints.isEmpty()) {
             List<GeoPoint> pts = new ArrayList<>(drawPoints);
             pointer.ifPresent(p -> {
@@ -889,6 +910,15 @@ public final class GlobePane extends JComponent {
                     } else {
                         geoAt(p.x, p.y).ifPresent(GlobePane.this::addDrawPoint);
                     }
+                }
+                return;
+            }
+            if (pickItem != null) {
+                Optional<MapItem> item = itemAt(p).flatMap(store::get);
+                if (item.isPresent()) {
+                    Consumer<MapItem> done = pickItem;
+                    cancelInteraction();
+                    done.accept(item.get());
                 }
                 return;
             }

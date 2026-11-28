@@ -319,7 +319,8 @@ public final class MainFrame extends JFrame {
             .button("rbcircle", "R&B Circle", "trip_origin", "Click the centre, then the edge",
                 () -> draw(Drawings.Kind.RANGE_RING, false))
             .button("drifter", "Drifter", "sailing", LATER, () -> { })
-            .button("bloodhound", "Bloodhound", "pets", LATER, () -> { });
+            .button("bloodhound", "Bloodhound", "pets", "Live range and bearing to an item as either moves; click again to stop",
+                this::bloodhound);
 
         ribbon.tab("Help")
             .button("about", "About", "info", "About " + Product.NAME, this::about)
@@ -339,7 +340,7 @@ public final class MainFrame extends JFrame {
 
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
-            "shp", "mapset", "terrain", "addfav", "managefav", "rangefan", "plugins", "drifter", "bloodhound", "help",
+            "shp", "mapset", "terrain", "addfav", "managefav", "rangefan", "plugins", "drifter", "help",
             "report", "dp1", "dp2", "dp3", "importCSV", "importGPX", "importNMEA", "importRML",
             "exportCSV", "exportGPX", "exportNMEA", "exportRML")) {
             ribbon.setEnabled(id, false);
@@ -349,6 +350,14 @@ public final class MainFrame extends JFrame {
                 ribbon.setLit("maps2", open);
             }
         });
+        // Bloodhound stops when either end leaves the map
+        app.store.addListener((item, removed) -> app.drawings.bloodhound().ifPresent(b -> {
+            if (removed && (app.store.get(b.toUid()).isEmpty()
+                || (b.fromUid() != null && app.store.get(b.fromUid()).isEmpty()))) {
+                app.drawings.setBloodhound(null);
+                app.notify("Bloodhound stopped: its item was removed");
+            }
+        }));
         getRootPane().registerKeyboardAction(e -> GoToDialog.show(this, app),
             javax.swing.KeyStroke.getKeyStroke("control F"), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
     }
@@ -384,6 +393,33 @@ public final class MainFrame extends JFrame {
                 addDrawn(kind, freehand, pts, title, SHAPE_COLOUR);
             });
         });
+    }
+
+    // Range & Bearing ▸ Bloodhound: from our own position, or a clicked item while ours is not set, to a clicked item
+    private void bloodhound() {
+        if (app.drawings.bloodhound().isPresent()) {
+            app.drawings.setBloodhound(null);
+            app.notify("Bloodhound stopped");
+            return;
+        }
+        globe().ifPresent(g -> {
+            if (app.self.position() != null) {
+                g.armPickItem("Bloodhound: click the item to track. Esc to cancel.", to -> startBloodhound(null, to));
+            } else {
+                g.armPickItem("Bloodhound: click the item to track from. Esc to cancel.",
+                    from -> g.armPickItem("Bloodhound: now click the item to track.", to -> startBloodhound(from, to)));
+            }
+        });
+    }
+
+    private void startBloodhound(MapItem from, MapItem to) {
+        if (from != null && from.uid().equals(to.uid())) {
+            app.notify("Bloodhound needs two different items.");
+            return;
+        }
+        app.drawings.setBloodhound(new Drawings.Bloodhound(from == null ? null : from.uid(), to.uid()));
+        app.notify("Bloodhound on " + to.title() + (from == null ? " from your position" : " from " + from.title())
+            + ". Click Bloodhound again to stop.");
     }
 
     // Range & Bearing Measure leaves an R&B arrow that can be sent; Dynamic Measure's line is gone once
