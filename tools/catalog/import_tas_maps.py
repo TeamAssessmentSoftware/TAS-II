@@ -1,17 +1,5 @@
 #!/usr/bin/env python3
-"""Brings TAS's map list into TAS II's catalogue (app/src/main/resources/sa/app/maps/catalog.json).
-
-TAS II carries every map TAS has. This reads TAS's two lists and merges them in, keeping
-TAS II's own entries and replacing earlier imports, so it can run again whenever TAS's lists change:
-
-- the basemaps (src/core/basemaps/src/Basemap.cpp): global maps and the keyed providers they need;
-- the regional imagery index (src/app/data/imagery.json, iD's copy of the OpenStreetMap Editor Layer Index),
-  listed as regional so the Maps pane shows them only while searching, as TAS did.
-
-    python3 tools/catalog/import_tas_maps.py <TAS checkout>
-
-TAS's Google entries are skipped (TAS II has its own), and so are services that no longer answer (DEAD).
-"""
+"""Imports TAS's basemaps and regional imagery into the map catalogue."""
 import codecs
 import json
 import re
@@ -19,16 +7,16 @@ import sys
 from pathlib import Path
 
 CATALOG = Path(__file__).resolve().parents[2] / "app/src/main/resources/sa/app/maps/catalog.json"
-# USGS retired USGSImageryTopo; its server lists only Hydro, ImageryOnly, ShadedReliefOnly and Topo (2026-11-28)
+# Retired USGS services.
 DEAD = {"usgsImageryTopo"}
-# zooms a service has tiles for, where it answers 404 below them (checked 2026-11-28)
+# Minimum zooms for services that return 404 below them.
 MIN_LEVEL = {"faaSectional": 8}
 GROUPS = {"Topo": "Topographic", "Imagery": "Imagery", "Street": "Street", "Water": "Water",
           "Aeronautical": "Aeronautical"}
 REGIONAL_GROUPS = {"photo": "Imagery", "historicphoto": "Historic Imagery", "map": "Maps",
                    "osmbasedmap": "Street", "historicmap": "Historic Maps", "elevation": "Elevation"}
 LIT = r'"(?:[^"\\]|\\.)*"'
-# placeholders the regional index uses, as the Cesium tags TAS II's templates take, in Web Mercator
+# Regional index placeholders mapped to Cesium template tags.
 REGIONAL_TAGS = {"{zoom}": "{z}", "{proj}": "EPSG:3857", "{wkid}": "3857", "{width}": "256", "{height}": "256",
                  "{bbox}": "{minimumX},{minimumY},{maximumX},{maximumY}"}
 
@@ -74,14 +62,14 @@ def regional(tas, known_urls):
         url = r.get("template", "")
         for tag, cesium in REGIONAL_TAGS.items():
             url = url.replace(tag, cesium)
-        # {switch:a,b,c} picks one of several mirrors; the first serves the same tiles
+        # Use the first mirror from a switch placeholder.
         url = re.sub(r"\{switch:([^,}]+)[^}]*\}", r"\1", url)
         if r.get("type") not in ("tms", "wms") or not url.startswith("http") or url in known_urls:
             continue
         if re.search(r"\{(?!z\}|x\}|y\}|-y\}|key\}|minimumX|minimumY|maximumX|maximumY)[^}]*\}", url):
             continue
         zooms = r.get("zoomExtent") or [0, 19]
-        # the index carries LINZ's key for map editors; TAS II asks for the user's own instead
+        # Replace the index's LINZ key with the user's own.
         provider = None
         if "basemaps.linz.govt.nz" in url:
             url = re.sub(r"([?&]api=)[^&]+", r"\1{key}", url)
@@ -89,13 +77,15 @@ def regional(tas, known_urls):
         maps.append({"id": "region:" + r["id"], "name": r["name"],
                      "group": REGIONAL_GROUPS.get(r.get("category"), "Other"), "maxLevel": int(zooms[1] or 19),
                      "minLevel": int(zooms[0] or 0), "credit": r.get("description") or "", "provider": provider,
-                     # each source sets its own terms; downloading stays off until they are known
+                     # Downloads stay off until a source's terms are known.
                      "download": False, "region": True, "type": "xyz", "url": url,
                      "overlay": bool(r.get("overlay"))})
     return maps
 
 
 def main():
+    if len(sys.argv) != 2:
+        sys.exit("usage: import_tas_maps.py <TAS checkout>")
     tas = Path(sys.argv[1])
     catalog = json.loads(CATALOG.read_text(encoding="utf-8"))
     base, providers = basemaps(tas)
