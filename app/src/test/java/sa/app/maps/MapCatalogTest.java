@@ -31,7 +31,7 @@ class MapCatalogTest {
                 assertThat(MapCatalog.tileset(e.id(), s)).isNotNull();
             }
         }
-        // every map TAS has (owner, 2026-11-28): its basemaps, Esri's among them, and its regional index
+        // every map TAS has: its basemaps, Esri's among them, and its regional index
         assertThat(MapCatalog.ENTRIES).extracting(MapCatalog.Entry::name).contains("USGS NAIP Plus", "USGS Imagery",
             "USGS Topo", "OpenStreetMap", "Google Satellite", "Bing Aerial", "Esri Satellite", "Esri World Topo",
             "NatGeo World", "OpenTopoMap", "Sentinel-2 Cloudless", "FAA VFR Sectional", "NOAA Nautical Charts (ENC)");

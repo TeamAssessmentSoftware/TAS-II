@@ -1,5 +1,5 @@
 {
- "_source": "TAS II's own list: TAKX's public USGS maps, OpenStreetMap, and the keyed Google, Bing and Cesium ion maps the owner asked for",
+ "_source": "TAS II's own list: TAKX's public USGS maps, OpenStreetMap, and the keyed Google, Bing and Cesium ion maps",
  "providers": [
   {
    "id": "google",

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Brings TAS's map list into TAS II's catalogue (app/src/main/resources/sa/app/maps/catalog.json).
 
-The owner asked on 2026-11-28 for every map TAS has. This reads TAS's two lists and merges them in, keeping
+TAS II carries every map TAS has. This reads TAS's two lists and merges them in, keeping
 TAS II's own entries and replacing earlier imports, so it can run again whenever TAS's lists change:
 
 - the basemaps (src/core/basemaps/src/Basemap.cpp): global maps and the keyed providers they need;
