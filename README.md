@@ -38,3 +38,10 @@ app/        the Swing application
 packaging/  Linux packages and the install script
 tools/      test data and interop helpers
 ```
+
+**Additional notice** 
+```
+Please note this platform is not affiliated or endorsed by gov / tak.gov, we built this to make a slightly easier version of TAKX for cross platform support,
+Not everything is 100% done or working with all tak products, another issue is many third party assets, icons etc are not public or have their own licenses,
+Meaning we either cannot implement certain things or they need to be made from scratch, if you do use this platform please use it responsibly.
+```
