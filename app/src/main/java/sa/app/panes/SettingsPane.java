@@ -183,12 +183,9 @@ public final class SettingsPane {
                 saved.setText(ex.getMessage());
             }
         });
-        labels[labels.length - 2] = "";
-        fields[fields.length - 2] = PaneKit.hint("Keys are kept in " + s.keysWhere() + ".");
-        labels[labels.length - 1] = "";
-        fields[fields.length - 1] = PaneKit.row(save, saved);
-        // scrolls up and down only, so the hints wrap to the pane's width
-        return new PaneKit.Stack().add(form(labels, fields)).scroller();
+        page.add(PaneKit.hint("Keys are kept in " + s.keysWhere() + "."));
+        page.add(PaneKit.row(save, saved));
+        return page.scroller();
     }
 
     private static JComponent later() {
