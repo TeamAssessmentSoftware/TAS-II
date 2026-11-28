@@ -132,6 +132,7 @@ public final class MapsPane {
             if (favBody.getComponentCount() == 0) {
                 favBody.add(PaneKit.hint("Star a layer to keep it here."));
             }
+            list.add(stackSection(app, g));
             list.add(section("Favorite Layers", favBody));
             for (var grp : imageryGroups.entrySet()) {
                 if (grp.getValue().getComponentCount() == 0) {
@@ -298,4 +299,41 @@ public final class MapsPane {
         m.show(near, 0, near.getHeight());
     }
 
+
+    /**
+     * Layer Stack: the imagery on the globes as it draws, top layer first, like the layers of a cake. The eye shows
+     * or hides a layer on the focused workspace, the arrows move it up or down, Cycle sends the top one to the
+     * bottom so the next shows. The globe blends the top four shown layers.
+     */
+    private static JComponent stackSection(AppContext app, GlobePane g) {
+        MapLayers layers = app.layers;
+        JPanel body = PaneKit.column();
+        java.util.List<MapLayers.Layer> stack = layers.imageryStack();
+        if (stack.isEmpty()) {
+            body.add(PaneKit.row(PaneKit.hint("Tick imagery below to stack it here.")));
+        }
+        for (int i = stack.size() - 1; i >= 0; i--) {
+            MapLayers.Layer l = stack.get(i);
+            float alpha = g == null || g.view() == null ? 1f : layers.opacity(l, g);
+            JCheckBox eye = new JCheckBox();
+            eye.setSelected(alpha > 0f);
+            eye.setToolTipText("Show or hide on the focused workspace");
+            eye.addActionListener(e -> {
+                if (g != null && g.view() != null) {
+                    layers.setOpacity(l, g, eye.isSelected() ? 1f : 0f);
+                }
+            });
+            JLabel name = new JLabel(l.name() + (alpha > 0f && alpha < 1f ? "  " + Math.round(alpha * 100) + "%" : ""));
+            name.setForeground(alpha > 0f ? ONLINE : Theme.palette().textDim());
+            JButton up = PaneKit.tool("keyboard_arrow_up", null, "Move up the stack", () -> layers.restack(l, 1));
+            JButton down = PaneKit.tool("keyboard_arrow_down", null, "Move down the stack", () -> layers.restack(l, -1));
+            up.setEnabled(i < stack.size() - 1);
+            down.setEnabled(i > 0);
+            body.add(PaneKit.stretch(eye, new JComponent[] {name}, up, down));
+        }
+        if (stack.size() > 1) {
+            body.add(PaneKit.row(PaneKit.command("Cycle", "sync", layers::cycle)));
+        }
+        return section("Layer Stack", body);
+    }
 }

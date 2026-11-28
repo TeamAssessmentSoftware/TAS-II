@@ -154,6 +154,44 @@ public final class MapLayers {
         fire();
     }
 
+    /** The imagery layers in draw order, bottom first: each draws over the ones before it. */
+    public List<Layer> imageryStack() {
+        return layers.stream().filter(x -> x.imagery).toList();
+    }
+
+    /** Maps ▸ Layer Stack arrows: swaps an imagery layer with the next one up (+1) or down (-1) the stack. */
+    public void restack(Layer l, int delta) {
+        List<Layer> stack = new java.util.ArrayList<>(imageryStack());
+        int i = stack.indexOf(l);
+        int j = i + Integer.signum(delta);
+        if (i < 0 || j < 0 || j >= stack.size()) {
+            return;
+        }
+        java.util.Collections.swap(stack, i, j);
+        reorder(stack);
+    }
+
+    /** Maps ▸ Layer Stack ▸ Cycle: the top imagery layer goes to the bottom, so the next one shows on top. */
+    public void cycle() {
+        List<Layer> stack = new java.util.ArrayList<>(imageryStack());
+        if (stack.size() > 1) {
+            stack.add(0, stack.remove(stack.size() - 1));
+            reorder(stack);
+        }
+    }
+
+    // puts the imagery layers in this order, leaving 3D layers where they are
+    private void reorder(List<Layer> stack) {
+        java.util.Iterator<Layer> next = stack.iterator();
+        for (int k = 0; k < layers.size(); k++) {
+            if (layers.get(k).imagery) {
+                layers.set(k, next.next());
+            }
+        }
+        engine.orderImagery(stack.stream().map(x -> x.id).toList());
+        fire();
+    }
+
     public float opacity(Layer l, GlobePane g) {
         return l.opacity.getOrDefault(g.view().id(), 1f);
     }

@@ -47,7 +47,7 @@ final class Atmosphere {
             double x = c[0] + rad * (Math.cos(t) * u[0] + Math.sin(t) * v[0]);
             double y = c[1] + rad * (Math.cos(t) * u[1] + Math.sin(t) * v[1]);
             double z = c[2] + rad * (Math.cos(t) * u[2] + Math.sin(t) * v[2]);
-            Optional<Point2D.Double> p = cam.project(x, y, z);
+            Optional<Point2D.Double> p = cam.projectThroughEarth(x, y, z);
             if (p.isEmpty()) {
                 drawing = false;
                 continue;

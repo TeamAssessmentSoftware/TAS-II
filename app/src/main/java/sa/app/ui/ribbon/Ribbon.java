@@ -77,9 +77,35 @@ public final class Ribbon extends JPanel {
             row.setBorder(BorderFactory.createEmptyBorder(3, 6, 3, 6));
             rows.put(name, row);
             JScrollPane scroll = new JScrollPane(row, ScrollPaneConstants.VERTICAL_SCROLLBAR_NEVER,
-                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED);
+                ScrollPaneConstants.HORIZONTAL_SCROLLBAR_AS_NEEDED) {
+                // room for the scrollbar under the buttons while it shows, so it never covers their names
+                @Override
+                public Dimension getPreferredSize() {
+                    javax.swing.JScrollBar b = getHorizontalScrollBar();
+                    return new Dimension(super.getPreferredSize().width,
+                        row.getPreferredSize().height + (b.isVisible() ? b.getPreferredSize().height : 0));
+                }
+            };
             scroll.setBorder(null);
-            scroll.getHorizontalScrollBar().setPreferredSize(new Dimension(0, 6));
+            // a bar thick enough to grab, with a thumb that stands out and brightens under the pointer
+            javax.swing.JScrollBar bar = scroll.getHorizontalScrollBar();
+            bar.setPreferredSize(new Dimension(0, 12));
+            bar.putClientProperty("FlatLaf.style", "width: 12; thumbArc: 999; thumbInsets: 2,2,2,2;"
+                + " thumb: #8a8a8a; hoverThumbColor: #b0b0b0; pressedThumbColor: #d0d0d0; track: #262626");
+            // the wheel moves the ribbon about one button per notch instead of a few pixels
+            bar.setUnitIncrement(30);
+            // the bar comes and goes with the window's width; the ribbon grows and shrinks with it
+            bar.addComponentListener(new java.awt.event.ComponentAdapter() {
+                @Override
+                public void componentShown(java.awt.event.ComponentEvent e) {
+                    javax.swing.SwingUtilities.invokeLater(Ribbon.this::revalidate);
+                }
+
+                @Override
+                public void componentHidden(java.awt.event.ComponentEvent e) {
+                    javax.swing.SwingUtilities.invokeLater(Ribbon.this::revalidate);
+                }
+            });
             scroll.getViewport().setBackground(Theme.palette().chrome());
             cards.add(scroll, name);
             if (selected == null) {

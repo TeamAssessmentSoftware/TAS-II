@@ -240,6 +240,7 @@ public final class GlobePane extends JComponent {
             } finally {
                 view.endPaint();
             }
+            Atmosphere.draw(g, f.camera());
             drawShapes(g, f.camera());
             drawItems(g, f.camera());
             if (Widgets.on(Widgets.Widget.MAP_SCALE)) {

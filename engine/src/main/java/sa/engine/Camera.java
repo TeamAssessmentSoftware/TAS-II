@@ -112,6 +112,23 @@ public final class Camera {
         return Optional.of(new Point2D.Double((sx + 1) / 2 * width, (1 - sy) / 2 * height));
     }
 
+    /**
+     * Screen position of an ECEF point in front of the camera, even where the Earth hides it: for what is drawn
+     * along the horizon itself, such as the atmosphere's glow, whose points graze the ground.
+     */
+    public Optional<Point2D.Double> projectThroughEarth(double x, double y, double z) {
+        double rx = x - eye.x;
+        double ry = y - eye.y;
+        double rz = z - eye.z;
+        double depth = rx * dir.x + ry * dir.y + rz * dir.z;
+        if (depth <= near) {
+            return Optional.empty();
+        }
+        double sx = (rx * right.x + ry * right.y + rz * right.z) / (depth * tanHalfX);
+        double sy = (rx * up.x + ry * up.y + rz * up.z) / (depth * tanHalfY);
+        return Optional.of(new Point2D.Double((sx + 1) / 2 * width, (1 - sy) / 2 * height));
+    }
+
     public Optional<Point2D.Double> project(GeoPoint p) {
         double[] v = Ecef.fromGeodetic(p.latitude(), p.longitude(), p.hasHeight() ? p.heightHae() : 0);
         return project(v[0], v[1], v[2]);
