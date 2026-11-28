@@ -36,42 +36,9 @@ tasks.withType<Test>().configureEach {
     systemProperty("sa.native.dir", nativeDir.asFile.absolutePath)
 }
 
-// Builds the Linux .deb (./gradlew :app:packageDeb) that installs TAS II to /opt/tas-ii with its own
-// Java runtime, the native shim and a menu entry; the shim sits beside the jars, found through sa.native.dir
-val jpackageInput = layout.buildDirectory.dir("jpackage/input")
-val stageJpackage by tasks.registering(Sync::class) {
+// Builds every Linux package (./gradlew :app:packageLinux): .deb, .rpm, pacman, AppImage and .tar.gz
+// into app/build/package. Needs the portable shim from native/build-portable.sh; see packaging/linux/build.sh
+tasks.register<Exec>("packageLinux") {
     dependsOn(tasks.named("installDist"))
-    from(layout.buildDirectory.dir("install/app/lib"))
-    from(nativeDir) { include("*sa_cesium*") }
-    into(jpackageInput)
-}
-
-val packageDeb by tasks.registering(Exec::class) {
-    dependsOn(stageJpackage)
-    val out = layout.buildDirectory.dir("package").get().asFile
-    val jdk = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(25) }
-        .get().metadata.installationPath.asFile
-    val appVersion = project.version.toString()
-    doFirst {
-        if (!nativeDir.asFile.resolve(System.mapLibraryName("sa_cesium")).isFile) {
-            throw GradleException("build the native shim first: native/build.sh")
-        }
-        out.deleteRecursively()
-        out.mkdirs()
-    }
-    commandLine(
-        jdk.resolve("bin/jpackage").absolutePath, "--type", "deb", "--dest", out.absolutePath,
-        "--name", "tas-ii", "--app-version", appVersion,
-        "--vendor", "Team Assessment Software", "--description", "TAK client",
-        "--input", jpackageInput.get().asFile.absolutePath,
-        "--main-jar", "app-$appVersion.jar", "--main-class", "sa.app.Main",
-        "--java-options", "--enable-native-access=ALL-UNNAMED",
-        "--java-options", "--sun-misc-unsafe-memory-access=allow",
-        "--java-options", "-Dsa.native.dir=\$APPDIR",
-        "--icon", rootProject.file("packaging/linux/tas-ii.png").absolutePath,
-        // tas-ii.desktop here replaces jpackage's own, which would name the menu entry "tas-ii"
-        "--resource-dir", rootProject.file("packaging/linux").absolutePath,
-        "--linux-shortcut", "--linux-menu-group", "Network;Geography;",
-        "--linux-app-category", "net", "--linux-deb-maintainer", "grangedevgroup@gmail.com",
-    )
+    commandLine(rootProject.file("packaging/linux/build.sh").absolutePath)
 }

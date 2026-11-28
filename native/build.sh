@@ -5,6 +5,8 @@ set -euo pipefail
 
 CESIUM_VERSION="v0.66.0"
 HERE="$(cd "$(dirname "$0")" && pwd)"
+# build-portable.sh points this elsewhere so the container build never mixes with the host one
+BUILD="${SA_NATIVE_BUILD:-$HERE/build}"
 DEPS="${TAS2_DEPS:-$HOME/.cache/tas2-deps}"
 SRC="$DEPS/src/cesium-native-$CESIUM_VERSION"
 PREFIX="$DEPS/cesium-native-${CESIUM_VERSION#v}"
@@ -29,10 +31,10 @@ TOOLCHAIN="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' "$CACHE")"
 INSTALLED="$(sed -n 's/^VCPKG_INSTALLED_DIR:PATH=//p' "$CACHE")"
 TRIPLET="$(sed -n 's/^VCPKG_TARGET_TRIPLET:STRING=//p' "$CACHE")"
 
-cmake -S "$HERE" -B "$HERE/build/shim" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+cmake -S "$HERE" -B "$BUILD/shim" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DVCPKG_INSTALLED_DIR="$INSTALLED" \
     -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DVCPKG_MANIFEST_MODE=OFF \
-    -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_INSTALL_PREFIX="$HERE/build/out"
-cmake --build "$HERE/build/shim" -j "$JOBS"
-cmake --install "$HERE/build/shim"
-echo "built $(ls "$HERE"/build/out/*sa_cesium*)"
+    -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_INSTALL_PREFIX="$BUILD/out"
+cmake --build "$BUILD/shim" -j "$JOBS"
+cmake --install "$BUILD/shim"
+echo "built $(ls "$BUILD"/out/*sa_cesium*)"

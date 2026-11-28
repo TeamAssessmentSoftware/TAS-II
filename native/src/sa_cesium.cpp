@@ -1,5 +1,7 @@
 // Thin bridge: Cesium Native loads and selects tiles, Java draws them.
 #include "sa_cesium.h"
+#include <filesystem>
+#include <cstdlib>
 
 #include <Cesium3DTilesContent/registerAllTileContentTypes.h>
 #include <Cesium3DTilesSelection/EllipsoidTilesetLoader.h>
@@ -556,6 +558,24 @@ SA_API int32_t sa_last_error(char* buf, int32_t cap) {
     return int32_t(g_lastError.size());
 }
 
+namespace {
+// The CA bundle for HTTPS tile requests: SSL_CERT_FILE if set, else the first distro path that exists
+// (Debian/Ubuntu/Arch, Fedora/RHEL, openSUSE, Alpine). Empty keeps curl's own default.
+std::string systemCaBundle() {
+    if (const char* env = std::getenv("SSL_CERT_FILE"); env && *env && std::filesystem::exists(env)) {
+        return env;
+    }
+    for (const char* path : {"/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+                             "/etc/ssl/ca-bundle.pem", "/etc/pki/ca-trust/extracted/pem/tls-ca-bundle.pem",
+                             "/etc/ssl/cert.pem"}) {
+        if (std::filesystem::exists(path)) {
+            return path;
+        }
+    }
+    return {};
+}
+} // namespace
+
 SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgent, int32_t workerThreads) {
     try {
         static std::once_flag once;
@@ -569,6 +589,8 @@ SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgen
         if (userAgent && *userAgent) {
             curlOptions.userAgent = userAgent;
         }
+        // curl's built-in CA path is whatever the build machine had, so look up this system's bundle
+        curlOptions.certificateFile = systemCaBundle();
         std::shared_ptr<IAssetAccessor> accessor = std::make_shared<CesiumCurl::CurlAssetAccessor>(curlOptions);
         accessor = std::make_shared<GunzipAssetAccessor>(accessor);
         if (cachePath && *cachePath) {

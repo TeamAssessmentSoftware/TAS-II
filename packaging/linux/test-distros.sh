@@ -1,0 +1,61 @@
+#!/usr/bin/env bash
+# Installs each package from app/build/package in a clean container of the distros it targets, with that
+# distro's own package manager, then starts TAS II on Xvfb there and saves a screenshot per distro to
+# app/build/distro-test/<distro>.png. Open the pictures: a package that installs can still fail to draw.
+#   packaging/linux/test-distros.sh [distro ...]     (default: all below)
+set -uo pipefail
+
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
+PKG="$ROOT/app/build/package"
+OUT="$ROOT/app/build/distro-test"
+mkdir -p "$OUT"
+
+# distro name, image, package glob, install command (runs as root in the container)
+declare -A IMAGE GLOB INSTALL
+add() { IMAGE[$1]=$2; GLOB[$1]=$3; INSTALL[$1]=$4; }
+APT='export DEBIAN_FRONTEND=noninteractive; apt-get update -qq && apt-get install -y -qq ./p/PKG xvfb libgl1-mesa-dri x11-utils >/dev/null'
+add ubuntu-22.04 docker.io/library/ubuntu:22.04 '*.deb' "$APT"
+add ubuntu-24.04 docker.io/library/ubuntu:24.04 '*.deb' "$APT"
+add debian-12 docker.io/library/debian:12 '*.deb' "$APT"
+add debian-13 docker.io/library/debian:13 '*.deb' "$APT"
+add fedora-43 registry.fedoraproject.org/fedora:43 '*.rpm' \
+    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb mesa-dri-drivers >/dev/null'
+add rocky-9 docker.io/library/rockylinux:9 '*.rpm' \
+    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb mesa-dri-drivers >/dev/null'
+add alma-8 docker.io/library/almalinux:8 '*.rpm' \
+    'dnf -y -q install ./p/PKG xorg-x11-server-Xvfb mesa-dri-drivers >/dev/null'
+add opensuse-leap-15.6 registry.opensuse.org/opensuse/leap:15.6 '*.rpm' \
+    'zypper -q -n --no-gpg-checks install --allow-unsigned-rpm ./p/PKG xvfb-run Mesa-dri >/dev/null'
+add opensuse-tumbleweed registry.opensuse.org/opensuse/tumbleweed '*.rpm' \
+    'zypper -q -n --no-gpg-checks install --allow-unsigned-rpm ./p/PKG xvfb-run Mesa-dri >/dev/null'
+add arch docker.io/library/archlinux:latest '*.pkg.tar.zst' \
+    'pacman -Syu --noconfirm -q >/dev/null && pacman -U --noconfirm -q ./p/PKG && pacman -S --noconfirm -q xorg-server-xvfb mesa >/dev/null'
+
+distros=("$@")
+[ ${#distros[@]} -gt 0 ] || distros=(ubuntu-22.04 ubuntu-24.04 debian-12 debian-13 fedora-43 rocky-9 alma-8 \
+    opensuse-leap-15.6 opensuse-tumbleweed arch)
+
+status=0
+for d in "${distros[@]}"; do
+    pkg=$(cd "$PKG" && ls ${GLOB[$d]} 2>/dev/null | head -1)
+    [ -n "$pkg" ] || { echo "$d: no ${GLOB[$d]} in $PKG"; status=1; continue; }
+    install=${INSTALL[$d]//PKG/$pkg}
+    rm -f "$OUT/$d.png" "$OUT/$d.log"
+    podman run --rm -v "$PKG:/p:ro,Z" -v "$OUT:/out:Z" "${IMAGE[$d]}" bash -c "
+        set -e
+        $install
+        test -x /usr/bin/tas-ii && test -f /usr/share/applications/tas-ii.desktop
+        (Xvfb :9 -screen 0 1600x900x24 -nolisten tcp >/dev/null 2>&1 &)
+        sleep 2
+        DISPLAY=:9 JAVA_TOOL_OPTIONS=-Dsa.data=/tmp/tasdata timeout 240 tas-ii --shot /out/$d.png \
+            --size 1600x900 --globes 2 --open maps --at '38.9 -77.03 30000' --wait 15
+    " > "$OUT/$d.log" 2>&1
+    rc=$?
+    if [ $rc -eq 0 ] && [ -s "$OUT/$d.png" ]; then
+        echo "$d: installed and drew $OUT/$d.png"
+    else
+        echo "$d: FAILED (exit $rc), see $OUT/$d.log"
+        status=1
+    fi
+done
+exit $status
