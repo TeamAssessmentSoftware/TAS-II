@@ -125,17 +125,15 @@ public final class SettingsPane {
         return form(new String[] {"Callsign", "Team", "Role", ""}, callsign, team, role, PaneKit.row(save, saved));
     }
 
+    // TAKX's look is the only theme; this page holds the coordinate display, which the status bar also sets
     private static JComponent displayPreferences(AppContext app) {
         Settings s = app.settings;
-        JComboBox<String> theme = new JComboBox<>(new String[] {Palette.TAKX.name(), Palette.TAS_BLUE.name()});
-        theme.setSelectedItem(s.get(Settings.THEME, Palette.TAKX.name()));
-        JLabel saved = new JLabel(" ");
-        JButton save = new JButton("Save");
-        save.addActionListener(e -> {
-            s.set(Settings.THEME, (String) theme.getSelectedItem());
-            saved.setText("Saved. The theme applies at the next start.");
-        });
-        return form(new String[] {"Theme", ""}, theme, PaneKit.row(save, saved));
+        JComboBox<String> format = new JComboBox<>(java.util.Arrays.stream(sa.core.coord.CoordFormat.values())
+            .map(sa.core.coord.CoordFormat::label).toArray(String[]::new));
+        format.setSelectedItem(sa.core.coord.CoordFormat.valueOf(s.get(Settings.COORD_FORMAT, "MGRS")).label());
+        format.addActionListener(e -> s.set(Settings.COORD_FORMAT,
+            sa.core.coord.CoordFormat.values()[format.getSelectedIndex()].name()));
+        return form(new String[] {"Coordinate display"}, format);
     }
 
     private static JComponent networkPreferences(AppContext app) {

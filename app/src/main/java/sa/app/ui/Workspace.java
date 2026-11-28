@@ -172,7 +172,7 @@ public final class Workspace extends JPanel {
             JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 2, 0));
             right.setOpaque(false);
             JLabel close = new JLabel(Icons.get("close", 13, p.onAccent()));
-            close.setToolTipText("Close this globe");
+            close.setToolTipText("Close this workspace");
             close.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
             close.addMouseListener(new MouseAdapter() {
                 @Override
@@ -196,7 +196,7 @@ public final class Workspace extends JPanel {
 
         void setNumber(int n) {
             number = n;
-            title.setText(n == 1 ? "Primary Globe" : "Globe: " + n);
+            title.setText("Workspace " + n);
             closeLabel.setVisible(n > 1);
         }
 

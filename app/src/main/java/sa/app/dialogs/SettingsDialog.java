@@ -34,8 +34,6 @@ public final class SettingsDialog {
         team.setSelectedItem(s.get(Settings.TEAM, "Cyan"));
         JComboBox<String> role = new JComboBox<>(Self.ROLES.toArray(String[]::new));
         role.setSelectedItem(s.get(Settings.ROLE, "Team Member"));
-        JComboBox<String> theme = new JComboBox<>(new String[] {Palette.TAKX.name(), Palette.TAS_BLUE.name()});
-        theme.setSelectedItem(s.get(Settings.THEME, Palette.TAKX.name()));
         JPasswordField google = new JPasswordField(s.get(Settings.GOOGLE_KEY, ""), 24);
         JPasswordField bing = new JPasswordField(s.get(Settings.BING_KEY, ""), 24);
         JPasswordField ion = new JPasswordField(s.get(Settings.ION_TOKEN, ""), 24);
@@ -48,8 +46,6 @@ public final class SettingsDialog {
         r = row(f, r, "Team", team);
         r = row(f, r, "Role", role);
         r = heading(f, r, "Appearance");
-        r = row(f, r, "Theme", theme);
-        r = row(f, r, "", PaneKit.hint("A new theme applies at the next start."));
         r = heading(f, r, "Map service keys");
         r = row(f, r, "Google Maps Platform", google);
         r = row(f, r, "Bing Maps", bing);
@@ -65,7 +61,6 @@ public final class SettingsDialog {
             s.set(Settings.CALLSIGN, cs);
             s.set(Settings.TEAM, (String) team.getSelectedItem());
             s.set(Settings.ROLE, (String) role.getSelectedItem());
-            s.set(Settings.THEME, (String) theme.getSelectedItem());
             s.set(Settings.GOOGLE_KEY, new String(google.getPassword()).trim());
             s.set(Settings.BING_KEY, new String(bing.getPassword()).trim());
             s.set(Settings.ION_TOKEN, new String(ion.getPassword()).trim());

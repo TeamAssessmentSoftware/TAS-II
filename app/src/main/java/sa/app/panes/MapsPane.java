@@ -36,7 +36,7 @@ import sa.app.ui.Theme;
 
 /**
  * Maps, as TAKX's Layer View Manager: a toolbar, a layer filter, and sections for favourites,
- * imagery, elevation, models, extra tools and map widgets. Boxes act on the focused globe.
+ * imagery, elevation, models, extra tools and map widgets. Boxes act on the focused workspace.
  */
 public final class MapsPane {
 
@@ -68,7 +68,7 @@ public final class MapsPane {
             }
         });
         JButton goTo = PaneKit.tool("travel_explore", "Go To", "Fly to the selected layer", null);
-        JButton props = PaneKit.tool("settings", "Properties", "Opacity of the selected layer on the focused globe",
+        JButton props = PaneKit.tool("settings", "Properties", "Opacity of the selected layer in the focused workspace",
             () -> Optional.ofNullable(selected[0]).flatMap(layers::layer).ifPresent(l -> opacity(app, l, delete)));
         JButton clear = new JButton("Clear");
         clear.addActionListener(e -> filter.setText(""));

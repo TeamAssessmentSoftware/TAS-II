@@ -28,7 +28,11 @@ class MapCatalogTest {
                 assertThat(MapCatalog.tileset(e.id(), s)).isNotNull();
             }
         }
-        assertThat(MapCatalog.ENTRIES.size()).isGreaterThan(1000);
+        // TAKX's public maps plus the keyed ones the owner asked for; nothing else from the old TAS list
+        assertThat(MapCatalog.ENTRIES).extracting(MapCatalog.Entry::name).contains("USGS NAIP Plus", "USGS Imagery",
+            "USGS Topo", "OpenStreetMap", "Google Satellite", "Bing Aerial");
+        assertThat(MapCatalog.ENTRIES).noneMatch(MapCatalog.Entry::regional);
+        assertThat(MapCatalog.ENTRIES).extracting(MapCatalog.Entry::name).noneMatch(n -> n.contains("Esri"));
     }
 
     @Test

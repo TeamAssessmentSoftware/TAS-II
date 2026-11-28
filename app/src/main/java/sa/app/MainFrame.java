@@ -85,8 +85,10 @@ public final class MainFrame extends JFrame {
         this.app = app;
         setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
         setMinimumSize(new Dimension(900, 560));
-        setIconImages(List.of(
-            ((com.formdev.flatlaf.extras.FlatSVGIcon) Icons.get("public", 64, Theme.palette().accent())).getImage()));
+        // the TAS eagle, the one thing TAS II carries over from TAS; desktops pick the size they need
+        setIconImages(List.of(16, 32, 48, 64, 128, 256).stream()
+            .map(n -> new javax.swing.ImageIcon(MainFrame.class.getResource("logo/logo-" + n + ".png")).getImage())
+            .toList());
 
         status = new StatusBar(CoordFormat.valueOf(app.settings.get(Settings.COORD_FORMAT, "MGRS")), f -> {
             app.settings.set(Settings.COORD_FORMAT, f.name());
@@ -179,7 +181,7 @@ public final class MainFrame extends JFrame {
         ribbon.tab("Home")
             .split("navlock", "Navigation Lock", "explore_off", "Lock the globe to prevent inadvertent navigation",
                 this::toggleNavLock, this::navLockMenu)
-            .button("newglobe", "New Globe", "travel_explore", "Create a new secondary globe", app.workspace::addGlobe)
+            .button("newglobe", "New Workspace", "travel_explore", "Open Workspace 2 beside Workspace 1", app.workspace::addGlobe)
             .separator()
             .toggle("overlays", "Overlays", "layers", "View a list of the items on the globe",
                 on -> app.docks.setOpen("overlays", on))
@@ -320,7 +322,7 @@ public final class MainFrame extends JFrame {
             .button("dp2", "DP2", "my_location", LATER, () -> { })
             .button("dp3", "DP3", "my_location", LATER, () -> { })
             .button("placereds", "Place Reds", "diamond", "Each click places a hostile point; Esc to stop", this::placeReds)
-            .button("localdp", "Local DP", "public", "Type a position to point at on your globe only", this::localPointer);
+            .button("localdp", "Local DP", "public", "Type a position to point at in your own workspaces only", this::localPointer);
 
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image", "kmlimport", "kmlexport",
@@ -418,7 +420,7 @@ public final class MainFrame extends JFrame {
             case "keepinview", "centeron" -> {
                 following.put(g, item.uid());
                 app.notify("Following " + item.title() + " on " + (app.workspace.globes().indexOf(g) == 0
-                    ? "Primary Globe" : "Globe: 2"));
+                    ? "Workspace 1" : "Workspace 2"));
             }
             case "goto" -> g.controller().flyTo(new CameraState(item.position().latitude(), item.position().longitude(),
                 Math.min(g.controller().state().height(), 64_000), 0, -90, g.controller().state().fovY()), 1000);
@@ -566,7 +568,7 @@ public final class MainFrame extends JFrame {
         m.add(clear);
         m.addSeparator();
         JMenu shot = new JMenu("Screen Shot");
-        JMenuItem globeShot = new JMenuItem("Focused globe");
+        JMenuItem globeShot = new JMenuItem("Focused workspace");
         globeShot.addActionListener(e -> screenShot());
         shot.add(globeShot);
         m.add(shot);

@@ -28,7 +28,7 @@ import sa.engine.GlobeEngine;
 /**
  * Starts the app. Options for testing and screenshots:
  * --shot FILE (save the window as PNG and quit), --size WxH, --open pane,pane, --globes 2,
- * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off, --theme TAKX|"TAS Blue",
+ * --tab NAME, --at "lat lon height", --location "lat lon", --mesh on|off,
  * --layers id,id (catalogue ids), --drop "lat lon" (a hostile point).
  */
 public final class Main {
@@ -41,7 +41,7 @@ public final class Main {
     public static void main(String[] argv) {
         Map<String, String> args = parse(argv);
         Settings settings = Settings.load();
-        Theme.install(Palette.byName(args.getOrDefault("theme", settings.get(Settings.THEME, "TAKX"))));
+        Theme.install(Palette.TAKX);
 
         GlobeEngine engine = null;
         String failure = null;
@@ -111,9 +111,14 @@ public final class Main {
             : !shot && settings.getBool(Settings.MESH_ENABLED, true);
         comms.setMeshEnabled(mesh);
 
-        String[] size = args.getOrDefault("size", "1600x900").split("x");
-        frame.setSize(Integer.parseInt(size[0]), Integer.parseInt(size[1]));
-        frame.setLocationRelativeTo(null);
+        if (args.containsKey("size")) {
+            // shot mode and tests ask for an exact size; there is no window manager to fight over it
+            String[] size = args.get("size").split("x");
+            frame.setSize(Integer.parseInt(size[0]), Integer.parseInt(size[1]));
+            frame.setLocationRelativeTo(null);
+        } else {
+            sa.app.ui.WindowPlacement.apply(frame, settings);
+        }
         frame.setVisible(true);
         if (shot) {
             capture(frame, Path.of(args.get("shot")), Integer.parseInt(args.getOrDefault("wait", "8")));

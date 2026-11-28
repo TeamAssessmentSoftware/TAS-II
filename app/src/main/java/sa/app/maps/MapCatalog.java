@@ -19,10 +19,10 @@ import sa.engine.ImagerySource;
 import sa.engine.TilesetSource;
 
 /**
- * Every map the Maps pane offers. Imagery comes from catalog.json (built by
- * tools/maps/import_tas_catalog.py from the maps TAS offers, plus the regional OpenStreetMap Editor
- * Layer Index) and TAKX's own public default, USGS NAIP Plus. Terrain and 3D entries are listed
- * here. Keyed maps appear once their provider's key is set under Settings ▸ Tool Preferences.
+ * Every map the Maps pane offers: TAKX's public default USGS NAIP Plus, the USGS and OpenStreetMap
+ * imagery and the keyed Google and Bing maps in catalog.json, and the terrain and 3D entries listed
+ * here. Keyed maps appear once their provider's key is set under Settings ▸ Tool Preferences; any
+ * other server is added with Maps ▸ Connect to Imagery Server, as in TAKX.
  */
 public final class MapCatalog {
 
