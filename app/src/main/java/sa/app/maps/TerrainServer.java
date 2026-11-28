@@ -82,7 +82,8 @@ public final class TerrainServer implements AutoCloseable {
             if (Double.isNaN(h)) {
                 missing[0] = true;
             }
-            return h;
+            // The data includes the sea floor, so water is held at sea level.
+            return Math.max(0, h);
         });
         send(x, 200, "application/vnd.quantized-mesh", mesh, missing[0] ? "no-store" : "max-age=2592000");
     }

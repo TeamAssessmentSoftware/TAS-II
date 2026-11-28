@@ -121,7 +121,12 @@ public final class CitySearchPane {
         top.add(PaneKit.row(new JLabel("For"), query, search));
         top.add(PaneKit.row(goButton, clear));
         top.add(PaneKit.row(status));
-        return PaneKit.pane(top, new JScrollPane(table));
+        JPanel body = new JPanel(new java.awt.BorderLayout());
+        body.setOpaque(false);
+        body.add(new JScrollPane(table), java.awt.BorderLayout.CENTER);
+        // Nominatim's usage policy asks for this credit wherever its results are shown.
+        body.add(PaneKit.hint("Search by Nominatim. Data © OpenStreetMap contributors, ODbL."), java.awt.BorderLayout.SOUTH);
+        return PaneKit.pane(top, body);
     }
 
     // Queries Nominatim for up to 20 places.

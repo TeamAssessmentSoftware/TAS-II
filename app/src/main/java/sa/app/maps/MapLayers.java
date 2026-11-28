@@ -19,13 +19,15 @@ public final class MapLayers {
     public static final class Layer {
         final String key;
         final String name;
+        final String credit;
         final LayerId id;
         final boolean imagery;
         final Map<Integer, Float> opacity = new LinkedHashMap<>();
 
-        Layer(String key, String name, LayerId id, boolean imagery) {
+        Layer(String key, String name, String credit, LayerId id, boolean imagery) {
             this.key = key;
             this.name = name;
+            this.credit = credit;
             this.id = id;
             this.imagery = imagery;
         }
@@ -46,6 +48,8 @@ public final class MapLayers {
     private final GlobeEngine engine;
     private final Settings settings;
     private static final String SURFACE_KEY = "map.surface";
+    // Short credit for the elevation data behind 3D terrain and the Elev readout.
+    static final String ELEVATION_CREDIT = "Elevation: USGS, NOAA, Copernicus EU-DEM and others";
     private final List<Layer> layers = new ArrayList<>();
     private final List<GlobePane> globes = new ArrayList<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
@@ -103,8 +107,8 @@ public final class MapLayers {
             return false;
         }
         switch (e.kind()) {
-            case IMAGERY -> add(id, e.name(), engine.addImagery(MapCatalog.imagery(id, settings)), true);
-            case MODELS -> add(id, e.name(), engine.addTileset(MapCatalog.tileset(id, settings)), false);
+            case IMAGERY -> add(id, e.name(), creditOf(e), engine.addImagery(MapCatalog.imagery(id, settings)), true);
+            case MODELS -> add(id, e.name(), creditOf(e), engine.addTileset(MapCatalog.tileset(id, settings)), false);
             case SURFACE -> setSurface(id);
         }
         return true;
@@ -112,18 +116,47 @@ public final class MapLayers {
 
     public void addCustom(ImagerySource src) {
         if (engine != null) {
-            add("custom:" + src.name() + ":" + System.nanoTime(), src.name(), engine.addImagery(src), true);
+            add("custom:" + src.name() + ":" + System.nanoTime(), src.name(), src.name(), engine.addImagery(src), true);
         }
     }
 
     public void addCustomTileset(TilesetSource src) {
         if (engine != null) {
-            add("custom3d:" + src.name() + ":" + System.nanoTime(), src.name(), engine.addTileset(src), false);
+            add("custom3d:" + src.name() + ":" + System.nanoTime(), src.name(), src.name(), engine.addTileset(src),
+                false);
         }
     }
 
-    private void add(String key, String name, LayerId id, boolean imagery) {
-        Layer l = new Layer(key, name, id, imagery);
+    // A catalogue entry's credit text, or its name when the catalogue has none.
+    private static String creditOf(MapCatalog.Entry e) {
+        String credit = e.spec().has("credit") ? e.spec().get("credit").getAsString().strip() : "";
+        return credit.isEmpty() ? e.name() : credit;
+    }
+
+    /** Credits for the maps a globe shows, top layer first. */
+    public String credits(GlobePane g) {
+        java.util.LinkedHashSet<String> out = new java.util.LinkedHashSet<>();
+        List<Layer> stack = new ArrayList<>(imageryStack());
+        java.util.Collections.reverse(stack);
+        for (Layer l : stack) {
+            if (opacity(l, g) > 0) {
+                out.add(l.credit);
+            }
+        }
+        for (Layer l : layers) {
+            if (!l.imagery && opacity(l, g) > 0) {
+                out.add(l.credit);
+            }
+        }
+        if (!"ellipsoid".equals(surface) && !"terrain".equals(surface)) {
+            out.add(creditOf(MapCatalog.entry(surface)));
+        }
+        out.add(ELEVATION_CREDIT);
+        return String.join(" · ", out);
+    }
+
+    private void add(String key, String name, String credit, LayerId id, boolean imagery) {
+        Layer l = new Layer(key, name, credit, id, imagery);
         layers.add(l);
         for (GlobePane g : globes) {
             l.opacity.put(g.view().id(), 1f);
@@ -248,6 +281,9 @@ public final class MapLayers {
     }
 
     private void fire() {
+        for (GlobePane g : globes) {
+            g.setCredits(credits(g));
+        }
         listeners.forEach(Runnable::run);
     }
 }

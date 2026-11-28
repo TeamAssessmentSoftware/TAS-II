@@ -104,6 +104,10 @@ public final class GlobePane extends JComponent {
     private record Hit(Rectangle box, String uid) {
     }
 
+    // Map credits for the layers this globe shows, and where they were last drawn for the tooltip.
+    private String credits = "";
+    private Rectangle creditsBox;
+
     public GlobePane(GlobeView view, String failure, MapItemStore store, Self self, Drawings drawings) {
         this.view = view;
         this.failure = failure;
@@ -114,6 +118,7 @@ public final class GlobePane extends JComponent {
         setOpaque(true);
         setFocusable(true);
         setPreferredSize(new Dimension(640, 480));
+        javax.swing.ToolTipManager.sharedInstance().registerComponent(this);
         setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
         if (view != null) {
             view.addFrameListener(f -> {
@@ -252,9 +257,11 @@ public final class GlobePane extends JComponent {
         if (view != null) {
             drawNav(g);
         }
+        int creditsAbove = getHeight() - 4;
         if (Widgets.on(Widgets.Widget.POSITION_OVERLAY)) {
-            drawPositionOverlay(g);
+            creditsAbove = drawPositionOverlay(g);
         }
+        drawCredits(g, creditsAbove);
         if (banner != null) {
             drawBanner(g, banner);
         }
@@ -610,7 +617,48 @@ public final class GlobePane extends JComponent {
     }
 
     // Own position box, or the NO GPS prompt.
-    private void drawPositionOverlay(Graphics2D g) {
+    /** Sets the map credits drawn in the bottom right corner. */
+    public void setCredits(String text) {
+        credits = text == null ? "" : text;
+        repaint();
+    }
+
+    @Override
+    public String getToolTipText(MouseEvent e) {
+        Rectangle r = creditsBox;
+        return r != null && r.contains(e.getPoint()) ? credits : null;
+    }
+
+    // Draws the credits right-aligned above the given height, cut to half the globe's width.
+    private void drawCredits(Graphics2D g, int above) {
+        creditsBox = null;
+        if (credits.isEmpty()) {
+            return;
+        }
+        g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+        FontMetrics fm = g.getFontMetrics();
+        String text = credits;
+        int max = Math.max(160, getWidth() / 2);
+        if (fm.stringWidth(text) > max) {
+            int end = text.length();
+            while (end > 1 && fm.stringWidth(text.substring(0, end) + "…") > max) {
+                end--;
+            }
+            text = text.substring(0, end).strip() + "…";
+        }
+        int w = fm.stringWidth(text);
+        int h = fm.getHeight() + 2;
+        int x = getWidth() - w - 16;
+        int y = above - h - 4;
+        g.setColor(new Color(0, 0, 0, 140));
+        g.fillRoundRect(x - 6, y, w + 12, h, 10, 10);
+        g.setColor(new Color(225, 225, 225));
+        g.drawString(text, x, y + 1 + fm.getAscent());
+        creditsBox = new Rectangle(x - 6, y, w + 12, h);
+    }
+
+    // Returns the top of the box so the credits can sit above it.
+    private int drawPositionOverlay(Graphics2D g) {
         Palette p = Theme.palette();
         List<String> lines = new ArrayList<>();
         List<Color> colors = new ArrayList<>();
@@ -653,6 +701,7 @@ public final class GlobePane extends JComponent {
             g.drawString(lines.get(i), x, ty);
             ty += lineH;
         }
+        return y;
     }
 
     // Elevation text, or an ellipsis while the tile loads.

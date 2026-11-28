@@ -114,8 +114,9 @@ public final class MainFrame extends JFrame {
                     if (!app.layers.hasTerrain()) {
                         return Double.NaN;
                     }
+                    // Matches the terrain mesh, which holds water at sea level.
                     return app.elevation.at(sa.core.geo.GeoPoint.of(lat, lon), 10)
-                        instanceof sa.app.maps.Elevation.Reading.Metres m ? m.value() : Double.NaN;
+                        instanceof sa.app.maps.Elevation.Reading.Metres m ? Math.max(0, m.value()) : Double.NaN;
                 });
             }
         });
