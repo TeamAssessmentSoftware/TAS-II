@@ -182,10 +182,8 @@ public final class SettingsPane {
         fields[fields.length - 2] = PaneKit.hint("Keys are kept in " + s.keysWhere() + ".");
         labels[labels.length - 1] = "";
         fields[fields.length - 1] = PaneKit.row(save, saved);
-        JComponent form = form(labels, fields);
-        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(form);
-        scroll.setBorder(null);
-        return scroll;
+        // scrolls up and down only, so the hints wrap to the pane's width
+        return new PaneKit.Stack().add(form(labels, fields)).scroller();
     }
 
     private static JComponent later() {
