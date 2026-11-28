@@ -89,6 +89,7 @@ public final class GlobePane extends JComponent {
 
     // one-shot pick or a drawing in progress
     private Consumer<GeoPoint> pick;
+    private sa.app.maps.Elevation elevation;
     // set while a tool waits for an item to be clicked, such as Bloodhound's target
     private Consumer<MapItem> pickItem;
     private String banner;
@@ -525,7 +526,7 @@ public final class GlobePane extends JComponent {
         double pow = Math.pow(10, Math.floor(Math.log10(target)));
         double nice = pow * (target / pow >= 5 ? 5 : target / pow >= 2 ? 2 : 1);
         int px = (int) (nice / mpp);
-        int x = 50;
+        int x = 12;
         int y = getHeight() - 30;
         g.setColor(Color.WHITE);
         g.setStroke(new BasicStroke(1.5f));
@@ -534,7 +535,16 @@ public final class GlobePane extends JComponent {
         g.drawLine(x + px, y - 6, x + px, y);
         g.setFont(getFont().deriveFont(12f));
         String text = nice >= 1000 ? fmt(nice / 1000) + " Km" : fmt(nice) + " m";
-        g.drawString(text, x + px / 2 - g.getFontMetrics().stringWidth(text) / 2, y - 4);
+        FontMetrics fm = g.getFontMetrics();
+        int tw = fm.stringWidth(text);
+        int tx = x + px / 2 - tw / 2;
+        int ty = y - 6;
+        // the distance sits on a half-transparent black oval so it reads over any imagery
+        int pillH = fm.getAscent() + fm.getDescent() + 2;
+        g.setColor(new Color(0, 0, 0, 128));
+        g.fillRoundRect(tx - 9, ty - fm.getAscent() - 1, tw + 18, pillH, pillH, pillH);
+        g.setColor(Color.WHITE);
+        g.drawString(text, tx, ty);
     }
 
     // bottom left: eye altitude, the position under the pointer and its elevation
@@ -545,15 +555,20 @@ public final class GlobePane extends JComponent {
         CameraState s = view.camera();
         StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "Eye Alt %,d m", Math.round(s.height())));
         if (pointer.isPresent()) {
-            sb.append("  ").append(format.format(pointer.get()).replace(" ", "")).append("  Elev N/A");
+            sb.append("  ").append(format.format(pointer.get()).replace(" ", "")).append("  Elev ")
+                .append(elevationText(pointer.get(), s.height()));
         } else {
             sb.append("  Off Globe");
         }
-        g.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 13));
-        g.setColor(new Color(0, 0, 0, 150));
-        g.drawString(sb.toString(), 7, getHeight() - 7);
+        // white with a thin pure black outline, readable over snow and sea alike
+        Font font = new Font(Font.MONOSPACED, Font.PLAIN, 13);
+        java.awt.Shape outline = font.createGlyphVector(g.getFontRenderContext(), sb.toString())
+            .getOutline(6, getHeight() - 8);
+        g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(Color.BLACK);
+        g.draw(outline);
         g.setColor(Color.WHITE);
-        g.drawString(sb.toString(), 6, getHeight() - 8);
+        g.fill(outline);
     }
 
     // bottom right, as TAKX: NO GPS and how to set a position, or who and where we are
@@ -591,16 +606,33 @@ public final class GlobePane extends JComponent {
         int h = lineH * lines.size() + 8;
         int x = getWidth() - w - 16;
         int y = getHeight() - h - 8;
-        if (me != null) {
-            g.setColor(new Color(10, 20, 30, 190));
-            g.fillRoundRect(x - 8, y, w + 16, h, 8, 8);
-        }
+        // a rounded, fairly transparent black box so the lines read over bright imagery
+        g.setColor(new Color(0, 0, 0, 140));
+        g.fillRoundRect(x - 10, y, w + 20, h, 14, 14);
         int ty = y + 4 + fm.getAscent();
         for (int i = 0; i < lines.size(); i++) {
             g.setColor(colors.get(i));
             g.drawString(lines.get(i), x, ty);
             ty += lineH;
         }
+    }
+
+    // Elev in the readout: metres above sea level from the terrain tiles, an ellipsis while one loads
+    private String elevationText(GeoPoint at, double eyeHeight) {
+        if (elevation == null) {
+            return "N/A";
+        }
+        return switch (elevation.at(at, sa.app.maps.Elevation.zoomFor(eyeHeight))) {
+            case sa.app.maps.Elevation.Reading.Metres m -> String.format(Locale.ROOT, "%,d m MSL", Math.round(m.value()));
+            case sa.app.maps.Elevation.Reading.Loading l -> "...";
+            case sa.app.maps.Elevation.Reading.Unavailable u -> "N/A";
+        };
+    }
+
+    /** The source of the readout's Elev; the globe redraws when a tile it waited for arrives. */
+    public void setElevation(sa.app.maps.Elevation e) {
+        elevation = e;
+        e.addListener(() -> SwingUtilities.invokeLater(this::repaint));
     }
 
     private Rectangle positionOverlayBounds() {

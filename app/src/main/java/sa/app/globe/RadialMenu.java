@@ -109,7 +109,8 @@ final class RadialMenu {
             double start = 90 + step / 2 - i * step - turn;
             Area wedge = new Area(new Arc2D.Double(cx - OUTER, cy - OUTER, 2 * OUTER, 2 * OUTER, start, -step, Arc2D.PIE));
             wedge.subtract(new Area(new Ellipse2D.Double(cx - INNER, cy - INNER, 2 * INNER, 2 * INNER)));
-            g.setColor(i == hover && act.enabled() ? new Color(0x1E3A5F) : new Color(16, 28, 48, 235));
+            // pure black at the menu's own see-through level; the wedge under the pointer lifts to dark grey
+            g.setColor(i == hover && act.enabled() ? new Color(48, 48, 48, 235) : new Color(0, 0, 0, 235));
             g.fill(wedge);
             g.setColor(new Color(255, 255, 255, 40));
             g.setStroke(new BasicStroke(1.5f));

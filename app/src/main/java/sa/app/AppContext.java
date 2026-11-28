@@ -34,6 +34,8 @@ public final class AppContext {
     public final sa.app.model.FileOverlays files = new sa.app.model.FileOverlays();
     // the project file the map's own and imported items live in between runs
     public final ProjectFiles projects;
+    // ground height under the pointer for every globe's readout, from cached terrain tiles
+    public final sa.app.maps.Elevation elevation = new sa.app.maps.Elevation(Product.cacheDir().resolve("elevation"));
     private final List<Note> notes = new ArrayList<>();
     private final List<Runnable> noteListeners = new CopyOnWriteArrayList<>();
 

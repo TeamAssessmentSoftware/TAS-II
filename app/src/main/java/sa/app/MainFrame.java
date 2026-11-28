@@ -109,6 +109,7 @@ public final class MainFrame extends JFrame {
         buildRibbon();
         app.docks.addListener((id, open) -> ribbon.setLit(id, open));
 
+        app.workspace.onGlobe(g -> g.setElevation(app.elevation));
         app.workspace.onGlobe(g -> {
             g.setCoordFormat(status.format());
             g.setRadialHandler(this::radial);
