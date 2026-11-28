@@ -48,6 +48,15 @@ public final class ChatLog {
         listeners.forEach(Runnable::run);
     }
 
+    /** Opens an empty conversation with one user, for New Chat; does nothing if it is already there. */
+    public void open(String uid, String callsign) {
+        if (!conversations.containsKey(uid)) {
+            conversations.put(uid, new ArrayList<>());
+            names.put(uid, callsign);
+            listeners.forEach(Runnable::run);
+        }
+    }
+
     public List<String> conversationIds() {
         return List.copyOf(conversations.keySet());
     }

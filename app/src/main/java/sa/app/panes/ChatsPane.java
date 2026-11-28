@@ -55,6 +55,22 @@ public final class ChatsPane {
         JTextField input = new JTextField();
         input.putClientProperty("JTextField.placeholderText", "Message");
         JButton send = new JButton("Send");
+        // New Chat lists the users we can hear, as TAKX's does, and opens a direct conversation with one
+        JButton newChat = PaneKit.command("New Chat", "person", () -> {
+            java.util.List<sa.app.model.MapItem> users = app.store.all().stream()
+                .filter(i -> i.kind() == sa.app.model.MapItem.Kind.CONTACT).toList();
+            if (users.isEmpty()) {
+                app.notify("No other users heard yet");
+                return;
+            }
+            Object pick = javax.swing.JOptionPane.showInputDialog(list, "Chat with", "New Chat",
+                javax.swing.JOptionPane.PLAIN_MESSAGE, null, users.stream().map(sa.app.model.MapItem::title).toArray(),
+                null);
+            users.stream().filter(u -> u.title().equals(pick)).findFirst().ifPresent(u -> {
+                log.open(u.uid(), u.title());
+                list.setSelectedValue(u.uid(), true);
+            });
+        });
 
         Runnable showMessages = () -> {
             String id = list.getSelectedValue();
@@ -106,6 +122,6 @@ public final class ChatsPane {
         JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, new JScrollPane(list), conversation);
         split.setResizeWeight(0.3);
         split.setBorder(null);
-        return PaneKit.pane(null, split);
+        return PaneKit.pane(PaneKit.toolbar(newChat), split);
     }
 }

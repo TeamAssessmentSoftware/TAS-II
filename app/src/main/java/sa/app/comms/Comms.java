@@ -77,10 +77,14 @@ public final class Comms implements AutoCloseable {
         CotEvent e = sa.core.cot.GeoChat.message(identity(), conversationId, room, text,
             p == null ? 0 : p.latitude(), p == null ? 0 : p.longitude(), Instant.now());
         // All Chat Rooms goes to everyone we know, a direct chat to that one user, as ATAK sends them
-        java.util.List<String> to = sa.core.cot.GeoChat.ALL_CHAT_ROOMS.equals(conversationId)
-            ? contactEndpoints(null) : contactEndpoints(conversationId);
-        publish(e);
-        sendDirect(e, to);
+        if (sa.core.cot.GeoChat.ALL_CHAT_ROOMS.equals(conversationId)) {
+            publish(e);
+            sendDirect(e, contactEndpoints(null));
+        } else {
+            // a direct chat never goes on the shared mesh groups: servers route it by its marti destination
+            servers.values().forEach(s -> s.send(e));
+            sendDirect(e, contactEndpoints(conversationId));
+        }
         sa.core.cot.GeoChat.read(e).ifPresent(m -> SwingUtilities.invokeLater(() -> chat.add(m, self.uid())));
     }
 

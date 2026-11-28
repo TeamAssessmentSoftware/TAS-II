@@ -51,6 +51,11 @@ public final class GeoChat {
         d.add(XmlElement.of("link", ordered("uid", me.uid(), "type", "a-f-G-U-C", "relation", "p-p")));
         d.add(new XmlElement("remarks", ordered("source", "BAO.F.ATAK." + me.uid(), "to", conversationId,
             "time", CotXml.formatTime(now)), List.of(), text));
+        // a TAK Server sends an event with marti destinations to those users only, so a direct chat stays private
+        if (!ALL_CHAT_ROOMS.equals(conversationId)) {
+            d.add(new XmlElement("marti", Map.of(), List.of(XmlElement.of("dest", ordered("callsign", room)),
+                XmlElement.of("dest", ordered("uid", conversationId))), ""));
+        }
         return new CotEvent("GeoChat." + me.uid() + "." + conversationId + "." + messageId, "b-t-f", "h-g-i-g-o",
             now, now, now.plus(Duration.ofDays(1)), lat, lon, CotEvent.UNKNOWN, CotEvent.UNKNOWN,
             CotEvent.UNKNOWN, new XmlElement("detail", Map.of(), d, ""), null, null, null);
