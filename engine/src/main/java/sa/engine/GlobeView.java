@@ -34,6 +34,9 @@ public final class GlobeView implements AutoCloseable {
     private long frames;
     final AtomicInteger painting = new AtomicInteger(-1);
     int tail;
+    // when this view started loading and the request counts then, for the load-time log line
+    long loadingSince;
+    long[] statsAtStart;
     long lastRender;
 
     GlobeView(GlobeEngine engine, int id, CameraState initial) {

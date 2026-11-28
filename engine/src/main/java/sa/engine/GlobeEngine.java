@@ -45,6 +45,8 @@ public final class GlobeEngine implements AutoCloseable {
     // render thread only
     private GlContext context;
     private CesiumNative cesium;
+    // the latest request counts, read on the render thread and handed to OpenGL Info
+    private volatile long[] lastStats;
     private GpuStore store;
     private GlRenderer renderer;
     private Tileset base;
@@ -104,6 +106,29 @@ public final class GlobeEngine implements AutoCloseable {
 
     public String rendererInfo() {
         return rendererInfo;
+    }
+
+    /** Tile requests this session: all, those that reached the network, and their bytes; zeros before start. */
+    public long[] networkStats() {
+        long[] s = lastStats;
+        return s == null ? new long[3] : s.clone();
+    }
+
+    // one line per finished load: how long the view took and what it cost, so changes to loading can be
+    // judged in seconds, requests and bytes
+    private void logLoad(GlobeView v, boolean loading, long[] beforeFrame) {
+        long[] now = cesium.stats();
+        lastStats = now;
+        if (loading && v.statsAtStart == null) {
+            v.loadingSince = System.nanoTime();
+            v.statsAtStart = beforeFrame;
+        } else if (!loading && v.statsAtStart != null) {
+            long[] was = v.statsAtStart;
+            LOG.info("view {} loaded in {} ms: {} requests, {} from the network, {} KB", v.id(),
+                (System.nanoTime() - v.loadingSince) / 1_000_000, now[0] - was[0], now[1] - was[1],
+                (now[2] - was[2]) / 1024);
+            v.statsAtStart = null;
+        }
     }
 
     public void addErrorListener(Consumer<String> l) {
@@ -342,6 +367,8 @@ public final class GlobeEngine implements AutoCloseable {
         List<Tileset> all = new ArrayList<>();
         all.add(base);
         all.addAll(models.values());
+        // counts before this frame asks for anything, so a load that starts now is charged its first requests
+        long[] beforeFrame = cesium.stats();
         for (GlobeView v : drawing) {
             Camera cam = v.frameCamera();
             cams.put(v, cam);
@@ -382,6 +409,7 @@ public final class GlobeEngine implements AutoCloseable {
             int[] dst = v.backBuffer(cam.width(), cam.height());
             renderer.draw(v.target, cam, lists.get(v), layers, dst);
             boolean loading = pending.get(v) > 0;
+            logLoad(v, loading, beforeFrame);
             v.tail = loading ? TAIL_FRAMES : Math.max(0, v.tail - 1);
             v.lastRender = System.currentTimeMillis();
             v.publish(cam, loading);

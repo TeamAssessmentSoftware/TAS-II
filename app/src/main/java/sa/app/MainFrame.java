@@ -343,8 +343,8 @@ public final class MainFrame extends JFrame {
         ribbon.tab("Help")
             .button("about", "About", "info", "About " + Product.NAME, this::about)
             .button("glinfo", "OpenGL Info", "memory", "The renderer the globes use", () ->
-                JOptionPane.showMessageDialog(this, app.engine == null ? "The globe did not start." : app.engine.rendererInfo(),
-                    "OpenGL Info", JOptionPane.INFORMATION_MESSAGE))
+                JOptionPane.showMessageDialog(this, app.engine == null ? "The globe did not start." : app.engine.rendererInfo()
+                    + "\n\n" + tileTraffic(app.engine.networkStats()), "OpenGL Info", JOptionPane.INFORMATION_MESSAGE))
             .button("help", Product.NAME + " Help", "help", LATER, () -> { })
             .button("report", "Report Issue", "report", LATER, () -> { });
 
@@ -725,6 +725,12 @@ public final class MainFrame extends JFrame {
             + "Offline backdrop: NASA Blue Marble\n"
             + (app.engine == null ? "" : app.engine.rendererInfo()), "About " + Product.NAME,
             JOptionPane.INFORMATION_MESSAGE);
+    }
+
+    // what the globes fetched this session, so the cache's saving is visible: requests, network and cache
+    private static String tileTraffic(long[] s) {
+        return String.format(java.util.Locale.ROOT, "Map tiles this session: %,d requests, %,d from the network (%.1f MB),"
+            + " %,d from the disk cache", s[0], s[1], s[2] / 1048576.0, Math.max(0, s[0] - s[1]));
     }
 
     // TAK Network Status in the status bar: grey with no servers, green if any is connected, red otherwise

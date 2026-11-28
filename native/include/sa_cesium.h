@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define SA_ABI_VERSION 1
+#define SA_ABI_VERSION 2
 
 typedef struct sa_runtime sa_runtime;
 typedef struct sa_tileset sa_tileset;
@@ -105,6 +105,8 @@ SA_API int32_t sa_sizeof_overlay_desc(void);
 SA_API int32_t sa_last_error(char* buf, int32_t cap);
 
 SA_API sa_runtime* sa_runtime_create(const char* cache_db_path, const char* user_agent, int32_t worker_threads);
+// Requests this session into out[3]: all of them, those that went to the network, and the network bytes.
+SA_API void sa_runtime_stats(sa_runtime* rt, int64_t* out);
 // Waits for pending tileset teardown, then frees everything. Tilesets and views must be destroyed first.
 SA_API void sa_runtime_destroy(sa_runtime* rt);
 // Runs Cesium's main-thread work. Call once a frame before updating views.

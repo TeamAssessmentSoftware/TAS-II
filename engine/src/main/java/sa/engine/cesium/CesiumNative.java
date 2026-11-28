@@ -29,7 +29,7 @@ import sa.engine.TilesetSource;
  */
 public final class CesiumNative implements AutoCloseable {
 
-    public static final int ABI_VERSION = 1;
+    public static final int ABI_VERSION = 2;
 
     private static final int EVENT_SIZE = 88;
     private static final int PRIMITIVE_SIZE = 232;
@@ -40,6 +40,7 @@ public final class CesiumNative implements AutoCloseable {
     private final MethodHandle runtimeCreate;
     private final MethodHandle runtimeDestroy;
     private final MethodHandle runtimeTick;
+    private final MethodHandle runtimeStats;
     private final MethodHandle nextEvent;
     private final MethodHandle nextLoadError;
     private final MethodHandle lastError;
@@ -87,6 +88,7 @@ public final class CesiumNative implements AutoCloseable {
         runtimeCreate = handle(lib, "sa_runtime_create", FunctionDescriptor.of(ADDRESS, ADDRESS, ADDRESS, JAVA_INT));
         runtimeDestroy = handle(lib, "sa_runtime_destroy", FunctionDescriptor.ofVoid(ADDRESS));
         runtimeTick = handle(lib, "sa_runtime_tick", FunctionDescriptor.ofVoid(ADDRESS));
+        runtimeStats = handle(lib, "sa_runtime_stats", FunctionDescriptor.ofVoid(ADDRESS, ADDRESS));
         nextEvent = handle(lib, "sa_next_event", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS));
         nextLoadError = handle(lib, "sa_next_load_error", FunctionDescriptor.of(JAVA_INT, ADDRESS, ADDRESS, JAVA_INT));
         lastError = handle(lib, "sa_last_error", FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT));
@@ -138,6 +140,17 @@ public final class CesiumNative implements AutoCloseable {
         }
         throw new IllegalStateException("cannot find " + file + " in " + candidates
             + "; build it with native/build.sh or set -Dsa.native.dir");
+    }
+
+    /** Requests this session: all of them, those that reached the network, and the network bytes. */
+    public long[] stats() {
+        try (Arena a = Arena.ofConfined()) {
+            MemorySegment out = a.allocate(JAVA_LONG, 3);
+            runtimeStats.invokeExact(runtime, out);
+            return out.toArray(JAVA_LONG);
+        } catch (Throwable t) {
+            throw new IllegalStateException(t);
+        }
     }
 
     public void tick() {

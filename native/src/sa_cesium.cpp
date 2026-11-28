@@ -18,6 +18,9 @@
 #include <CesiumAsync/AsyncSystem.h>
 #include <CesiumAsync/CachingAssetAccessor.h>
 #include <CesiumAsync/GunzipAssetAccessor.h>
+#include <CesiumAsync/HttpHeaders.h>
+#include <CesiumAsync/IAssetRequest.h>
+#include <CesiumAsync/IAssetResponse.h>
 #include <CesiumAsync/ITaskProcessor.h>
 #include <CesiumAsync/SqliteCache.h>
 #include <CesiumCurl/CurlAssetAccessor.h>
@@ -344,6 +347,14 @@ std::unique_ptr<MeshData> extractMesh(CesiumGltf::Model& model, const glm::dmat4
 
 } // namespace
 
+// What the globes asked for this session, for OpenGL Info and load-time checks: every request, and the ones
+// that reached the network with their bytes (the rest came from the disk cache)
+struct NetStats {
+    std::atomic<int64_t> requests{0};
+    std::atomic<int64_t> network{0};
+    std::atomic<int64_t> networkBytes{0};
+};
+
 struct sa_runtime;
 
 class Resources final : public IPrepareRendererResources {
@@ -381,6 +392,7 @@ private:
 
 struct sa_runtime {
     std::shared_ptr<WorkerPool> pool;
+    std::shared_ptr<NetStats> stats = std::make_shared<NetStats>();
     AsyncSystem asyncSystem;
     std::shared_ptr<IAssetAccessor> accessor;
     std::shared_ptr<CesiumUtility::CreditSystem> credits;
@@ -574,6 +586,124 @@ std::string systemCaBundle() {
     }
     return {};
 }
+
+// A finished response seen through other headers, for FreshTilesAccessor
+class OverriddenResponse final : public IAssetResponse {
+public:
+    OverriddenResponse(const IAssetResponse* inner, HttpHeaders headers) : inner_(inner), headers_(std::move(headers)) {}
+    uint16_t statusCode() const noexcept override { return inner_->statusCode(); }
+    std::string contentType() const override { return inner_->contentType(); }
+    const HttpHeaders& headers() const noexcept override { return headers_; }
+    std::span<const std::byte> data() const noexcept override { return inner_->data(); }
+
+private:
+    const IAssetResponse* inner_;
+    HttpHeaders headers_;
+};
+
+// The request that carries an OverriddenResponse; its own headers stay the ones that were sent
+class HeaderOverride final : public IAssetRequest {
+public:
+    HeaderOverride(std::shared_ptr<IAssetRequest> inner, HttpHeaders headers)
+        : inner_(std::move(inner)), response_(inner_->response(), std::move(headers)) {}
+    const std::string& method() const noexcept override { return inner_->method(); }
+    const std::string& url() const noexcept override { return inner_->url(); }
+    const HttpHeaders& headers() const noexcept override { return inner_->headers(); }
+    const IAssetResponse* response() const noexcept override { return &response_; }
+
+private:
+    std::shared_ptr<IAssetRequest> inner_;
+    OverriddenResponse response_;
+};
+
+// Map and terrain tiles rarely change, yet servers mark them stale after a day, or never cacheable (USGS NAIP
+// sends no lifetime), so going back to an area cost a round trip or a full download per tile. Image and terrain
+// tiles stay fresh for at least 30 days; JSON (tileset descriptions, ion and Google session tokens) and no-store
+// responses keep the server's own rules.
+class FreshTilesAccessor final : public IAssetAccessor {
+public:
+    explicit FreshTilesAccessor(std::shared_ptr<IAssetAccessor> inner) : inner_(std::move(inner)) {}
+
+    Future<std::shared_ptr<IAssetRequest>> get(const AsyncSystem& async, const std::string& url,
+        const std::vector<THeader>& headers) override {
+        return inner_->get(async, url, headers).thenImmediately(fresh);
+    }
+
+    Future<std::shared_ptr<IAssetRequest>> request(const AsyncSystem& async, const std::string& verb,
+        const std::string& url, const std::vector<THeader>& headers, const std::span<const std::byte>& body) override {
+        return inner_->request(async, verb, url, headers, body);
+    }
+
+    void tick() noexcept override { inner_->tick(); }
+
+private:
+    static constexpr long MIN_AGE = 30L * 24 * 3600;
+
+    static std::shared_ptr<IAssetRequest> fresh(std::shared_ptr<IAssetRequest>&& req) {
+        const IAssetResponse* res = req->response();
+        if (!res || res->statusCode() != 200) {
+            return std::move(req);
+        }
+        std::string type = res->contentType();
+        bool tile = type.rfind("image/", 0) == 0 || type.find("quantized-mesh") != std::string::npos;
+        if (!tile) {
+            return std::move(req);
+        }
+        HttpHeaders h = res->headers();
+        auto cc = h.find("Cache-Control");
+        std::string control = cc == h.end() ? std::string() : cc->second;
+        if (control.find("no-store") != std::string::npos) {
+            return std::move(req);
+        }
+        long age = 0;
+        if (auto at = control.find("max-age="); at != std::string::npos) {
+            age = std::strtol(control.c_str() + at + 8, nullptr, 10);
+        }
+        if (age >= MIN_AGE) {
+            return std::move(req);
+        }
+        h["Cache-Control"] = "max-age=" + std::to_string(MIN_AGE);
+        h.erase("Expires");
+        return std::make_shared<HeaderOverride>(std::move(req), std::move(h));
+    }
+
+    std::shared_ptr<IAssetAccessor> inner_;
+};
+
+// Counts the requests that pass through: outside the cache it sees all of them, inside only the network ones
+class CountingAccessor final : public IAssetAccessor {
+public:
+    CountingAccessor(std::shared_ptr<IAssetAccessor> inner, std::shared_ptr<NetStats> stats, bool network)
+        : inner_(std::move(inner)), stats_(std::move(stats)), network_(network) {}
+
+    Future<std::shared_ptr<IAssetRequest>> get(const AsyncSystem& async, const std::string& url,
+        const std::vector<THeader>& headers) override {
+        if (!network_) {
+            stats_->requests++;
+            return inner_->get(async, url, headers);
+        }
+        stats_->network++;
+        return inner_->get(async, url, headers).thenImmediately(
+            [stats = stats_](std::shared_ptr<IAssetRequest>&& req) {
+                if (const IAssetResponse* res = req->response()) {
+                    stats->networkBytes += int64_t(res->data().size());
+                }
+                return std::move(req);
+            });
+    }
+
+    Future<std::shared_ptr<IAssetRequest>> request(const AsyncSystem& async, const std::string& verb,
+        const std::string& url, const std::vector<THeader>& headers, const std::span<const std::byte>& body) override {
+        return inner_->request(async, verb, url, headers, body);
+    }
+
+    void tick() noexcept override { inner_->tick(); }
+
+private:
+    std::shared_ptr<IAssetAccessor> inner_;
+    std::shared_ptr<NetStats> stats_;
+    bool network_;
+};
 } // namespace
 
 SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgent, int32_t workerThreads) {
@@ -592,12 +722,15 @@ SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgen
         // curl's built-in CA path is whatever the build machine had, so look up this system's bundle
         curlOptions.certificateFile = systemCaBundle();
         std::shared_ptr<IAssetAccessor> accessor = std::make_shared<CesiumCurl::CurlAssetAccessor>(curlOptions);
+        accessor = std::make_shared<CountingAccessor>(accessor, rt->stats, true);
         accessor = std::make_shared<GunzipAssetAccessor>(accessor);
         if (cachePath && *cachePath) {
-            auto cache = std::make_shared<SqliteCache>(rt->logger, std::string(cachePath), 16384);
+            accessor = std::make_shared<FreshTilesAccessor>(accessor);
+            // about two to four gigabytes of tiles: a day's work in the field, so revisits cost nothing
+            auto cache = std::make_shared<SqliteCache>(rt->logger, std::string(cachePath), 65536);
             accessor = std::make_shared<CachingAssetAccessor>(rt->logger, accessor, cache);
         }
-        rt->accessor = accessor;
+        rt->accessor = std::make_shared<CountingAccessor>(accessor, rt->stats, false);
         rt->credits = std::make_shared<CesiumUtility::CreditSystem>();
         rt->resources = std::make_shared<Resources>(rt.get());
         return rt.release();
@@ -605,6 +738,12 @@ SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgen
         setError(std::string("runtime: ") + ex.what());
         return nullptr;
     }
+}
+
+SA_API void sa_runtime_stats(sa_runtime* rt, int64_t* out) {
+    out[0] = rt->stats->requests.load();
+    out[1] = rt->stats->network.load();
+    out[2] = rt->stats->networkBytes.load();
 }
 
 SA_API void sa_runtime_destroy(sa_runtime* rt) {
@@ -665,6 +804,8 @@ SA_API sa_tileset* sa_tileset_create(sa_runtime* rt, int32_t kind, const char* u
         TilesetExternals externals{rt->accessor, rt->resources, rt->asyncSystem, rt->credits, rt->logger};
         TilesetOptions options;
         options.enableOcclusionCulling = false;
+        // tiles beside the view are not fetched ahead: they cost data and are often never looked at
+        options.preloadSiblings = false;
         options.requestHeaders = parseHeaders(headers);
         options.loadErrorCallback = [rt](const TilesetLoadFailureDetails& d) { rt->loadError("tileset: " + d.message); };
         auto ts = std::make_unique<sa_tileset>();
