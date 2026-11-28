@@ -35,9 +35,10 @@ final class WindowsCredentials implements Keychain {
         JAVA_INT.withName("AttributeCount"), ADDRESS.withName("Attributes"), ADDRESS.withName("TargetAlias"),
         ADDRESS.withName("UserName"));
     private static final StructLayout CALL_STATE = Linker.Option.captureStateLayout();
-    private static final long LAST_ERROR = CALL_STATE.byteOffset(MemoryLayout.PathElement.groupElement("GetLastError"));
 
     private final String service;
+    // where GetLastError lands in the call state; only Windows has it
+    private final long lastError;
     private final MethodHandle write;
     private final MethodHandle read;
     private final MethodHandle delete;
@@ -47,13 +48,14 @@ final class WindowsCredentials implements Keychain {
         this.service = service;
         Linker linker = Linker.nativeLinker();
         SymbolLookup advapi = SymbolLookup.libraryLookup("advapi32.dll", Arena.global());
-        Linker.Option lastError = Linker.Option.captureCallState("GetLastError");
+        Linker.Option capture = Linker.Option.captureCallState("GetLastError");
+        lastError = CALL_STATE.byteOffset(MemoryLayout.PathElement.groupElement("GetLastError"));
         write = linker.downcallHandle(advapi.findOrThrow("CredWriteW"),
-            FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT), lastError);
+            FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT), capture);
         read = linker.downcallHandle(advapi.findOrThrow("CredReadW"),
-            FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS), lastError);
+            FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT, ADDRESS), capture);
         delete = linker.downcallHandle(advapi.findOrThrow("CredDeleteW"),
-            FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT), lastError);
+            FunctionDescriptor.of(JAVA_INT, ADDRESS, JAVA_INT, JAVA_INT), capture);
         free = linker.downcallHandle(advapi.findOrThrow("CredFree"), FunctionDescriptor.ofVoid(ADDRESS));
     }
 
@@ -69,7 +71,7 @@ final class WindowsCredentials implements Keychain {
             MemorySegment out = arena.allocate(ADDRESS);
             int ok = call(() -> (int) read.invokeExact(state, target, GENERIC, 0, out));
             if (ok == 0) {
-                int error = state.get(JAVA_INT, LAST_ERROR);
+                int error = state.get(JAVA_INT, lastError);
                 if (error == NOT_FOUND) {
                     return null;
                 }
@@ -112,7 +114,7 @@ final class WindowsCredentials implements Keychain {
                 int ok = call(() -> (int) write.invokeExact(state, cred, 0));
                 if (ok == 0) {
                     throw new IOException("Credential Manager could not save " + name + " (error "
-                        + state.get(JAVA_INT, LAST_ERROR) + ")");
+                        + state.get(JAVA_INT, lastError) + ")");
                 }
             } finally {
                 blob.fill((byte) 0);
@@ -126,7 +128,7 @@ final class WindowsCredentials implements Keychain {
             MemorySegment state = arena.allocate(CALL_STATE);
             MemorySegment target = target(arena, name);
             int ok = call(() -> (int) delete.invokeExact(state, target, GENERIC, 0));
-            int error = state.get(JAVA_INT, LAST_ERROR);
+            int error = state.get(JAVA_INT, lastError);
             if (ok == 0 && error != NOT_FOUND) {
                 throw new IOException("Credential Manager could not remove " + name + " (error " + error + ")");
             }

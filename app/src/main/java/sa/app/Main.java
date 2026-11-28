@@ -40,6 +40,7 @@ public final class Main {
 
     public static void main(String[] argv) {
         Map<String, String> args = parse(argv);
+        Product.makePrivate(Product.dataDir(), Product.cacheDir());
         Settings settings = Settings.load();
         Theme.install(Palette.TAKX);
 

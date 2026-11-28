@@ -89,7 +89,7 @@ public final class ConnectionsPane {
             TakServerConnection.Config k = c.config();
             sb.append(String.join("\t", k.label(), k.host(), Integer.toString(k.port()), Boolean.toString(k.tls()),
                 k.clientCert() == null ? "" : k.clientCert().toString(),
-                k.trustStore() == null ? "" : k.trustStore().toString())).append('\n');
+                k.trustStore() == null ? "" : k.trustStore().toString(), Boolean.toString(k.checkName()))).append('\n');
         }
         app.settings.set(Settings.SERVERS, sb.toString().strip());
     }
@@ -99,7 +99,8 @@ public final class ConnectionsPane {
         java.util.List<String[]> out = new java.util.ArrayList<>();
         for (String line : app.settings.get(Settings.SERVERS, "").split("\n")) {
             String[] f = line.split("\t", -1);
-            if (f.length == 6 && !f[1].isBlank()) {
+            // servers saved before the name check have six fields; they keep it on
+            if ((f.length == 6 || f.length == 7) && !f[1].isBlank()) {
                 out.add(f);
             }
         }
@@ -144,6 +145,9 @@ public final class ConnectionsPane {
         JPasswordField certPass = new JPasswordField(14);
         JTextField trust = new JTextField(14);
         JPasswordField trustPass = new JPasswordField(14);
+        JCheckBox checkName = new JCheckBox("Check the certificate's name", true);
+        checkName.setToolTipText("Turn off only for a server you reach by an address its certificate does not name. "
+            + "It needs the server's own trust store; without one the name is always checked.");
         tls.addActionListener(e -> port.setValue(tls.isSelected() ? 8089 : 8087));
         // a saved TLS server comes back here with only its passwords left to type
         saved(app).stream().filter(s -> Boolean.parseBoolean(s[3])
@@ -153,6 +157,7 @@ public final class ConnectionsPane {
             port.setValue(Integer.parseInt(s[2]));
             cert.setText(s[4]);
             trust.setText(s[5]);
+            checkName.setSelected(s.length < 7 || Boolean.parseBoolean(s[6]));
         });
         int r = 0;
         r = row(f, r, "Name", name);
@@ -162,13 +167,14 @@ public final class ConnectionsPane {
         r = row(f, r, "Its password", certPass);
         r = row(f, r, "Trust store", PaneKit.row(trust, browse(trust)));
         r = row(f, r, "Its password", trustPass);
+        r = row(f, r, "", checkName);
         JLabel error = new JLabel(" ");
         error.setForeground(Theme.palette().alert());
         JButton connect = PaneKit.command("Connect", "lan", () -> {
             try {
                 TakServerConnection.Config cfg = new TakServerConnection.Config(name.getText().trim(),
                     host.getText().trim().toLowerCase(Locale.ROOT), (Integer) port.getValue(), tls.isSelected(),
-                    path(cert), certPass.getPassword(), path(trust), trustPass.getPassword());
+                    path(cert), certPass.getPassword(), path(trust), trustPass.getPassword(), checkName.isSelected());
                 app.comms.addServer(cfg);
                 save(app);
                 error.setText(" ");

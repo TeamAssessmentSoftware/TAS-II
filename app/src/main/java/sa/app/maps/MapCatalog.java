@@ -100,7 +100,7 @@ public final class MapCatalog {
     public static ImagerySource imagery(String id, Settings s) {
         Entry e = entry(id);
         JsonObject m = e.spec();
-        String key = e.keySetting() == null ? "" : s.get(e.keySetting(), "");
+        String key = e.keySetting() == null ? "" : s.key(e.keySetting());
         int max = m.has("maxLevel") ? m.get("maxLevel").getAsInt() : 19;
         String credit = m.has("credit") ? m.get("credit").getAsString() : "";
         String type = m.get("type").getAsString();
@@ -120,11 +120,11 @@ public final class MapCatalog {
 
     /** Builds the engine source for a terrain or 3D entry. */
     public static TilesetSource tileset(String id, Settings s) {
-        String ion = s.get(Settings.ION_TOKEN, "");
+        String ion = s.key(Settings.ION_TOKEN);
         return switch (id) {
             case "ion-world-terrain" -> new TilesetSource.Ion("Cesium World Terrain", 1, ion);
             case "google-3d" -> new TilesetSource.GooglePhotorealistic("Google Photorealistic 3D Tiles",
-                s.get(Settings.GOOGLE_KEY, ""));
+                s.key(Settings.GOOGLE_KEY));
             case "ion-osm-buildings" -> new TilesetSource.Ion("Cesium OSM Buildings", 96188, ion);
             default -> throw new IllegalArgumentException("not a tileset entry: " + id);
         };

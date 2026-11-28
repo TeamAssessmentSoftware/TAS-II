@@ -27,9 +27,10 @@ class ArchitectureTest {
             .check(classes);
     }
 
+    // Cesium Native and the system keychains are the only native code TAS II calls
     @Test
-    void onlyTheCesiumBindingUsesForeignMemory() {
-        noClasses().that().resideOutsideOfPackage("sa.engine.cesium..")
+    void onlyTheCesiumBindingAndKeychainsUseForeignMemory() {
+        noClasses().that().resideOutsideOfPackages("sa.engine.cesium..", "sa.app.keychain..")
             .should().dependOnClassesThat().resideInAPackage("java.lang.foreign..")
             .check(classes);
     }

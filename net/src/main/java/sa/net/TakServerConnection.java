@@ -21,6 +21,8 @@ import java.util.function.Consumer;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.SSLContext;
 import javax.net.ssl.SSLSocket;
+import javax.net.ssl.SSLHandshakeException;
+import javax.net.ssl.SSLParameters;
 import javax.net.ssl.TrustManagerFactory;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -41,9 +43,18 @@ public final class TakServerConnection implements AutoCloseable {
 
     public enum State { STOPPED, CONNECTING, CONNECTED, WAITING_TO_RETRY }
 
-    /** Where and how to connect. Key and trust stores are PKCS#12, as TAK data packages ship them. */
+    /**
+     * Where and how to connect. Key and trust stores are PKCS#12, as TAK data packages ship them. {@code checkName}
+     * false lets a server with its own trust store be reached by an address its certificate does not name; without
+     * a trust store of its own the name is always checked.
+     */
     public record Config(String name, String host, int port, boolean tls, Path clientCert, char[] clientCertPassword,
-                         Path trustStore, char[] trustStorePassword) {
+                         Path trustStore, char[] trustStorePassword, boolean checkName) {
+        public Config(String name, String host, int port, boolean tls, Path clientCert, char[] clientCertPassword,
+                      Path trustStore, char[] trustStorePassword) {
+            this(name, host, port, tls, clientCert, clientCertPassword, trustStore, trustStorePassword, true);
+        }
+
         public Config {
             if (host == null || host.isBlank()) {
                 throw new IllegalArgumentException("server host is empty");
@@ -168,7 +179,8 @@ public final class TakServerConnection implements AutoCloseable {
         setState(State.STOPPED);
     }
 
-    private Socket open() throws IOException, GeneralSecurityException {
+    /** Opens the connection; package-private so the TLS name check can be tested against a local server. */
+    Socket open() throws IOException, GeneralSecurityException {
         InetSocketAddress addr = new InetSocketAddress(config.host(), config.port());
         if (!config.tls()) {
             Socket s = new Socket();
@@ -196,8 +208,34 @@ public final class TakServerConnection implements AutoCloseable {
         raw.setKeepAlive(true);
         raw.setTcpNoDelay(true);
         SSLSocket s = (SSLSocket) ssl.getSocketFactory().createSocket(raw, config.host(), config.port(), true);
-        s.startHandshake();
+        // the certificate must name this server, or any certificate the trust store accepts could stand in for it
+        SSLParameters params = s.getSSLParameters();
+        if (config.checkName() || config.trustStore() == null) {
+            params.setEndpointIdentificationAlgorithm("HTTPS");
+        }
+        s.setSSLParameters(params);
+        try {
+            s.startHandshake();
+        } catch (SSLHandshakeException e) {
+            s.close();
+            if (nameMismatch(e)) {
+                throw new SSLHandshakeException("the server's certificate does not name " + config.host()
+                    + "; connect by the name on its certificate, or turn off the name check for this server");
+            }
+            throw e;
+        }
         return s;
+    }
+
+    // Java says "No subject alternative names matching" or "No name matching" when the name check fails
+    private static boolean nameMismatch(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            String m = t.getMessage();
+            if (m != null && (m.contains("No subject alternative") || m.contains("No name matching"))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static KeyStore load(Path p, char[] password) throws IOException, GeneralSecurityException {

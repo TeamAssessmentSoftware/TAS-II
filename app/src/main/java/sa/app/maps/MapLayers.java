@@ -102,7 +102,7 @@ public final class MapLayers {
             return false;
         }
         MapCatalog.Entry e = MapCatalog.entry(id);
-        if (e.keySetting() != null && settings.get(e.keySetting(), "").isBlank()) {
+        if (e.keySetting() != null && settings.key(e.keySetting()).isBlank()) {
             return false;
         }
         switch (e.kind()) {

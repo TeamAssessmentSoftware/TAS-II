@@ -111,7 +111,7 @@ final class SecretService implements Keychain {
         try (Arena arena = Arena.ofConfined()) {
             MemorySegment error = error(arena);
             // false without an error only means there was nothing to remove
-            int ignored = call(() -> (int) clear.invokeExact(schema, MemorySegment.NULL, error,
+            call(() -> (int) clear.invokeExact(schema, MemorySegment.NULL, error,
                 arena.allocateFrom("application"), arena.allocateFrom(service), arena.allocateFrom("name"),
                 arena.allocateFrom(name), MemorySegment.NULL));
             check(error);

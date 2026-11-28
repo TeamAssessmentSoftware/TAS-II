@@ -157,22 +157,29 @@ public final class SettingsPane {
         JPasswordField[] inputs = new JPasswordField[providers.size()];
         for (int i = 0; i < providers.size(); i++) {
             sa.app.maps.MapCatalog.Provider p = providers.get(i);
-            inputs[i] = new JPasswordField(s.get(p.setting(), ""), 22);
+            inputs[i] = new JPasswordField(s.key(p.setting()), 22);
             labels[2 * i] = p.name() + " " + p.keyName();
             fields[2 * i] = inputs[i];
             labels[2 * i + 1] = "";
             fields[2 * i + 1] = PaneKit.hint(p.note() + " Get one at " + p.signupUrl());
         }
         JLabel saved = new JLabel(" ");
+        java.awt.Color normal = saved.getForeground();
         JButton save = new JButton("Save");
         save.addActionListener(e -> {
-            for (int i = 0; i < providers.size(); i++) {
-                s.set(providers.get(i).setting(), new String(inputs[i].getPassword()).trim());
+            try {
+                for (int i = 0; i < providers.size(); i++) {
+                    s.setKey(providers.get(i).setting(), new String(inputs[i].getPassword()));
+                }
+                saved.setForeground(normal);
+                saved.setText("Saved. Keyed maps are now available under Maps.");
+            } catch (java.io.UncheckedIOException ex) {
+                saved.setForeground(Theme.palette().alert());
+                saved.setText(ex.getMessage());
             }
-            saved.setText("Saved. Keyed maps are now available under Maps.");
         });
         labels[labels.length - 2] = "";
-        fields[fields.length - 2] = PaneKit.hint("Keys are stored in your settings file, readable by your account only.");
+        fields[fields.length - 2] = PaneKit.hint("Keys are kept in " + s.keysWhere() + ".");
         labels[labels.length - 1] = "";
         fields[fields.length - 1] = PaneKit.row(save, saved);
         JComponent form = form(labels, fields);

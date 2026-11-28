@@ -8,7 +8,7 @@ fields decoded by Google's library from the official takproto files). A line per
 
     python3 -m venv .venv && .venv/bin/pip install grpcio-tools
     .venv/bin/python -m grpc_tools.protoc -I <atak-civ>/takproto --python_out=<out> <atak-civ>/takproto/*.proto
-    PYTHONPATH=<out> .venv/bin/python tools/interop/cot_capture.py --out <dir> [--iface 10.0.0.14] [--tcp 4242]
+    PYTHONPATH=<out> .venv/bin/python tools/interop/cot_capture.py --out <dir> [--iface 10.0.0.14] [--tcp 4242 --listen 10.0.0.14]
 """
 import argparse
 import os
@@ -84,6 +84,8 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--iface", default="0.0.0.0", help="local address of the interface to join on")
     ap.add_argument("--tcp", type=int, default=0, help="also accept direct TCP sends on this port")
+    ap.add_argument("--listen", default="127.0.0.1",
+                    help="address the TCP port listens on; your LAN address lets phones reach it")
     ap.add_argument("--seconds", type=float, default=0, help="stop after this long (0 runs until killed)")
     args = ap.parse_args()
     os.makedirs(args.out, exist_ok=True)
@@ -92,14 +94,15 @@ def main():
     for group, port in GROUPS:
         s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM, socket.IPPROTO_UDP)
         s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        s.bind(("", port))
+        # bound to the group itself, so only that group's traffic arrives
+        s.bind((group, port))
         s.setsockopt(socket.IPPROTO_IP, socket.IP_ADD_MEMBERSHIP,
                      struct.pack("4s4s", socket.inet_aton(group), socket.inet_aton(args.iface)))
         sel.register(s, selectors.EVENT_READ, ("udp", f"{group}:{port}"))
     if args.tcp:
         srv = socket.socket()
         srv.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
-        srv.bind(("", args.tcp))
+        srv.bind((args.listen, args.tcp))
         srv.listen()
         sel.register(srv, selectors.EVENT_READ, ("accept", None))
 

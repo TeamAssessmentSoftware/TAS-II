@@ -202,7 +202,7 @@ public final class MapsPane {
     private static JComponent layerRow(AppContext app, String key, String name, String keySetting, GlobePane g,
                                        Set<String> favs, String[] selected, Runnable refresh) {
         MapLayers layers = app.layers;
-        boolean needsKey = keySetting != null && app.settings.get(keySetting, "").isBlank();
+        boolean needsKey = keySetting != null && app.settings.key(keySetting).isBlank();
         Optional<MapLayers.Layer> present = layers.layer(key);
         boolean shown = present.isPresent() && g != null && g.view() != null && layers.opacity(present.get(), g) > 0f;
         if (MapCatalog.ENTRIES.stream().anyMatch(e -> e.id().equals(key) && e.kind() == MapCatalog.Kind.SURFACE)) {
@@ -273,7 +273,7 @@ public final class MapsPane {
     private static JPopupMenu addMenu(AppContext app, Component parent) {
         JPopupMenu m = new JPopupMenu();
         for (MapCatalog.Entry e : MapCatalog.ENTRIES) {
-            boolean needsKey = e.keySetting() != null && app.settings.get(e.keySetting(), "").isBlank();
+            boolean needsKey = e.keySetting() != null && app.settings.key(e.keySetting()).isBlank();
             JMenuItem item = new JMenuItem(e.group() + ": " + e.name() + (needsKey ? " (needs key)" : ""));
             item.setEnabled(!needsKey && !app.layers.has(e.id()));
             item.addActionListener(a -> app.layers.addCatalog(e.id()));
