@@ -2,7 +2,7 @@ package sa.app.ui;
 
 import java.awt.Color;
 
-/** The colours a theme is made of. See docs/UX.md for where each is used. */
+/** The colours a theme is made of: chrome, text, accents and alerts. */
 public record Palette(
     String name,
     Color background,

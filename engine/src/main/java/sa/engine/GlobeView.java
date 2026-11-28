@@ -53,7 +53,7 @@ public final class GlobeView implements AutoCloseable {
         return camera.get();
     }
 
-    /** Only the camera controller may call this; see docs/ARCHITECTURE.md. */
+    /** Only the camera controller may call this, so nothing else fights over the camera. */
     public void setCamera(CameraState state) {
         camera.set(state);
         requestFrame();

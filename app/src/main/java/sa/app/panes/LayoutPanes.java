@@ -21,7 +21,6 @@ import sa.app.ui.PaneKit;
 /**
  * TAKX panes whose features come in later phases. Each shows the same controls TAKX shows, greyed,
  * so the layout and workflow are in place; the tooltips say the feature is still to come.
- * Order of work: docs/TAKX-PARITY.md.
  */
 public final class LayoutPanes {
 

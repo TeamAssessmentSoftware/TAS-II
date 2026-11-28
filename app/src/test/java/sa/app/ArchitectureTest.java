@@ -8,7 +8,7 @@ import com.tngtech.archunit.core.importer.ImportOption;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 
-/** The rules in docs/ARCHITECTURE.md, checked on every build. */
+/** Which modules may use what, checked on every build. */
 class ArchitectureTest {
 
     private static JavaClasses classes;

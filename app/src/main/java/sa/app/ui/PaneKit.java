@@ -131,7 +131,7 @@ public final class PaneKit {
         }
     }
 
-    public static final String LATER = "Not built yet: arrives in a later phase (docs/TAKX-PARITY.md)";
+    public static final String LATER = "Not built yet";
 
     /**
      * Makes the buttons along the top of a pane, like Maps' Add, Delete, Go To and Properties.
