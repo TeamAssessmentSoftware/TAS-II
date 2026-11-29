@@ -42,6 +42,11 @@ case "$VERSION" in 0.*) APPVER="1.${VERSION#0.}" ;; esac
 
 APP="$WORK/image/TAS II.app"
 cp "$ROOT/LICENSE" "$ROOT/LEGAL.md" "$APP/Contents/Resources/"
+# Finder shows the real version and refuses macOS releases older than the shim was built for.
+PLIST="$APP/Contents/Info.plist"
+plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
+plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
+plutil -replace LSMinimumSystemVersion -string "${TAS2_MACOS_MIN:-13.3}" "$PLIST"
 # Ad-hoc signature, so macOS treats the bundle as one sealed unit without a developer certificate.
 codesign --force --deep --sign - "$APP"
 tar -czf "$OUT/tas-ii-$VERSION-macos-$ARCH.tar.gz" -C "$WORK/image" "TAS II.app"

@@ -8,8 +8,28 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 BUILD="${SA_NATIVE_BUILD:-$HERE/build}"
 DEPS="${TAS2_DEPS:-$HOME/.cache/tas2-deps}"
 SRC="$DEPS/src/cesium-native-$CESIUM_VERSION"
-PREFIX="$DEPS/cesium-native-${CESIUM_VERSION#v}"
 JOBS="${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu)}"
+
+# On macOS the shim and every dependency are built for the oldest macOS the app supports.
+OSX_MIN=""
+TRIPLETS=""
+SUFFIX=""
+if [ "$(uname -s)" = Darwin ]; then
+    OSX_MIN="${TAS2_MACOS_MIN:-13.3}"
+    SUFFIX="-macos$OSX_MIN"
+    TRIPLETS="$DEPS/triplets$SUFFIX"
+    mkdir -p "$TRIPLETS"
+    for arch in x64 arm64; do
+        osx_arch="$arch"
+        [ "$arch" = x64 ] && osx_arch=x86_64
+        printf '%s\n' "set(VCPKG_TARGET_ARCHITECTURE $arch)" "set(VCPKG_CRT_LINKAGE dynamic)" \
+            "set(VCPKG_LIBRARY_LINKAGE static)" "set(VCPKG_CMAKE_SYSTEM_NAME Darwin)" \
+            "set(VCPKG_OSX_ARCHITECTURES $osx_arch)" "set(VCPKG_OSX_DEPLOYMENT_TARGET $OSX_MIN)" \
+            > "$TRIPLETS/$arch-osx.cmake"
+    done
+fi
+PREFIX="$DEPS/cesium-native-${CESIUM_VERSION#v}$SUFFIX"
+CNBUILD="$SRC/build$SUFFIX"
 
 if [ ! -f "$PREFIX/share/cesium-native/cmake/cesium-nativeConfig.cmake" ]; then
     if [ ! -d "$SRC" ]; then
@@ -17,15 +37,16 @@ if [ ! -f "$PREFIX/share/cesium-native/cmake/cesium-nativeConfig.cmake" ]; then
         git clone --depth 1 --branch "$CESIUM_VERSION" --recurse-submodules --shallow-submodules \
             https://github.com/CesiumGS/cesium-native.git "$SRC"
     fi
-    cmake -S "$SRC" -B "$SRC/build" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+    cmake -S "$SRC" -B "$CNBUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCESIUM_TESTS_ENABLED=OFF -DCESIUM_ENABLE_CLANG_TIDY=OFF \
-        -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX="$PREFIX"
-    cmake --build "$SRC/build" -j "$JOBS"
-    cmake --install "$SRC/build"
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX="$PREFIX" \
+        -DCMAKE_OSX_DEPLOYMENT_TARGET="$OSX_MIN" -DVCPKG_OVERLAY_TRIPLETS="$TRIPLETS"
+    cmake --build "$CNBUILD" -j "$JOBS"
+    cmake --install "$CNBUILD"
 fi
 
 # Use the same vcpkg tree as Cesium Native.
-CACHE="$SRC/build/CMakeCache.txt"
+CACHE="$CNBUILD/CMakeCache.txt"
 TOOLCHAIN="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' "$CACHE" | tr -d '\r')"
 INSTALLED="$(sed -n 's/^VCPKG_INSTALLED_DIR:PATH=//p' "$CACHE" | tr -d '\r')"
 TRIPLET="$(sed -n 's/^VCPKG_TARGET_TRIPLET:STRING=//p' "$CACHE" | tr -d '\r')"
@@ -33,7 +54,8 @@ TRIPLET="$(sed -n 's/^VCPKG_TARGET_TRIPLET:STRING=//p' "$CACHE" | tr -d '\r')"
 cmake -S "$HERE" -B "$BUILD/shim" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DVCPKG_INSTALLED_DIR="$INSTALLED" \
     -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DVCPKG_MANIFEST_MODE=OFF \
-    -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_INSTALL_PREFIX="$BUILD/out"
+    -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_INSTALL_PREFIX="$BUILD/out" \
+    -DCMAKE_OSX_DEPLOYMENT_TARGET="$OSX_MIN"
 cmake --build "$BUILD/shim" -j "$JOBS"
 cmake --install "$BUILD/shim"
 echo "built $(ls "$BUILD"/out/*sa_cesium*)"
