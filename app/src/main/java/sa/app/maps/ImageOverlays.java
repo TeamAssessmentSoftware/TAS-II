@@ -51,6 +51,7 @@ public final class ImageOverlays {
     private static final int MAX_SIDE = 4096;
     private static final double RADIUS = 6378137.0;
     private static final double WORLD = 2 * Math.PI * RADIUS;
+    private static final double ROOT2 = Math.sqrt(2);
 
     // One size of a picture as premultiplied ARGB pixels in rows.
     private record Level(int[] pixels, int width, int height) {
