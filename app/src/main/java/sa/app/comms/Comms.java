@@ -27,6 +27,9 @@ public final class Comms implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(Comms.class);
     private static final long BEACON_SECONDS = 15;
+    private volatile boolean reporting = true;
+    private volatile long reportSeconds = BEACON_SECONDS;
+    private volatile boolean dynamic = true;
     private volatile GeoPoint lastSent;
     private volatile long lastSentAt;
     private volatile String lastWho = "";
@@ -57,13 +60,17 @@ public final class Comms implements AutoCloseable {
         this.store = store;
         this.mesh = new MeshTransport(self.uid(), this::received);
         this.directPort = direct.start();
-        timer.scheduleAtFixedRate(this::beacon, 2, BEACON_SECONDS, TimeUnit.SECONDS);
+        timer.scheduleAtFixedRate(() -> {
+            if (reporting && System.currentTimeMillis() - lastSentAt >= reportSeconds * 1000L) {
+                beacon();
+            }
+        }, 2, 1, TimeUnit.SECONDS);
         timer.scheduleAtFixedRate(() -> SwingUtilities.invokeLater(() -> store.sweep(Instant.now())),
             60, 60, TimeUnit.SECONDS);
         self.addListener(() -> {
             try {
                 timer.execute(() -> {
-                    if (reportDue()) {
+                    if (reporting && dynamic && reportDue()) {
                         beacon();
                     }
                 });
@@ -74,6 +81,18 @@ public final class Comms implements AutoCloseable {
     }
 
     // A GPS move goes out after 5 meters and 3 seconds, and any other change of ours at once.
+    /** The TCP port other clients send chats and alerts to directly, or 0 when it did not open. */
+    public int directPort() {
+        return Math.max(0, directPort);
+    }
+
+    /** Turns our position reports on or off, sets how often they go out, and whether moves send one sooner. */
+    public void setReporting(boolean on, long everySeconds, boolean onMove) {
+        reporting = on;
+        reportSeconds = Math.max(1, everySeconds);
+        dynamic = onMove;
+    }
+
     private boolean reportDue() {
         GeoPoint p = self.position();
         String who = self.callsign() + "|" + self.team() + "|" + self.role();

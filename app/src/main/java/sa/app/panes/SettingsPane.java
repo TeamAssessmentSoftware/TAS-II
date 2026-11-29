@@ -55,16 +55,12 @@ public final class SettingsPane {
             new Page("Display Preferences", "Adjust settings controlling the visual look & feel and data display",
                 "desktop_windows", displayPreferences(app)),
             new Page("Network Preferences", "Adjust network parameters", "lan", networkPreferences(app)),
-            new Page("GPS Preferences", "Choose where this device gets its position", "satellite_alt",
-                gpsPreferences(app)),
             new Page("Tool Preferences", "Adjust preferences related to tools and plugins, including map service keys",
                 "build", toolPreferences(app)),
-            new Page("Control Preferences", "Adjust control options", "settings", later()),
-            new Page("File & Directory Preferences", "Adjust file associations and directory locations", "folder",
-                later()),
+            new Page("File & Directory Preferences", "See and open the folders " + sa.app.Product.NAME + " keeps its"
+                + " data in", "folder", fileDirectoryPreferences()),
             new Page("Track Preferences", "Adjust how trails and tracks are recorded and displayed", "timeline",
-                later()),
-            new Page("Device Track Preferences", "Adjust device track styling options", "conversion_path", later()),
+                trackPreferences(app)),
         };
         PaneKit.Stack list = new PaneKit.Stack();
         for (Page p : pages) {
@@ -123,7 +119,103 @@ public final class SettingsPane {
             app.self.setIdentity(cs, (String) team.getSelectedItem(), (String) role.getSelectedItem());
             saved.setText("Saved.");
         });
-        return form(new String[] {"Callsign", "Team", "Role", ""}, callsign, team, role, PaneKit.row(save, saved));
+        JComponent identity = form(new String[] {"Callsign", "Team", "Role", ""}, callsign, team, role,
+            PaneKit.row(save, saved));
+
+        JCheckBox report = new JCheckBox("Send my location", s.getBool(Settings.REPORT_ON, true));
+        JComboBox<String> strategy = new JComboBox<>(new String[] {"Dynamic", "Constant"});
+        strategy.setSelectedIndex(s.getBool(Settings.REPORT_DYNAMIC, true) ? 0 : 1);
+        javax.swing.JSpinner every = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            (int) s.getLong(Settings.REPORT_SECONDS, 15), 1, 3600, 1));
+        Runnable applyReport = () -> {
+            s.set(Settings.REPORT_ON, Boolean.toString(report.isSelected()));
+            s.set(Settings.REPORT_DYNAMIC, Boolean.toString(strategy.getSelectedIndex() == 0));
+            s.set(Settings.REPORT_SECONDS, every.getValue().toString());
+            applyReporting(app);
+        };
+        report.addActionListener(e -> applyReport.run());
+        strategy.addActionListener(e -> applyReport.run());
+        every.addChangeListener(e -> applyReport.run());
+        JComponent reporting = form(new String[] {"", "Strategy", "Report every (s)", ""}, report, strategy, every,
+            PaneKit.hint("Dynamic also reports as soon as you move 5 m or more; Constant reports on the timer only."));
+
+        PaneKit.Stack page = new PaneKit.Stack();
+        page.add(new PaneKit.Section("Identity", identity));
+        page.add(new PaneKit.Section("Location Preferences", gpsPreferences(app)));
+        page.add(new PaneKit.Section("Reporting Preferences", reporting));
+        return page.scroller();
+    }
+
+    /** Applies the saved reporting settings to the position beacon. */
+    public static void applyReporting(AppContext app) {
+        Settings s = app.settings;
+        app.comms.setReporting(s.getBool(Settings.REPORT_ON, true), s.getLong(Settings.REPORT_SECONDS, 15),
+            s.getBool(Settings.REPORT_DYNAMIC, true));
+    }
+
+    // Shows the folders the app keeps its data in, each with an Open button.
+    private static JComponent fileDirectoryPreferences() {
+        java.nio.file.Path[] dirs = {sa.app.Product.dataDir(), sa.app.ProjectFiles.folder(), DataPackagesPane.folder(),
+            sa.app.Product.cacheDir()};
+        String[] names = {"Data", "Projects", "Data packages", "Map cache"};
+        JComponent[] rows = new JComponent[dirs.length];
+        for (int i = 0; i < dirs.length; i++) {
+            java.nio.file.Path d = dirs[i];
+            JButton open = new JButton("Open");
+            open.addActionListener(e -> {
+                try {
+                    java.nio.file.Files.createDirectories(d);
+                    java.awt.Desktop.getDesktop().open(d.toFile());
+                } catch (java.io.IOException | UnsupportedOperationException ex) {
+                    open.setToolTipText("Cannot open it here: " + ex.getMessage());
+                }
+            });
+            JLabel path = new JLabel(d.toString());
+            path.setToolTipText(d.toString());
+            rows[i] = PaneKit.stretch(new JComponent[] {path}, open);
+        }
+        return form(names, rows);
+    }
+
+    // Trail color, width and the smallest move that adds a point.
+    private static JComponent trackPreferences(AppContext app) {
+        Settings s = app.settings;
+        JButton color = new JButton(" ");
+        color.setBackground(new java.awt.Color((int) s.getLong(Settings.TRACK_COLOR, 0xFFFFD54FL), true));
+        color.addActionListener(e -> {
+            java.awt.Color c = javax.swing.JColorChooser.showDialog(color, "Trail Color", color.getBackground());
+            if (c != null) {
+                color.setBackground(c);
+                s.set(Settings.TRACK_COLOR, Long.toString(c.getRGB() & 0xFFFFFFFFL));
+                applyTracks(app);
+            }
+        });
+        javax.swing.JSpinner width = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            Double.parseDouble(s.get(Settings.TRACK_WIDTH, "2.5")), 1.0, 10.0, 0.5));
+        width.addChangeListener(e -> {
+            s.set(Settings.TRACK_WIDTH, width.getValue().toString());
+            applyTracks(app);
+        });
+        javax.swing.JSpinner step = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            Double.parseDouble(s.get(Settings.TRACK_STEP, "2")), 0.0, 1000.0, 1.0));
+        step.addChangeListener(e -> {
+            s.set(Settings.TRACK_STEP, step.getValue().toString());
+            applyTracks(app);
+        });
+        return form(new String[] {"Trail color", "Line width", "Smallest move (m)"}, color, width, step);
+    }
+
+    /** Applies the saved trail settings. */
+    public static void applyTracks(AppContext app) {
+        Settings s = app.settings;
+        sa.app.globe.GlobePane.trackColor = new java.awt.Color((int) s.getLong(Settings.TRACK_COLOR, 0xFFFFD54FL), true);
+        try {
+            sa.app.globe.GlobePane.trackWidth = Float.parseFloat(s.get(Settings.TRACK_WIDTH, "2.5"));
+            app.drawings.tracks.setMinStep(Double.parseDouble(s.get(Settings.TRACK_STEP, "2")));
+        } catch (NumberFormatException e) {
+            app.drawings.tracks.setMinStep(sa.app.model.Tracks.MIN_STEP_METERS);
+        }
+        app.workspace.globes().forEach(java.awt.Component::repaint);
     }
 
     // Display page with the coordinate format.
@@ -139,7 +231,25 @@ public final class SettingsPane {
         detail.addActionListener(e -> s.set(Settings.MAP_DETAIL, detail.getSelectedIndex() == 1 ? "standard" : "sharp"));
         JLabel note = PaneKit.hint("Sharp maps load about twice the imagery data of Standard. A change applies when"
             + " TAS II next starts.");
-        return form(new String[] {"Coordinate display", "Map detail", ""}, format, detail, note);
+        JCheckBox center = new JCheckBox("Radial Wheel Center on Click", s.getBool(Settings.RADIAL_CENTER, true));
+        center.addActionListener(e -> {
+            s.set(Settings.RADIAL_CENTER, Boolean.toString(center.isSelected()));
+            sa.app.globe.GlobePane.setCenterOnClick(center.isSelected());
+        });
+        JCheckBox labels = new JCheckBox("Show Shape Labels", s.getBool(Settings.SHOW_SHAPE_LABELS, false));
+        labels.addActionListener(e -> {
+            s.set(Settings.SHOW_SHAPE_LABELS, Boolean.toString(labels.isSelected()));
+            sa.app.globe.ItemGraphics.showShapeLabels = labels.isSelected();
+            app.workspace.globes().forEach(java.awt.Component::repaint);
+        });
+        JCheckBox popups = new JCheckBox("Show notification popups", s.getBool(Settings.NOTIFY_POPUPS, true));
+        popups.addActionListener(e -> s.set(Settings.NOTIFY_POPUPS, Boolean.toString(popups.isSelected())));
+        javax.swing.JSpinner seconds = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            (int) Math.max(1, s.getLong(Settings.NOTIFY_MILLIS, 4000) / 1000), 1, 60, 1));
+        seconds.addChangeListener(e -> s.set(Settings.NOTIFY_MILLIS, Long.toString(((Number) seconds.getValue())
+            .longValue() * 1000)));
+        return form(new String[] {"Coordinate display", "Map detail", "", "", "", "", "Popup seconds"}, format, detail,
+            note, center, labels, popups, seconds);
     }
 
     private static JComponent networkPreferences(AppContext app) {
@@ -150,8 +260,11 @@ public final class SettingsPane {
             app.settings.set(Settings.MESH_ENABLED, Boolean.toString(mesh.isSelected()));
         });
         String ifaces = System.getProperty("sa.mesh.interfaces", "");
-        return form(new String[] {"", "Interfaces"}, mesh,
-            new JLabel(ifaces.isBlank() ? "every interface that is up" : ifaces));
+        int port = app.comms.directPort();
+        return form(new String[] {"", "Interfaces", "Direct TCP port", "TAK Servers"}, mesh,
+            new JLabel(ifaces.isBlank() ? "every interface that is up" : ifaces),
+            new JLabel(port > 0 ? port + " (chats and alerts sent straight to this device)" : "not open"),
+            PaneKit.command("Open TAK Server", "dns", () -> app.docks.setOpen("takserver", true)));
     }
 
     // Builds the GPS Preferences page, where the position source is chosen.
@@ -270,10 +383,6 @@ public final class SettingsPane {
         return page.scroller();
     }
 
-    private static JComponent later() {
-        return PaneKit.pane(null, PaneKit.hint(PaneKit.LATER));
-    }
-
     // Label and field grid for preference pages.
     private static JComponent form(String[] labels, JComponent... fields) {
         JPanel f = new JPanel(new GridBagLayout());
@@ -284,8 +393,12 @@ public final class SettingsPane {
             c.gridx = 0;
             c.anchor = GridBagConstraints.WEST;
             c.insets = new Insets(3, 0, 3, 8);
-            f.add(new JLabel(labels[i]), c);
-            c.gridx = 1;
+            if (labels[i].isEmpty()) {
+                c.gridwidth = 2;
+            } else {
+                f.add(new JLabel(labels[i]), c);
+                c.gridx = 1;
+            }
             c.weightx = 1;
             c.fill = GridBagConstraints.HORIZONTAL;
             f.add(fields[i], c);

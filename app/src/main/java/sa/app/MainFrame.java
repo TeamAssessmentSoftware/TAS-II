@@ -117,6 +117,8 @@ public final class MainFrame extends JFrame {
         app.addNoteListener(this::popNewNotes);
         sa.app.globe.ItemGraphics.showShapeLabels = app.settings.getBool(Settings.SHOW_SHAPE_LABELS, false);
         GlobePane.setCenterOnClick(app.settings.getBool(Settings.RADIAL_CENTER, true));
+        sa.app.panes.SettingsPane.applyReporting(app);
+        sa.app.panes.SettingsPane.applyTracks(app);
         app.comms.addTrafficListener(status::blink);
         // Shows incoming emergencies as red notifications.
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid, AppContext.NoteType.ERROR));

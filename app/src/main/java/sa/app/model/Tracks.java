@@ -15,8 +15,14 @@ public final class Tracks {
     /** Most fixes one trail keeps before dropping its oldest. */
     public static final int MAX_FIXES = 5000;
 
-    /** Smallest move in meters that adds a fix. */
+    /** Default smallest move in meters that adds a fix. */
     public static final double MIN_STEP_METERS = 2;
+    private volatile double minStep = MIN_STEP_METERS;
+
+    /** Sets the smallest move in meters that adds a fix. */
+    public void setMinStep(double meters) {
+        minStep = Math.max(0, meters);
+    }
 
     /** One recorded position. */
     public record Fix(Instant time, GeoPoint point) {
@@ -74,7 +80,7 @@ public final class Tracks {
             }
             List<Fix> fixes = t.fixes();
             if (!fixes.isEmpty()
-                && Geodesy.inverse(fixes.get(fixes.size() - 1).point(), p).distanceMeters() < MIN_STEP_METERS) {
+                && Geodesy.inverse(fixes.get(fixes.size() - 1).point(), p).distanceMeters() < minStep) {
                 return;
             }
             List<Fix> next = new ArrayList<>(fixes.size() + 1);

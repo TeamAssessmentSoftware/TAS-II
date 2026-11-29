@@ -533,8 +533,8 @@ public final class GlobePane extends JComponent {
             drawShape(g, cam, s.kind(), s.points(), s.color(), s.title(), false);
         }
         // Breadcrumb trails under the items.
-        g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(new Color(0xFF, 0xD5, 0x4F));
+        g.setStroke(new BasicStroke(trackWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(trackColor);
         for (sa.app.model.Tracks.Track t : drawings.tracks.all()) {
             List<GeoPoint> line = new ArrayList<>(t.fixes().size());
             t.fixes().forEach(f -> line.add(f.point()));
@@ -1109,6 +1109,11 @@ public final class GlobePane extends JComponent {
             });
         }
     }
+
+    /** Color breadcrumb trails are drawn in. */
+    public static volatile Color trackColor = new Color(0xFF, 0xD5, 0x4F);
+    /** Width in pixels breadcrumb trails are drawn with. */
+    public static volatile float trackWidth = 2.5f;
 
     /** Sets whether radial menus recenter the globe on the clicked spot first. */
     public static void setCenterOnClick(boolean on) {

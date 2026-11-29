@@ -42,6 +42,12 @@ public final class Settings {
     public static final String NOTIFY_MILLIS = "ui.notificationMillis";
     public static final String SHOW_SHAPE_LABELS = "ui.showShapeLabels";
     public static final String RADIAL_CENTER = "ui.radialCenterOnClick";
+    public static final String REPORT_ON = "sa.report";
+    public static final String REPORT_SECONDS = "sa.reportSeconds";
+    public static final String REPORT_DYNAMIC = "sa.reportDynamic";
+    public static final String TRACK_COLOR = "tracks.color";
+    public static final String TRACK_WIDTH = "tracks.width";
+    public static final String TRACK_STEP = "tracks.minStep";
 
     private final Path file;
     private final Properties props = new Properties();
