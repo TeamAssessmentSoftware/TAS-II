@@ -82,7 +82,7 @@ final class ItemList extends JList<MapItem> {
             JPanel text = new JPanel(new BorderLayout());
             text.setOpaque(false);
             title.setFont(title.getFont().deriveFont(java.awt.Font.BOLD));
-            detail.setFont(detail.getFont().deriveFont(11f));
+            detail.setFont(detail.getFont().deriveFont(Theme.size(11f)));
             text.add(title, BorderLayout.NORTH);
             text.add(detail, BorderLayout.SOUTH);
             add(text, BorderLayout.CENTER);

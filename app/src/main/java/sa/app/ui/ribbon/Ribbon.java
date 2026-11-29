@@ -250,7 +250,7 @@ public final class Ribbon extends JPanel {
         b.setToolTipText(tip);
         b.setVerticalTextPosition(SwingConstants.BOTTOM);
         b.setHorizontalTextPosition(SwingConstants.CENTER);
-        b.setFont(b.getFont().deriveFont(Font.PLAIN, 12f));
+        b.setFont(b.getFont().deriveFont(Font.PLAIN, Theme.size(12f)));
         b.setFocusable(false);
         b.setMargin(new java.awt.Insets(2, 5, 2, 5));
         b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
@@ -267,7 +267,7 @@ public final class Ribbon extends JPanel {
             this.name = name;
             setBorder(BorderFactory.createEmptyBorder(4, 12, 4, 12));
             setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-            setFont(getFont().deriveFont(13f));
+            setFont(getFont().deriveFont(Theme.size(13f)));
             addMouseListener(new MouseAdapter() {
                 @Override
                 public void mousePressed(MouseEvent e) {

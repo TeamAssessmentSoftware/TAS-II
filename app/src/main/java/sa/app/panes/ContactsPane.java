@@ -22,7 +22,7 @@ public final class ContactsPane {
 
     public static JComponent create(AppContext app) {
         JLabel me = new JLabel(app.self.callsign(), Icons.get("person", 18), JLabel.LEFT);
-        me.setFont(me.getFont().deriveFont(Font.BOLD, 13f));
+        me.setFont(me.getFont().deriveFont(Font.BOLD, Theme.size(13f)));
         app.self.addListener(() -> javax.swing.SwingUtilities.invokeLater(() -> me.setText(app.self.callsign())));
 
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("Contacts");

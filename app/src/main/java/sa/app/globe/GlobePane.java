@@ -325,7 +325,7 @@ public final class GlobePane extends JComponent {
         if (text == null || color == null) {
             return;
         }
-        g.setFont(getFont().deriveFont(Font.BOLD, 12f));
+        g.setFont(getFont().deriveFont(Font.BOLD, Theme.size(12f)));
         FontMetrics fm = g.getFontMetrics();
         int h = fm.getHeight() + 4;
         double light = (0.299 * color.getRed() + 0.587 * color.getGreen() + 0.114 * color.getBlue()) / 255;
@@ -382,7 +382,7 @@ public final class GlobePane extends JComponent {
             }
         } else {
             g.setColor(Theme.palette().textDim());
-            g.setFont(getFont().deriveFont(14f));
+            g.setFont(getFont().deriveFont(Theme.size(14f)));
             String msg = failure != null ? "Globe unavailable: " + failure : "Loading Globe";
             centerd(g, msg, getWidth() / 2, getHeight() / 2);
         }
@@ -482,7 +482,7 @@ public final class GlobePane extends JComponent {
     }
 
     private void drawShapes(Graphics2D g, Surface cam) {
-        g.setFont(getFont().deriveFont(Font.BOLD, 12f));
+        g.setFont(getFont().deriveFont(Font.BOLD, Theme.size(12f)));
         // Received shapes go under everything else.
         String selectedUid = store.selected().map(MapItem::uid).orElse(null);
         for (MapItem item : store.all()) {
@@ -571,7 +571,7 @@ public final class GlobePane extends JComponent {
     private void drawItems(Graphics2D g, Surface cam) {
         hits.clear();
         Instant now = Instant.now();
-        g.setFont(getFont().deriveFont(Font.BOLD, 12f));
+        g.setFont(getFont().deriveFont(Font.BOLD, Theme.size(12f)));
         for (MapItem item : store.all()) {
             if (store.isHidden(item.uid())) {
                 continue;
@@ -650,7 +650,7 @@ public final class GlobePane extends JComponent {
         n.setColor(fg);
         n.fillPolygon(new int[] {cx, cx - 4, cx + 4}, new int[] {cy - 18, cy - 12, cy - 12}, 3);
         n.fillPolygon(new int[] {cx, cx - 4, cx + 4}, new int[] {cy + 18, cy + 12, cy + 12}, 3);
-        n.setFont(getFont().deriveFont(Font.BOLD, 15f));
+        n.setFont(getFont().deriveFont(Font.BOLD, Theme.size(15f)));
         FontMetrics fm = n.getFontMetrics();
         n.drawString("N", cx - fm.stringWidth("N") / 2, cy + fm.getAscent() / 2 - 2);
         n.dispose();
@@ -683,7 +683,7 @@ public final class GlobePane extends JComponent {
         double down = 90 - tilt;
         g.drawArc(ax, ay, 2 * r, 2 * r, (int) Math.round(down) - 12, 24);
         g.setColor(Color.WHITE);
-        g.setFont(getFont().deriveFont(Font.BOLD, 11f));
+        g.setFont(getFont().deriveFont(Font.BOLD, Theme.size(11f)));
         g.drawString(String.format(Locale.ROOT, "%.0f°", down), dial.x + 1, dial.y + r - 2);
 
         // Tilt slider.
@@ -777,7 +777,7 @@ public final class GlobePane extends JComponent {
         g.drawLine(x, y, x + px, y);
         g.drawLine(x, y - 6, x, y);
         g.drawLine(x + px, y - 6, x + px, y);
-        g.setFont(getFont().deriveFont(12f));
+        g.setFont(getFont().deriveFont(Theme.size(12f)));
         String text = nice >= 1000 ? fmt(nice / 1000) + " Km" : fmt(nice) + " m";
         FontMetrics fm = g.getFontMetrics();
         int tw = fm.stringWidth(text);
@@ -799,13 +799,13 @@ public final class GlobePane extends JComponent {
         CameraState s = view.camera();
         StringBuilder sb = new StringBuilder(String.format(Locale.ROOT, "Eye Alt %,d m", Math.round(s.height())));
         if (pointer.isPresent()) {
-            sb.append("  ").append(format.format(pointer.get()).replace(" ", "")).append("  Elev ")
+            sb.append(' ').append(format.format(pointer.get())).append(" Elev ")
                 .append(elevationText(pointer.get(), s.height()));
         } else {
-            sb.append("  Off Globe");
+            sb.append(" Off Globe");
         }
         // White text with a black outline.
-        Font font = new Font(Font.MONOSPACED, Font.PLAIN, 13);
+        Font font = getFont().deriveFont(Font.PLAIN, Theme.size(13f));
         java.awt.Shape outline = font.createGlyphVector(g.getFontRenderContext(), sb.toString())
             .getOutline(6, getHeight() - 8);
         g.setStroke(new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
@@ -850,7 +850,7 @@ public final class GlobePane extends JComponent {
                 colors.add(p.cyan());
             }
         }
-        g.setFont(getFont().deriveFont(Font.PLAIN, 15f));
+        g.setFont(getFont().deriveFont(Font.PLAIN, Theme.size(15f)));
         FontMetrics fm = g.getFontMetrics();
         int w = 0;
         for (String l : lines) {
@@ -877,7 +877,7 @@ public final class GlobePane extends JComponent {
             return "N/A";
         }
         return switch (elevation.at(at, sa.app.maps.Elevation.zoomFor(eyeHeight))) {
-            case sa.app.maps.Elevation.Reading.Meters m -> String.format(Locale.ROOT, "%,d m MSL", Math.round(m.value()));
+            case sa.app.maps.Elevation.Reading.Meters m -> String.format(Locale.ROOT, "%,.2f m msl", m.value());
             case sa.app.maps.Elevation.Reading.Loading l -> "...";
             case sa.app.maps.Elevation.Reading.Unavailable u -> "N/A";
         };
@@ -894,7 +894,7 @@ public final class GlobePane extends JComponent {
     }
 
     private void drawBanner(Graphics2D g, String text) {
-        g.setFont(getFont().deriveFont(Font.BOLD, 14f));
+        g.setFont(getFont().deriveFont(Font.BOLD, Theme.size(14f)));
         FontMetrics fm = g.getFontMetrics();
         int w = fm.stringWidth(text) + 30;
         int x = (getWidth() - w) / 2;

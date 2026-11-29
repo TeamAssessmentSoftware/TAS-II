@@ -41,7 +41,7 @@ public final class SettingsPane {
         CardLayout cards = new CardLayout();
         JPanel deck = new JPanel(cards);
         JLabel heading = new JLabel("Preferences");
-        heading.setFont(heading.getFont().deriveFont(Font.PLAIN, 18f));
+        heading.setFont(heading.getFont().deriveFont(Font.PLAIN, Theme.size(18f)));
         JButton back = new JButton(Icons.get("arrow_back", 16));
         back.setEnabled(false);
         back.addActionListener(e -> {

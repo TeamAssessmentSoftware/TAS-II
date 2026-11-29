@@ -120,7 +120,7 @@ final class RadialMenu {
                 Symbols.frame(g, sa.core.cot.Affiliation.valueOf(act.icon().substring(6)), mx, my, 20);
             } else if (act.icon().isEmpty()) {
                 // Wedges without an icon show their name.
-                g.setFont(g.getFont().deriveFont(java.awt.Font.PLAIN, 11f));
+                g.setFont(g.getFont().deriveFont(java.awt.Font.PLAIN, sa.app.ui.Theme.size(11f)));
                 int w = g.getFontMetrics().stringWidth(act.label());
                 g.setColor(fg);
                 g.drawString(act.label(), (int) (mx - w / 2.0), (int) (my + 4));
@@ -131,7 +131,7 @@ final class RadialMenu {
         if (hover >= 0) {
             Action act = actions.get(hover);
             String text = act.label() + (act.enabled() ? "" : " (not available yet)");
-            g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, 12f));
+            g.setFont(g.getFont().deriveFont(java.awt.Font.BOLD, sa.app.ui.Theme.size(12f)));
             int w = g.getFontMetrics().stringWidth(text);
             g.setColor(new Color(0, 0, 0, 190));
             g.fillRoundRect((int) cx - w / 2 - 6, (int) (cy + OUTER + 6), w + 12, 20, 6, 6);

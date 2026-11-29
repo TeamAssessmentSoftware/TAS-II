@@ -161,7 +161,7 @@ public final class Workspace extends JPanel {
             bar.setBorder(BorderFactory.createEmptyBorder(1, 0, 1, 4));
             tab.setBackground(p.accent());
             tab.setBorder(BorderFactory.createEmptyBorder(3, 10, 3, 8));
-            title.setFont(title.getFont().deriveFont(Font.PLAIN, 12f));
+            title.setFont(title.getFont().deriveFont(Font.PLAIN, Theme.size(12f)));
             title.setForeground(p.onAccent());
             title.setIcon(Icons.get("public", 14, p.onAccent()));
             tab.add(title);

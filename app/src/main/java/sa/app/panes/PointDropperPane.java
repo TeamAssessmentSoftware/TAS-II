@@ -181,7 +181,7 @@ public final class PointDropperPane {
         help.setToolTipText("Examples: 38.8895 -77.0353 | 38 53.37N 77 2.12W | 18S UJ 23487 06483");
         JLabel formats = new JLabel("Location may be formatted as decimal degrees, DM, DMS, or MGRS.");
         formats.setForeground(sa.app.ui.Theme.palette().textDim());
-        formats.setFont(formats.getFont().deriveFont(11f));
+        formats.setFont(formats.getFont().deriveFont(sa.app.ui.Theme.size(11f)));
         locBody.add(PaneKit.stretch(new JComponent[] {formats}, help));
         locBody.add(PaneKit.stretch(new JComponent[] {where}));
         locBody.add(PaneKit.trailing(error, ok, cancel));

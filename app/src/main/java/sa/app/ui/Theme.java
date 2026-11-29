@@ -3,16 +3,16 @@ package sa.app.ui;
 import com.formdev.flatlaf.FlatDarkLaf;
 import com.formdev.flatlaf.FlatLaf;
 import java.awt.Font;
-import java.awt.GraphicsEnvironment;
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Set;
 import javax.swing.UIManager;
 
 /** Installs FlatLaf dark with the active palette. */
 public final class Theme {
 
     private static Palette palette = Palette.TAKX;
+
+    private static float base = 12f;
 
     private Theme() {
     }
@@ -50,18 +50,13 @@ public final class Theme {
         FlatDarkLaf.setup();
         // Show label text as typed, never as HTML.
         UIManager.put("LabelUI", PlainLabelUI.class.getName());
-        UIManager.put("defaultFont", pickFont());
+        Font f = UIManager.getFont("defaultFont");
+        base = f != null ? f.getSize2D() : 12f;
         FlatLaf.updateUI();
     }
 
-    // Prefers Arial or Segoe UI, then any sans font.
-    private static Font pickFont() {
-        Set<String> have = Set.of(GraphicsEnvironment.getLocalGraphicsEnvironment().getAvailableFontFamilyNames());
-        for (String name : new String[] {"Segoe UI", "Arial", "Liberation Sans", "Noto Sans", "DejaVu Sans"}) {
-            if (have.contains(name)) {
-                return new Font(name, Font.PLAIN, 12);
-            }
-        }
-        return new Font(Font.SANS_SERIF, Font.PLAIN, 12);
+    /** Scales a font size laid out against a 12 pixel base to the platform's UI font. */
+    public static float size(float designed) {
+        return designed * base / 12f;
     }
 }

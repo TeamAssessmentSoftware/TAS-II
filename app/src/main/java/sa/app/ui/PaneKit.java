@@ -97,7 +97,7 @@ public final class PaneKit {
             bar.setBorder(BorderFactory.createEmptyBorder(3, 8, 3, 6));
             title = new JLabel(name);
             title.setForeground(Theme.palette().onAccent());
-            title.setFont(title.getFont().deriveFont(Font.BOLD, 12f));
+            title.setFont(title.getFont().deriveFont(Font.BOLD, Theme.size(12f)));
             bar.add(title, BorderLayout.WEST);
             bar.add(chevron, BorderLayout.EAST);
             bar.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -143,7 +143,7 @@ public final class PaneKit {
         if (label != null) {
             b.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
             b.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
-            b.setFont(b.getFont().deriveFont(12f));
+            b.setFont(b.getFont().deriveFont(Theme.size(12f)));
         }
         if (action == null) {
             b.setEnabled(false);
@@ -267,7 +267,7 @@ public final class PaneKit {
     public static JLabel hint(String text) {
         JLabel l = PlainLabelUI.html("<html>" + text + "</html>");
         l.setForeground(Theme.palette().textDim());
-        l.setFont(l.getFont().deriveFont(11f));
+        l.setFont(l.getFont().deriveFont(Theme.size(12f)));
         return l;
     }
 
@@ -278,7 +278,7 @@ public final class PaneKit {
             com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE_BORDERLESS);
         b.setMargin(new java.awt.Insets(1, 2, 1, 2));
         b.setForeground(Theme.palette().cyan());
-        b.setFont(b.getFont().deriveFont(11f));
+        b.setFont(b.getFont().deriveFont(Theme.size(12f)));
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         b.setToolTipText(url);
         b.addActionListener(e -> Thread.ofVirtual().start(() -> {

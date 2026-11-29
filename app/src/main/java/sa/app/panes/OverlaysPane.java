@@ -241,4 +241,18 @@ public final class OverlaysPane {
             }
         }
     }
+
+    /** Tree rows with a divider line under each, as TAKX draws its overlay categories. */
+    private static final class RowLines extends javax.swing.tree.DefaultTreeCellRenderer {
+        @Override
+        public java.awt.Component getTreeCellRendererComponent(JTree tree, Object value, boolean selected,
+                boolean expanded, boolean leaf, int row, boolean focus) {
+            super.getTreeCellRendererComponent(tree, value, selected, expanded, leaf, row, focus);
+            setIcon(null);
+            setBorder(javax.swing.BorderFactory.createCompoundBorder(
+                javax.swing.BorderFactory.createMatteBorder(0, 0, 1, 0, Theme.palette().line()),
+                javax.swing.BorderFactory.createEmptyBorder(0, 4, 0, 24)));
+            return this;
+        }
+    }
 }

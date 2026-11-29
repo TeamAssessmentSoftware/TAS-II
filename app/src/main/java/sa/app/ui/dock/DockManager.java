@@ -274,7 +274,7 @@ public final class DockManager {
                 setBackground(on ? pal.accent() : pal.backgroundLighter());
                 JLabel name = new JLabel(p.title(), Icons.get(p.icon(), 14, on ? pal.onAccent() : pal.icon()), JLabel.LEFT);
                 name.setForeground(on ? pal.onAccent() : pal.text());
-                name.setFont(name.getFont().deriveFont(Font.PLAIN, 12f));
+                name.setFont(name.getFont().deriveFont(Font.PLAIN, Theme.size(12f)));
                 JLabel x = new JLabel(Icons.get("close", 13, on ? pal.onAccent() : pal.textDim()));
                 x.setToolTipText("Close " + p.title());
                 x.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -308,7 +308,7 @@ public final class DockManager {
                 setAlignmentY(TOP_ALIGNMENT);
                 setToolTipText(pane.title());
                 setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                setFont(new JLabel().getFont().deriveFont(Font.PLAIN, 13f));
+                setFont(new JLabel().getFont().deriveFont(Font.PLAIN, Theme.size(13f)));
                 addMouseListener(new MouseAdapter() {
                     @Override
                     public void mousePressed(MouseEvent e) {

@@ -62,7 +62,7 @@ public final class ItemDialogs {
         JTextArea raw = new JTextArea(8, 60);
         raw.setEditable(false);
         raw.setLineWrap(true);
-        raw.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
+        raw.setFont(new Font(Font.MONOSPACED, Font.PLAIN, Math.round(sa.app.ui.Theme.size(11f))));
         table.getSelectionModel().addListSelectionListener(ev -> {
             int r = table.getSelectedRow();
             CotEvent e = r < 0 ? null : versions.get(r).lastEvent();

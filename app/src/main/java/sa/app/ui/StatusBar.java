@@ -85,7 +85,7 @@ public final class StatusBar extends JPanel {
         messages.setToolTipText("System Messages");
         messages.addActionListener(e -> onMessages.run());
         setMessageCount(0);
-        clock.setFont(clock.getFont().deriveFont(Font.PLAIN, 12f));
+        clock.setFont(clock.getFont().deriveFont(Font.PLAIN, Theme.size(12f)));
         flat(network);
         network.setHorizontalTextPosition(JButton.LEFT);
         network.addActionListener(e -> onNetwork.run());
