@@ -183,7 +183,8 @@ public final class PointDropperPane {
         formats.setFont(formats.getFont().deriveFont(sa.app.ui.Theme.size(11f)));
         locBody.add(PaneKit.stretch(new JComponent[] {formats}, help));
         locBody.add(PaneKit.stretch(new JComponent[] {where}));
-        locBody.add(PaneKit.trailing(error, ok, cancel));
+        locBody.add(PaneKit.stretch(new JComponent[] {parsed}));
+        locBody.add(PaneKit.trailing(ok, cancel));
 
         JButton importPoints = new JButton("Import Points");
         importPoints.setEnabled(false);
