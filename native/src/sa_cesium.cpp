@@ -617,6 +617,91 @@ private:
     OverriddenResponse response_;
 };
 
+// Response that says the tile does not exist.
+class NotFoundResponse final : public IAssetResponse {
+public:
+    uint16_t statusCode() const noexcept override { return 404; }
+    std::string contentType() const override { return "text/plain"; }
+    const HttpHeaders& headers() const noexcept override { return headers_; }
+    std::span<const std::byte> data() const noexcept override { return {}; }
+
+private:
+    HttpHeaders headers_;
+};
+
+// Request wrapper that carries a NotFoundResponse in place of the server's answer.
+class NotFoundRequest final : public IAssetRequest {
+public:
+    explicit NotFoundRequest(std::shared_ptr<IAssetRequest> inner) : inner_(std::move(inner)) {}
+    const std::string& method() const noexcept override { return inner_->method(); }
+    const std::string& url() const noexcept override { return inner_->url(); }
+    const HttpHeaders& headers() const noexcept override { return inner_->headers(); }
+    const IAssetResponse* response() const noexcept override { return &response_; }
+
+private:
+    std::shared_ptr<IAssetRequest> inner_;
+    NotFoundResponse response_;
+};
+
+// Answers not found for "no imagery here" placeholder tiles, so the globe draws the coarser tile above instead.
+class MissingTileAccessor final : public IAssetAccessor {
+public:
+    explicit MissingTileAccessor(std::shared_ptr<IAssetAccessor> inner) : inner_(std::move(inner)) {}
+
+    Future<std::shared_ptr<IAssetRequest>> get(const AsyncSystem& async, const std::string& url,
+        const std::vector<THeader>& headers) override {
+        return inner_->get(async, askForNotFound(url), headers).thenImmediately(screen);
+    }
+
+    Future<std::shared_ptr<IAssetRequest>> request(const AsyncSystem& async, const std::string& verb,
+        const std::string& url, const std::vector<THeader>& headers, const std::span<const std::byte>& body) override {
+        return inner_->request(async, verb, url, headers, body);
+    }
+
+    void tick() noexcept override { inner_->tick(); }
+
+    // ArcGIS tile services send a "Map data not yet available" picture unless asked to answer not found.
+    static std::string askForNotFound(const std::string& url) {
+        bool arcgis = url.find("/MapServer/tile/") != std::string::npos
+            || url.find("/ImageServer/tile/") != std::string::npos;
+        if (!arcgis || url.find("blankTile=") != std::string::npos) {
+            return url;
+        }
+        return url + (url.find('?') == std::string::npos ? "?" : "&") + "blankTile=false";
+    }
+
+private:
+    // Size and FNV-1a hash of Esri's 256 pixel "Map data not yet available" tile.
+    static constexpr size_t ESRI_PLACEHOLDER_SIZE = 2521;
+    static constexpr uint64_t ESRI_PLACEHOLDER_HASH = 0x0ULL;
+
+    static uint64_t fnv1a(std::span<const std::byte> data) {
+        uint64_t h = 0xcbf29ce484222325ULL;
+        for (std::byte b : data) {
+            h = (h ^ uint64_t(b)) * 0x100000001b3ULL;
+        }
+        return h;
+    }
+
+    static std::shared_ptr<IAssetRequest> screen(std::shared_ptr<IAssetRequest>&& req) {
+        const IAssetResponse* res = req->response();
+        if (!res || res->statusCode() != 200) {
+            return std::move(req);
+        }
+        const HttpHeaders& h = res->headers();
+        auto info = h.find("X-VE-Tile-Info");
+        bool bingEmpty = info != h.end() && info->second == "no-tile";
+        std::span<const std::byte> data = res->data();
+        bool esriEmpty = data.size() == ESRI_PLACEHOLDER_SIZE && fnv1a(data) == ESRI_PLACEHOLDER_HASH;
+        if (bingEmpty || esriEmpty) {
+            return std::make_shared<NotFoundRequest>(std::move(req));
+        }
+        return std::move(req);
+    }
+
+    std::shared_ptr<IAssetAccessor> inner_;
+};
+
 // Keeps image and terrain tiles fresh in the cache for at least 30 days.
 class FreshTilesAccessor final : public IAssetAccessor {
 public:
