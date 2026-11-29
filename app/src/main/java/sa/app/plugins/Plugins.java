@@ -89,7 +89,8 @@ public final class Plugins {
     public void loadAll(Ribbon ribbon) {
         this.ribbon = ribbon;
         entries.clear();
-        Set<String> off = disabled();
+        Set<String> gone = deletePending();
+        Set<String> off = names(DISABLED);
         List<Path> jars = new ArrayList<>();
         try (DirectoryStream<Path> found = Files.newDirectoryStream(dir, "*.jar")) {
             found.forEach(jars::add);
@@ -101,7 +102,9 @@ public final class Plugins {
         jars.sort(null);
         for (Path jar : jars) {
             String file = jar.getFileName().toString();
-            if (off.contains(file)) {
+            if (gone.contains(file)) {
+                entries.add(new Entry(jar, file, "", "", "Could not delete; delete it from the plugins folder", false));
+            } else if (off.contains(file)) {
                 entries.add(new Entry(jar, file, "", "", "Turned off", false));
             } else {
                 load(jar);
@@ -110,14 +113,17 @@ public final class Plugins {
         fire();
     }
 
-    /** Copies a jar into the plugins folder and starts it. */
+    /** Copies a jar into the plugins folder, turns it on and starts it. */
     public void install(Path jar) throws IOException {
         Files.createDirectories(dir);
         Path target = dir.resolve(jar.getFileName());
-        if (entries.stream().anyMatch(e -> e.jar().equals(target) && e.status().equals("Running"))) {
+        if (loaders.containsKey(target)) {
             throw new IOException(target.getFileName() + " is running; remove it and restart TAS II first");
         }
         Files.copy(jar, target, StandardCopyOption.REPLACE_EXISTING);
+        String file = target.getFileName().toString();
+        change(DISABLED, file, false);
+        change(REMOVE, file, false);
         entries.removeIf(e -> e.jar().equals(target));
         load(target);
         fire();
@@ -125,33 +131,27 @@ public final class Plugins {
 
     /** Turns a plugin jar on or off, which takes effect when TAS II next starts. */
     public void setEnabled(Path jar, boolean on) {
-        Set<String> off = disabled();
-        String file = jar.getFileName().toString();
-        if (on) {
-            off.remove(file);
-        } else {
-            off.add(file);
-        }
-        app.settings.set(DISABLED, String.join(",", off));
-        entries.replaceAll(e -> e.jar().equals(jar) ? new Entry(e.jar(), e.name(), e.version(), e.description(),
-            on ? "Turns on when TAS II next starts" : "Turns off when TAS II next starts", on) : e);
-        fire();
+        change(DISABLED, jar.getFileName().toString(), !on);
+        status(jar, on ? "Turns on when TAS II next starts" : "Turns off when TAS II next starts", on);
     }
 
-    /** Turns a plugin off and deletes its jar, which a running plugin keeps until TAS II restarts. */
-    public void remove(Path jar) throws IOException {
-        setEnabled(jar, false);
+    /** Turns a plugin off and deletes its jar now, or when TAS II next starts if the jar is still open. */
+    public void remove(Path jar) {
+        String file = jar.getFileName().toString();
+        change(DISABLED, file, true);
         try {
             Files.deleteIfExists(jar);
+            change(DISABLED, file, false);
             entries.removeIf(e -> e.jar().equals(jar));
+            fire();
         } catch (IOException e) {
-            throw new IOException("could not delete " + jar.getFileName() + " while it is loaded; it stays off and"
-                + " can be deleted after a restart", e);
+            LOG.info("plugin {} is open, so it is deleted at the next start: {}", file, e.toString());
+            change(REMOVE, file, true);
+            status(jar, "Removed when TAS II next starts", false);
         }
-        fire();
     }
 
-    /** Stops every running plugin, and is safe to call twice. */
+    /** Stops every running plugin and closes its jar, and is safe to call twice. */
     public void stopAll() {
         for (Plugin p : running) {
             try {
@@ -161,21 +161,25 @@ public final class Plugins {
             }
         }
         running.clear();
+        loaders.values().forEach(Plugins::closeQuietly);
+        loaders.clear();
     }
 
-    /** Plugins a jar offers through the service loader. */
-    static List<Plugin> discover(Path jar) throws IOException {
+    /** Opens a jar and finds the plugins it offers through the service loader. */
+    static Found discover(Path jar) throws IOException {
         URLClassLoader loader = new URLClassLoader(new URL[] {jar.toUri().toURL()}, Plugin.class.getClassLoader());
         try {
-            return ServiceLoader.load(Plugin.class, loader).stream().map(ServiceLoader.Provider::get).toList();
-        } catch (ServiceConfigurationError | LinkageError e) {
+            return new Found(loader,
+                ServiceLoader.load(Plugin.class, loader).stream().map(ServiceLoader.Provider::get).toList());
+        } catch (ServiceConfigurationError | LinkageError | RuntimeException e) {
+            closeQuietly(loader);
             throw new IOException(e.getMessage(), e);
         }
     }
 
     private void load(Path jar) {
         String file = jar.getFileName().toString();
-        List<Plugin> found;
+        Found found;
         try {
             found = discover(jar);
         } catch (IOException e) {
@@ -183,20 +187,57 @@ public final class Plugins {
             entries.add(new Entry(jar, file, "", "", "Could not load: " + e.getMessage(), true));
             return;
         }
-        if (found.isEmpty()) {
+        if (found.plugins().isEmpty()) {
             entries.add(new Entry(jar, file, "", "", "No plugin in this jar", true));
         }
-        for (Plugin p : found) {
+        boolean started = false;
+        for (Plugin p : found.plugins()) {
             String name = nameOf(p, file);
             try {
                 p.start(new PluginHost(name));
                 running.add(p);
+                started = true;
                 entries.add(new Entry(jar, name, p.version(), p.description(), "Running", true));
                 LOG.info("plugin {} {} started from {}", name, p.version(), file);
             } catch (RuntimeException | LinkageError e) {
                 LOG.warn("plugin {} failed to start", name, e);
                 entries.add(new Entry(jar, name, "", "", "Failed to start: " + e, true));
             }
+        }
+        if (started) {
+            loaders.put(jar, found.loader());
+        } else {
+            closeQuietly(found.loader());
+        }
+    }
+
+    // Deletes the jars a remove could not delete last run, and returns the ones that are still there.
+    private Set<String> deletePending() {
+        Set<String> left = new LinkedHashSet<>();
+        for (String file : names(REMOVE)) {
+            try {
+                Files.deleteIfExists(dir.resolve(file));
+                change(DISABLED, file, false);
+            } catch (IOException e) {
+                LOG.warn("could not delete removed plugin {}", file, e);
+                left.add(file);
+            }
+        }
+        settings.set(REMOVE, String.join(",", left));
+        return left;
+    }
+
+    private void status(Path jar, String status, boolean on) {
+        entries.replaceAll(e -> e.jar().equals(jar)
+            ? new Entry(e.jar(), e.name(), e.version(), e.description(), status, on) : e);
+        fire();
+    }
+
+    private static void closeQuietly(URLClassLoader loader) {
+        try {
+            loader.close();
+        } catch (IOException e) {
+            LOG.warn("could not close a plugin jar", e);
         }
     }
 
