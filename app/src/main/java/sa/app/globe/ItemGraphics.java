@@ -38,6 +38,11 @@ final class ItemGraphics {
     static void drawShape(Graphics2D g, Surface cam, MapItem item, TakGraphics.Shape s, boolean selected) {
         Color stroke = argb(s.strokeArgb());
         float width = Math.max(1.5f, s.strokeWeight());
+        if (s.kind() == TakGraphics.ShapeKind.RANGE_FAN) {
+            sa.core.cot.RangeFans.read(item.lastEvent())
+                .ifPresent(f -> drawRangeFan(g, cam, item, s.center(), f, stroke, width, selected));
+            return;
+        }
         for (List<GeoPoint> ring : outlines(s)) {
             Path2D.Double path = project(cam, ring);
             if (path == null) {
