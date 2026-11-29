@@ -24,6 +24,8 @@ final class CglContext implements GlContext {
     }
 
     static CglContext create() {
+        // CGL's functions come from the OpenGL framework that GL.create loads.
+        GL.create();
         try (MemoryStack stack = MemoryStack.stackPush()) {
             PointerBuffer pix = stack.mallocPointer(1);
             int[] count = new int[1];
@@ -51,7 +53,6 @@ final class CglContext implements GlContext {
                 CGL.CGLDestroyContext(ctx.get(0));
                 throw new IllegalStateException("CGL: make current failed");
             }
-            GL.create();
             return new CglContext(ctx.get(0));
         }
     }

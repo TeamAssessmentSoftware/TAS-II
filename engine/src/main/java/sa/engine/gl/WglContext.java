@@ -94,11 +94,12 @@ final class WglContext implements GlContext {
             if (format == 0 || !GDI32.SetPixelFormat(null, hdc, format, pfd)) {
                 throw new IllegalStateException("WGL: no usable pixel format");
             }
+            // WGL's functions come from the opengl32 library that GL.create loads.
+            GL.create();
             long legacy = WGL.wglCreateContext(null, hdc);
             if (legacy == 0 || !WGL.wglMakeCurrent(null, hdc, legacy)) {
                 throw new IllegalStateException("WGL: legacy context failed");
             }
-            GL.create();
             GL.createCapabilitiesWGL();
             long core = WGLARBCreateContext.wglCreateContextAttribsARB(hdc, 0L, stack.ints(
                 WGLARBCreateContext.WGL_CONTEXT_MAJOR_VERSION_ARB, 4,
