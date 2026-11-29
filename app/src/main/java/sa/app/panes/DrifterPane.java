@@ -115,14 +115,14 @@ public final class DrifterPane {
         });
         JButton edit = PaneKit.command("Edit", "edit", () -> selected(table, rows.get())
             .ifPresent(d -> app.store.get(d.uid()).ifPresent(item -> setUp(app, table, item, d.setup()))));
-        JButton play = PaneKit.command("Play/Pause", "play_pause", () -> selected(table, rows.get()).ifPresent(d -> {
+        JButton play = PaneKit.command("Play/Pause", "play_arrow", () -> selected(table, rows.get()).ifPresent(d -> {
             if (d.state() == Drifters.State.PAUSED) {
                 drifters.resume(d.uid(), Instant.now());
             } else {
                 drifters.pause(d.uid());
             }
         }));
-        JButton reset = PaneKit.command("Reset", "restart_alt", () -> selected(table, rows.get())
+        JButton reset = PaneKit.command("Reset", "refresh", () -> selected(table, rows.get())
             .ifPresent(d -> drifters.reset(d.uid(), Instant.now())));
         JButton delete = PaneKit.command("Delete", "delete", () -> selected(table, rows.get())
             .ifPresent(d -> drifters.remove(d.uid())));

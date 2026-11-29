@@ -28,6 +28,8 @@ public final class AppContext {
     public final Comms comms;
     // Our shared DP1 to DP3 pointers.
     public final sa.app.comms.DigitalPointers pointers;
+    // Markers moving on a heading or along a route.
+    public final sa.app.model.Drifters drifters;
     public final GlobeEngine engine;
     public final MapLayers layers;
     public final Workspace workspace;
@@ -53,6 +55,7 @@ public final class AppContext {
         this.store = store;
         this.comms = comms;
         this.pointers = new sa.app.comms.DigitalPointers(comms::identity, comms::publish, store);
+        this.drifters = new sa.app.model.Drifters(store);
         this.engine = engine;
         this.layers = layers;
         this.workspace = workspace;

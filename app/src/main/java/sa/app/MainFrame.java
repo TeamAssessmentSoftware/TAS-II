@@ -214,6 +214,7 @@ public final class MainFrame extends JFrame {
         reg("alert", "ALERT", "warning", Pane.Side.RIGHT, false, () -> AlertPane.create(app));
         reg("pointdropper", "Point Dropper", "add_location", Pane.Side.RIGHT, false, () -> PointDropperPane.create(app));
         reg("routes", "Routes", "route", Pane.Side.RIGHT, false, () -> sa.app.panes.RoutesPane.create(app));
+        reg("drifter", "Drifter", "sailing", Pane.Side.RIGHT, false, () -> sa.app.panes.DrifterPane.create(app));
         reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, () -> ChatsPane.create(app));
         reg("properties", "Properties", "settings", Pane.Side.RIGHT, false, () -> PropertiesPane.create(app));
         reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false, LayoutPanes::dataPackages);
@@ -365,7 +366,8 @@ public final class MainFrame extends JFrame {
             .button("bullseye", "Bullseye", "adjust", "Click the center, then the edge", () -> draw(Drawings.Kind.RANGE_RING, false))
             .button("rbcircle", "R&B Circle", "trip_origin", "Click the center, then the edge",
                 () -> draw(Drawings.Kind.RANGE_RING, false))
-            .button("drifter", "Drifter", "sailing", LATER, () -> { })
+            .button("drifter", "Drifter", "sailing", "Move markers on a heading or along a route at a set speed",
+                () -> app.docks.toggle("drifter"))
             .button("bloodhound", "Bloodhound", "pets", "Live range and bearing to an item as either moves; click again to stop",
                 this::bloodhound);
 
@@ -393,7 +395,7 @@ public final class MainFrame extends JFrame {
 
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
-            "mapset", "terrain", "drifter", "importRML", "exportNMEA",
+            "mapset", "terrain", "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);
         }
