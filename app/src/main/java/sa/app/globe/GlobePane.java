@@ -368,6 +368,33 @@ public final class GlobePane extends JComponent {
         return me == null ? Optional.empty() : Optional.of(Geodesy.inverse(me, to));
     }
 
+    /** Map picture with its items and the camera it was drawn from, without on-screen controls. */
+    public record MapShot(java.awt.image.BufferedImage image, Camera camera) {
+    }
+
+    /** Draws the last frame with shapes and items only, or empty before the first frame. */
+    public Optional<MapShot> mapShot() {
+        Frame f = frame;
+        if (f == null) {
+            return Optional.empty();
+        }
+        java.awt.image.BufferedImage img = new java.awt.image.BufferedImage(Math.max(1, getWidth()),
+            Math.max(1, getHeight()), java.awt.image.BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+        view.beginPaint(f);
+        try {
+            g.drawImage(f.image(), 0, 0, getWidth(), getHeight(), null);
+        } finally {
+            view.endPaint();
+        }
+        drawShapes(g, new Surface(f.camera(), surface));
+        drawItems(g, new Surface(f.camera(), surface));
+        g.dispose();
+        return Optional.of(new MapShot(img, f.camera()));
+    }
+
     // Painting.
 
     @Override
