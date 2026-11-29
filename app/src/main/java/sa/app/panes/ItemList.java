@@ -109,6 +109,12 @@ final class ItemList extends JList<MapItem> {
         }
     }
 
+    /** Distance in miles, with two decimals under ten miles. */
+    static String distance(double meters) {
+        double mi = meters / 1609.344;
+        return String.format(Locale.ROOT, mi < 10 ? "%.2f mi" : "%.0f mi", mi);
+    }
+
     static String rangeBearing(Geodesy.Inverse r) {
         double mi = r.distanceMeters() / 1609.344;
         return String.format(Locale.ROOT, mi < 10 ? "%.2f mi %03.0f°T" : "%.0f mi %03.0f°T", mi, r.initialBearing());

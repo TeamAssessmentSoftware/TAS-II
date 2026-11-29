@@ -23,7 +23,7 @@ final class RadialMenu {
     private static final Action CONFIGURE = new Action("configure", "settings", "Configure", true);
     private static final Action OPEN = new Action("open", "folder_open", "Open", true);
     private static final Action DRIFTER = new Action("drifter", "sailing", "Drifter", true);
-    private static final Action BREADCRUMBS = new Action("breadcrumbs", "conversion_path", "Breadcrumbs", false);
+    private static final Action BREADCRUMBS = new Action("breadcrumbs", "conversion_path", "Breadcrumbs", true);
     private static final Action GEOFENCE = new Action("geofence", "fence", "GeoFence", false);
     private static final Action FINE = new Action("fineadjust", "open_with", "Fine Adjust", true);
     private static final Action MEASURE = new Action("measureto", "straighten", "Measure To", true);

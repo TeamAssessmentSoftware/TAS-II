@@ -532,6 +532,17 @@ public final class GlobePane extends JComponent {
         for (Drawings.Shape s : drawings.all()) {
             drawShape(g, cam, s.kind(), s.points(), s.color(), s.title(), false);
         }
+        // Breadcrumb trails under the items.
+        g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(new Color(0xFF, 0xD5, 0x4F));
+        for (sa.app.model.Tracks.Track t : drawings.tracks.all()) {
+            List<GeoPoint> line = new ArrayList<>(t.fixes().size());
+            t.fixes().forEach(f -> line.add(f.point()));
+            Path2D.Double path = line.size() < 2 ? null : ItemGraphics.project(cam, line);
+            if (path != null) {
+                g.draw(path);
+            }
+        }
         // Bloodhound line between its two ends.
         drawings.bloodhound().ifPresent(b -> {
             GeoPoint from = b.fromUid() == null ? self.position()

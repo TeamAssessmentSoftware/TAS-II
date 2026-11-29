@@ -40,14 +40,15 @@ public final class TracksPane {
         JTextField search = new JTextField(10);
         search.putClientProperty("JTextField.placeholderText", "Track Search");
         JLabel count = new JLabel("0 tracks");
-        List<Tracks.Track>[] shown = new List[] {List.of()};
+        java.util.concurrent.atomic.AtomicReference<List<Tracks.Track>> shown =
+            new java.util.concurrent.atomic.AtomicReference<>(List.of());
 
         // Refills the table with trails whose names match the search.
         Runnable refresh = () -> {
             String q = search.getText().trim().toLowerCase(Locale.ROOT);
             List<Tracks.Track> rows = tracks.all().stream()
                 .filter(t -> q.isEmpty() || t.name().toLowerCase(Locale.ROOT).contains(q)).toList();
-            shown[0] = rows;
+            shown.set(rows);
             int keep = table.getSelectedRow();
             model.setRowCount(0);
             for (Tracks.Track t : rows) {
@@ -80,8 +81,8 @@ public final class TracksPane {
         JButton newTrack = PaneKit.tool("add", null, "New Track", () -> newTrack(table, app));
         JButton stop = PaneKit.tool("stop", null, "Start or stop recording the selected track", () -> {
             int r = table.getSelectedRow();
-            if (r >= 0 && r < shown[0].size()) {
-                Tracks.Track t = shown[0].get(r);
+            if (r >= 0 && r < shown.get().size()) {
+                Tracks.Track t = shown.get().get(r);
                 if (t.recording()) {
                     tracks.stop(t.uid());
                 } else {
@@ -91,8 +92,8 @@ public final class TracksPane {
         });
         JButton remove = PaneKit.tool("remove", null, "Remove the selected track", () -> {
             int r = table.getSelectedRow();
-            if (r >= 0 && r < shown[0].size()) {
-                tracks.remove(shown[0].get(r).uid());
+            if (r >= 0 && r < shown.get().size()) {
+                tracks.remove(shown.get().get(r).uid());
             }
         });
         JButton clear = PaneKit.tool("delete", null, "Clear Tracks", () -> {

@@ -147,17 +147,6 @@ public final class LayoutPanes {
         return PaneKit.pane(top, new JScrollPane(tree));
     }
 
-    /** Tracks pane for breadcrumb trails. */
-    public static JComponent tracks(AppContext app) {
-        JLabel self = new JLabel("Self Location Marker", Icons.get("navigation", 18), JLabel.LEFT);
-        JLabel count = new JLabel("0 tracks");
-        JPanel row = new JPanel(new BorderLayout());
-        row.setOpaque(false);
-        row.add(self, BorderLayout.WEST);
-        row.add(count, BorderLayout.EAST);
-        return PaneKit.pane(row, PaneKit.hint("Track recording: " + PaneKit.LATER));
-    }
-
     /** MultiSelector pane for selecting many items at once. */
     public static JComponent multiSelector() {
         JLabel title = new JLabel("Select items with Home ▸ Select");

@@ -258,7 +258,7 @@ public final class MainFrame extends JFrame {
         reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false, LayoutPanes::dataPackages);
         reg("datasync", "Data Sync", "sync", Pane.Side.RIGHT, false, LayoutPanes::dataSync);
         reg("2525", "2525", "military_tech", Pane.Side.RIGHT, false, LayoutPanes::tacGraphics);
-        reg("tracks", "Tracks", "conversion_path", Pane.Side.RIGHT, false, () -> LayoutPanes.tracks(app));
+        reg("tracks", "Tracks", "conversion_path", Pane.Side.RIGHT, false, () -> sa.app.panes.TracksPane.create(app));
         reg("notifications", "Notifications", "notifications", Pane.Side.RIGHT, false,
             () -> NotificationsPane.create(app));
         reg("systemmessages", "System Messages", "terminal", Pane.Side.BOTTOM, false,
@@ -457,6 +457,13 @@ public final class MainFrame extends JFrame {
                 ribbon.setLit("maps2", open);
             }
         });
+        // Adds each moved item and our own position to their trails.
+        app.store.addListener((item, removed) -> {
+            if (item != null && !removed) {
+                app.drawings.tracks.record(item.uid(), item.position(), Instant.now());
+            }
+        });
+        app.self.addListener(() -> app.drawings.tracks.record(app.self.uid(), app.self.position(), Instant.now()));
         // Bloodhound stops when either end leaves the map
         app.store.addListener((item, removed) -> app.drawings.bloodhound().ifPresent(b -> {
             if (removed && (app.store.get(b.toUid()).isEmpty()
@@ -757,6 +764,16 @@ public final class MainFrame extends JFrame {
             }
             case "fineadjust" -> fineAdjust(item, g);
             case "drifter" -> sa.app.panes.DrifterPane.setUp(app, this, item, null);
+            case "breadcrumbs" -> {
+                if (app.drawings.tracks.isRecording(item.uid())) {
+                    app.drawings.tracks.stop(item.uid());
+                    app.notify("Stopped the track for " + item.title());
+                } else {
+                    app.drawings.tracks.start(item.uid(), item.title());
+                    app.drawings.tracks.record(item.uid(), item.position(), Instant.now());
+                    app.notify("Recording a track for " + item.title());
+                }
+            }
             case "editable" -> sa.app.globe.ShapeEditing.edit(app, item, g, false);
             case "orientable" -> sa.app.globe.ShapeEditing.edit(app, item, g, true);
             case "clearalarms" -> {

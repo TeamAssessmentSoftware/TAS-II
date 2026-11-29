@@ -34,6 +34,13 @@ public final class Drawings {
     private Bloodhound bloodhound;
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
+    /** Breadcrumb trails drawn with the other drawings. */
+    public final Tracks tracks = new Tracks();
+
+    public Drawings() {
+        tracks.addListener(this::fire);
+    }
+
     public void addListener(Runnable r) {
         listeners.add(r);
     }
