@@ -137,7 +137,8 @@ public final class ImageOverlays {
                 BufferedImage picture = read(file);
                 List<GeoPoint> placed = georeferenced(file);
                 SwingUtilities.invokeLater(() -> {
-                    List<GeoPoint> corners = placed != null ? placed : inView(picture.getWidth(), picture.getHeight());
+                    List<GeoPoint> corners = placed != null && convex(placed) ? placed
+                        : inView(picture.getWidth(), picture.getHeight());
                     if (corners == null) {
                         app.notify("Overlay Image: point the focused workspace at the ground first");
                         return;
