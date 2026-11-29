@@ -81,6 +81,8 @@ public final class MainFrame extends JFrame {
     private final StatusBar status;
     // Item each globe is following, keyed by globe.
     private final Map<GlobePane, String> following = new HashMap<>();
+    // The click handler each follow tool armed last, keyed by tool.
+    private final Map<String, java.util.function.Consumer<GeoPoint>> follows = new HashMap<>();
     // Next number for each default shape name.
     private final java.util.Map<String, Integer> shapeCounts = new java.util.HashMap<>();
 
