@@ -220,13 +220,64 @@ public final class ProjectDialogs {
         row(display, d, "", PaneKit.hint("Shown across the top and bottom of every workspace, such as a"
             + " classification marking or the name of the area of operations. Leave the text empty for none."));
 
+        sa.app.model.ProjectDetails det = app.projects.details();
+        JPanel details = new JPanel(new GridBagLayout());
+        details.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        JTextField title = new JTextField(det.title(), 28);
+        JTextField projectId = new JTextField(det.id(), 28);
+        JTextField description = new JTextField(det.description(), 28);
+        JTextField start = new JTextField(det.start(), 28);
+        JTextField stop = new JTextField(det.stop(), 28);
+        JTextField location = new JTextField(det.location(), 28);
+        location.putClientProperty("JTextField.placeholderText", "MGRS or latitude and longitude");
+        int dr = row(details, 0, "Title", title);
+        dr = row(details, dr, "Project ID", projectId);
+        dr = row(details, dr, "Description", description);
+        dr = row(details, dr, "Start date", start);
+        dr = row(details, dr, "Stop date", stop);
+        row(details, dr, "Location", location);
+        javax.swing.JTextArea notes = new javax.swing.JTextArea(det.notes(), 10, 40);
+        notes.setLineWrap(true);
+        notes.setWrapStyleWord(true);
+        java.util.Map<String, Long> byType = new java.util.TreeMap<>();
+        app.store.all().stream().filter(Project::keeps).forEach(i -> byType.merge(i.cotType().startsWith("b-m-r") ? "Routes"
+            : i.shape().isPresent() ? "Shapes" : i.cotType().startsWith("a-") ? "Points" : "Other", 1L,
+            Long::sum));
+        JPanel objects = new JPanel(new GridBagLayout());
+        objects.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        int orow = 0;
+        for (var en : byType.entrySet()) {
+            orow = row(objects, orow, en.getKey(), new JLabel(Long.toString(en.getValue())));
+        }
+        if (byType.isEmpty()) {
+            row(objects, 0, "", new JLabel("Nothing of yours on the map yet."));
+        }
+
         JTabbedPane tabs = new JTabbedPane();
         tabs.addTab("Info", info);
+        tabs.addTab("Details", details);
+        tabs.addTab("Map Objects", objects);
+        tabs.addTab("Notes", new javax.swing.JScrollPane(notes));
         tabs.addTab("Display", display);
-        if (JOptionPane.showConfirmDialog(parent, tabs, "Project Settings", JOptionPane.OK_CANCEL_OPTION,
-            JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
-            return;
+        while (true) {
+            if (JOptionPane.showConfirmDialog(parent, tabs, "Project Settings", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+                return;
+            }
+            if (!location.getText().isBlank()) {
+                try {
+                    sa.core.coord.CoordParser.parse(location.getText());
+                } catch (IllegalArgumentException ex) {
+                    JOptionPane.showMessageDialog(parent, "Cannot read that location.", "Project Settings",
+                        JOptionPane.WARNING_MESSAGE);
+                    continue;
+                }
+            }
+            break;
         }
+        app.projects.setDetails(new sa.app.model.ProjectDetails(title.getText().isBlank() ? det.title()
+            : title.getText(), projectId.getText(), description.getText(), start.getText(), stop.getText(),
+            location.getText(), notes.getText()));
         Marking m = (Marking) color.getSelectedItem();
         Color chosen = m == null ? null : m.color() != null ? m.color() : custom[0];
         app.projects.setBanner(text.getText(), chosen == null ? null : chosen.getRGB());
