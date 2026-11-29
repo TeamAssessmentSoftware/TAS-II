@@ -18,6 +18,8 @@
 - Maps tab: import shapefiles in WGS 84, UTM or Web Mercator.
 - Favorites: save the active workspace's view from the Maps tab and fly back to it from the Favorites pane. Help and Report Issue open the guide and the issue form.
 - Sharper map imagery, with a Standard map detail in Display Preferences that uses about half the data.
+- Map tiles just past the edges of each workspace load too, so panning shows ground that is already sharp instead of black gaps and blurry blocks. A first visit to an area loads about half again as much data.
+- The cyan frame around the focused workspace is thinner.
 - The globe renders at full resolution on scaled screens, such as 150% Windows displays and Retina Macs.
 
 ## 0.1.0, 28 November 2026
