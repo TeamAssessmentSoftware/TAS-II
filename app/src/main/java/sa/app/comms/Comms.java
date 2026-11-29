@@ -181,6 +181,10 @@ public final class Comms implements AutoCloseable {
 
     /** Sends to the mesh and every connected server. */
     public void publish(CotEvent e) {
+        // Range fans are ours only, since other TAK clients cannot show them.
+        if (sa.core.cot.RangeFans.isFan(e)) {
+            return;
+        }
         if (mesh.state() == MeshTransport.State.RUNNING) {
             mesh.send(e);
         }

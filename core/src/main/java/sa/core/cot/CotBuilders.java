@@ -83,6 +83,7 @@ public final class CotBuilders {
             case FREEHAND -> "u-d-f-m";
             case RANGE_BEARING_LINE -> "u-rb-a";
             case RANGE_BEARING_CIRCLE -> "u-r-b-c-c";
+            case RANGE_FAN -> throw new IllegalArgumentException("range fans are saved by RangeFans");
         };
         List<XmlElement> d = new ArrayList<>();
         GeoPoint at = s.center();

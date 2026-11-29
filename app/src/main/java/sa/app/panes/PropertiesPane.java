@@ -51,11 +51,18 @@ public final class PropertiesPane {
         rawBody.add(new JScrollPane(raw), BorderLayout.CENTER);
         PaneKit.Section rawSection = new PaneKit.Section("CoT", rawBody);
         rawSection.setOpen(false);
-        stack.add(details).add(rawSection);
+        RangeFanEditor fan = new RangeFanEditor(app);
+        PaneKit.Section fanSection = new PaneKit.Section("Range Fan", fan.component());
+        stack.add(details).add(fanSection).add(rawSection);
 
         Runnable update = () -> {
             grid.removeAll();
             MapItem item = app.store.selected().orElse(null);
+            boolean isFan = item != null && sa.core.cot.RangeFans.isFan(item.lastEvent());
+            fanSection.setVisible(isFan);
+            if (isFan) {
+                fan.show(item);
+            }
             if (item == null) {
                 // Empty state.
                 JLabel none = new JLabel("Nothing Selected", sa.app.ui.Icons.get("warning", 16), JLabel.LEFT);

@@ -72,7 +72,7 @@ public final class KmlFiles {
             }
             Kml.Style style = new Kml.Style(s.strokeArgb(), s.strokeWeight(), s.fillArgb(), s.fillArgb() != null, null);
             switch (s.kind()) {
-                case POLYLINE, RANGE_BEARING_LINE, FREEHAND -> s.lines().stream().filter(l -> l.size() >= 2).forEach(l ->
+                case POLYLINE, RANGE_BEARING_LINE, FREEHAND, RANGE_FAN -> s.lines().stream().filter(l -> l.size() >= 2).forEach(l ->
                     out.add(new Kml.Feature(item.title(), item.remarks(), folder, Kml.Geometry.LINE, l, style)));
                 case POLYGON, RECTANGLE -> s.lines().stream().filter(l -> l.size() >= 3).findFirst().ifPresent(l ->
                     out.add(new Kml.Feature(item.title(), item.remarks(), folder, Kml.Geometry.POLYGON, l, style)));

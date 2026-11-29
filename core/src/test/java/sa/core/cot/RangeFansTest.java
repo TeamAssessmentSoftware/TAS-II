@@ -68,7 +68,7 @@ class RangeFansTest {
         assertThat(back.callsign()).contains("Range Fan 1");
         assertThat(TakGraphics.shape(back)).hasValueSatisfying(s -> {
             assertThat(s.kind()).isEqualTo(TakGraphics.ShapeKind.RANGE_FAN);
-            assertThat(s.lines()).hasSize(f.ranges().size() + 2 + 1);
+            assertThat(s.lines()).hasSize(f.ranges().size() + 1);
         });
     }
 

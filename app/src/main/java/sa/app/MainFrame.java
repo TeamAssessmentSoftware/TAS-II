@@ -338,7 +338,8 @@ public final class MainFrame extends JFrame {
             .separator()
             .button("callout", "Text Callout", "chat", "Place a text callout", () -> draw(Drawings.Kind.LABEL, false))
             .button("textlabel", "Text Label", "title", "Place a text label", () -> draw(Drawings.Kind.LABEL, false))
-            .button("rangefan", "RangeFan", "radar", LATER, () -> { });
+            .button("rangefan", "RangeFan", "radar", "Click the globe to place a range fan, then set it in Properties",
+                this::rangeFan);
 
         ribbon.tab("View")
             .button("gotoarea", "Go to Area", "location_searching", "Click the globe to center it there",
@@ -392,7 +393,7 @@ public final class MainFrame extends JFrame {
 
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
-            "mapset", "terrain", "rangefan", "drifter", "importRML", "exportNMEA",
+            "mapset", "terrain", "drifter", "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);
         }
@@ -510,7 +511,9 @@ public final class MainFrame extends JFrame {
     private void radial(String action, MapItem item, GlobePane g) {
         switch (action) {
             case "send" -> {
-                if (item.lastEvent() != null) {
+                if (sa.core.cot.RangeFans.isFan(item.lastEvent())) {
+                    app.notify("Range fans stay on your own map; other TAK clients cannot show them");
+                } else if (item.lastEvent() != null) {
                     app.comms.publish(item.lastEvent());
                     app.notify("Sent " + item.title());
                 }
@@ -624,6 +627,18 @@ public final class MainFrame extends JFrame {
             m.add(item);
         }
         return m;
+    }
+
+    // Places a range fan with TAKX's starting settings where the globe is clicked and opens its properties.
+    private void rangeFan() {
+        globe().ifPresent(g -> g.armPick("Click the globe to place a range fan", p -> {
+            long n = app.store.all().stream().filter(i -> sa.core.cot.RangeFans.isFan(i.lastEvent())).count() + 1;
+            CotEvent e = sa.core.cot.RangeFans.event(java.util.UUID.randomUUID().toString(), "Range Fan " + n, p,
+                sa.core.cot.RangeFans.Fan.defaults(), Color.WHITE.getRGB(), app.comms.identity(), Instant.now());
+            app.store.put(MapItem.from(e, MapItem.Origin.MINE));
+            app.store.select(e.uid());
+            app.docks.setOpen("properties", true);
+        }));
     }
 
     // Moves a local red X that is not shared to each click until Mark is clicked again.
