@@ -227,7 +227,8 @@ public final class Comms implements AutoCloseable {
     }
 
     private void received(CotEvent e, String source) {
-        if (e.uid().equals(self.uid())) {
+        // Our own position and digital pointers coming back to us are skipped.
+        if (e.uid().equals(self.uid()) || e.uid().startsWith(self.uid() + ".SPI")) {
             return;
         }
         trafficListeners.forEach(l -> SwingUtilities.invokeLater(() -> l.accept(false)));
