@@ -238,8 +238,8 @@ public final class MainFrame extends JFrame {
         reg("settings", "Settings", "settings", Pane.Side.LEFT, false, () -> SettingsPane.create(app));
         reg("plugins", "Plugins", "extension", Pane.Side.LEFT, false, () -> sa.app.plugins.PluginsPane.create(app));
         reg("favorites", "Favorites", "stars", Pane.Side.LEFT, false, () -> sa.app.panes.FavoritesPane.create(app));
-        reg("takserver", "TAK Server", "dns", Pane.Side.RIGHT, false, () -> ConnectionsPane.create(app));
-        reg("contacts", "Contacts", "groups", Pane.Side.RIGHT, false, () -> ContactsPane.create(app));
+        reg("takserver", "TAK Server", "dns", Pane.Side.RIGHT, true, () -> ConnectionsPane.create(app));
+        reg("contacts", "Contacts", "groups", Pane.Side.RIGHT, true, () -> ContactsPane.create(app));
         reg("elevation", "Elevation Tools", "landscape_2", Pane.Side.RIGHT, false, LayoutPanes::elevationTools);
         reg("alert", "ALERT", "warning", Pane.Side.RIGHT, false, () -> AlertPane.create(app));
         reg("pointdropper", "Point Dropper", "add_location", Pane.Side.RIGHT, false, () -> PointDropperPane.create(app));
@@ -252,7 +252,7 @@ public final class MainFrame extends JFrame {
         reg(sa.app.maps.MapSetBuilder.PANE, "Map Set Builder", "grid_on", Pane.Side.RIGHT, false,
             () -> sa.app.maps.MapSetBuilder.pane(app, this));
         reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, () -> ChatsPane.create(app));
-        reg("properties", "Properties", "settings", Pane.Side.RIGHT, false, () -> PropertiesPane.create(app));
+        reg("properties", "Properties", "settings", Pane.Side.RIGHT, true, () -> PropertiesPane.create(app));
         reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false, LayoutPanes::dataPackages);
         reg("datasync", "Data Sync", "sync", Pane.Side.RIGHT, false, LayoutPanes::dataSync);
         reg("2525", "2525", "military_tech", Pane.Side.RIGHT, false, LayoutPanes::tacGraphics);

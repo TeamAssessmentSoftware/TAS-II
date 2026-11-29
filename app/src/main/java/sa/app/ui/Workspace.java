@@ -61,10 +61,11 @@ public final class Workspace extends JPanel {
         if (globes.size() >= MAX_GLOBES) {
             return globes.get(globes.size() - 1).pane;
         }
-        CameraState start = active == null
+        // A new globe opens on the whole Earth above the focused globe's spot.
+        CameraState start = active == null || active.pane.controller() == null
             ? CameraState.lookingDown(39.5, -98.35, 9_000_000)
-            : active.pane.controller() == null ? CameraState.lookingDown(39.5, -98.35, 9_000_000)
-            : active.pane.controller().state();
+            : CameraState.lookingDown(active.pane.controller().state().latitude(),
+                active.pane.controller().state().longitude(), 15_000_000);
         GlobeView view = engine == null ? null : engine.createView(start);
         GlobePane pane = new GlobePane(view, failure, store, self, drawings);
         Holder h = new Holder(globes.size() + 1, pane);
