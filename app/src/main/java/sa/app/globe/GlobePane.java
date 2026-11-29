@@ -874,6 +874,15 @@ public final class GlobePane extends JComponent {
     // Keyboard navigation.
 
     private void bindKeys() {
+        // Delete and Backspace delete the selected item when no tool is running.
+        for (String stroke : new String[] {"DELETE", "BACK_SPACE"}) {
+            key(stroke, () -> {
+                if (pick == null && pickItem == null && drawKind == null && radialHandler != null) {
+                    radial = null;
+                    store.selected().ifPresent(item -> radialHandler.act("delete", item, this));
+                }
+            });
+        }
         // Esc cancels the active tool, or leaves fullscreen.
         key("ESCAPE", () -> {
             if (pick == null && pickItem == null && drawKind == null && radial == null && fullscreen
