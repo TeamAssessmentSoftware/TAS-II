@@ -62,6 +62,8 @@ public final class GlobePane extends JComponent {
     }
 
     private static final int HOLD_MS = 600;
+    // Width in pixels of the cyan frame around the focused workspace.
+    private static final int ACTIVE_BORDER = 2;
     private static final int TOUCH_SLOP = 8;
 
     private final GlobeView view;
