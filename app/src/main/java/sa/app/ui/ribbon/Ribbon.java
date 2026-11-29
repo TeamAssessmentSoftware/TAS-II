@@ -137,6 +137,14 @@ public final class Ribbon extends JPanel {
         }
     }
 
+    /** Shows a picture instead of the themed symbol on every button registered under id. */
+    public void setIcon(String id, javax.swing.Icon icon) {
+        for (AbstractButton b : byId.getOrDefault(id, List.of())) {
+            b.setIcon(icon);
+            b.setDisabledIcon(null);
+        }
+    }
+
     /** Runs an action when a button registered under id is right clicked. */
     public void onRightClick(String id, Runnable action) {
         for (AbstractButton b : byId.getOrDefault(id, List.of())) {
