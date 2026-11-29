@@ -373,10 +373,11 @@ public final class MainFrame extends JFrame {
             .button("report", "Report Issue", "report", "Report a problem or ask for a feature", () -> openPage(ISSUE_URL));
 
         ribbon.tab("Digital Pointer")
-            .button("mark", "Mark", "close", "Click the globe to put a red X there; only you see it", this::mark)
-            .button("dp1", "DP1", "my_location", LATER, () -> { })
-            .button("dp2", "DP2", "my_location", LATER, () -> { })
-            .button("dp3", "DP3", "my_location", LATER, () -> { })
+            .button("mark", "Mark", "close", "Put a red X where you click the globe, only for you; click Mark again to lock it",
+                this::mark)
+            .button("dp1", "DP1", "my_location", DP_TIP, () -> pointer(1))
+            .button("dp2", "DP2", "my_location", DP_TIP, () -> pointer(2))
+            .button("dp3", "DP3", "my_location", DP_TIP, () -> pointer(3))
             .button("placereds", "Place Reds", "diamond", "Each click places a hostile point; Esc to stop", this::placeReds)
             .button("localdp", "Local DP", "public", "Type a position to point at in your own workspaces only", this::localPointer);
 
