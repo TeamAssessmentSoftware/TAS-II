@@ -48,13 +48,13 @@ enum {
 
 // 8-byte fields first so 64-bit layouts have no padding.
 typedef struct sa_primitive {
-    double model[16];            // column-major, primitive space to ECEF metres
+    double model[16];            // column-major, primitive space to ECEF meters
     const float* positions;      // xyz per vertex
     const float* normals;        // xyz per vertex, or NULL
     const float* overlay_uv[4];  // uv per vertex for overlay slot 0..3, or NULL
-    const float* base_uv;        // uv for the base colour texture, or NULL
+    const float* base_uv;        // uv for the base color texture, or NULL
     const uint32_t* indices;     // triangle list
-    const uint8_t* base_pixels;  // RGBA8 base colour texture, or NULL
+    const uint8_t* base_pixels;  // RGBA8 base color texture, or NULL
     float base_color[4];
     int32_t vertex_count;
     int32_t index_count;

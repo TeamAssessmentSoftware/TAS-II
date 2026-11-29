@@ -11,7 +11,7 @@ import sa.core.geo.GeoPoint;
 import sa.engine.Camera;
 import sa.engine.CameraState;
 
-/** Tests that camera moves keep the centre of the view and the eye's distance. */
+/** Tests that camera moves keep the center of the view and the eye's distance. */
 class CameraMathTest {
 
     private static final int W = 1200;
@@ -28,7 +28,7 @@ class CameraMathTest {
             CameraState.lookingDown(0.5, 179.9, 100_000));
     }
 
-    private static GeoPoint centre(CameraState s) {
+    private static GeoPoint center(CameraState s) {
         return new Camera(s, W, H).pickEllipsoid(W / 2.0, H / 2.0).orElseThrow();
     }
 
@@ -38,7 +38,7 @@ class CameraMathTest {
         return Math.sqrt(Math.pow(e[0] - t[0], 2) + Math.pow(e[1] - t[1], 2) + Math.pow(e[2] - t[2], 2));
     }
 
-    // Short-range distance in metres.
+    // Short-range distance in meters.
     private static double apart(GeoPoint a, GeoPoint b) {
         double[] p = Ecef.fromGeodetic(a.latitude(), a.longitude(), 0);
         double[] q = Ecef.fromGeodetic(b.latitude(), b.longitude(), 0);
@@ -47,8 +47,8 @@ class CameraMathTest {
 
     @ParameterizedTest
     @MethodSource("starts")
-    void rightDragTurnsAndTiltsAroundTheCentreOnly(CameraState start) {
-        GeoPoint target = centre(start);
+    void rightDragTurnsAndTiltsAroundTheCenterOnly(CameraState start) {
+        GeoPoint target = center(start);
         double dist = distance(start, target);
         // Long right drag that tilts up while turning, then back down.
         List<double[]> steps = new ArrayList<>();
@@ -61,8 +61,8 @@ class CameraMathTest {
         CameraState s = start;
         for (double[] step : steps) {
             s = CameraMath.orbit(new Camera(s, W, H), step[0], step[1], null);
-            GeoPoint now = centre(s);
-            assertThat(apart(now, target)).as("centre moved at %s", s).isLessThan(Math.max(1, dist * 1e-6));
+            GeoPoint now = center(s);
+            assertThat(apart(now, target)).as("center moved at %s", s).isLessThan(Math.max(1, dist * 1e-6));
             assertThat(distance(s, now) / dist).as("distance changed at %s", s).isCloseTo(1, org.assertj.core.data.Offset.offset(1e-6));
         }
     }
@@ -86,7 +86,7 @@ class CameraMathTest {
         // Dragging back returns the camera.
         CameraState back = CameraMath.pan(new Camera(moved, W, H), tx, ty, fx, fy).orElseThrow();
         // Round trip lands within two pixels of ground.
-        assertThat(apart(centre(back), centre(start))).isLessThan(2 * new Camera(start, W, H).groundResolution());
+        assertThat(apart(center(back), center(start))).isLessThan(2 * new Camera(start, W, H).groundResolution());
     }
 
     @org.junit.jupiter.api.Test
@@ -124,12 +124,12 @@ class CameraMathTest {
 
     @ParameterizedTest
     @MethodSource("starts")
-    void tiltSliderTiltsAroundTheCentre(CameraState start) {
-        GeoPoint target = centre(start);
+    void tiltSliderTiltsAroundTheCenter(CameraState start) {
+        GeoPoint target = center(start);
         CameraState s = start;
         for (double pitch : new double[] {-60, -20, -5, -45, -90}) {
             s = CameraMath.orbit(new Camera(s, W, H), 0, 0, pitch);
-            assertThat(apart(centre(s), target)).isLessThan(Math.max(1, distance(start, target) * 1e-6));
+            assertThat(apart(center(s), target)).isLessThan(Math.max(1, distance(start, target) * 1e-6));
             // View meets the ground at the slider's angle.
             double[] e = new Camera(s, W, H).eye();
             double[] t = Ecef.fromGeodetic(target.latitude(), target.longitude(), 0);
@@ -145,11 +145,11 @@ class CameraMathTest {
 
     @ParameterizedTest
     @MethodSource("starts")
-    void resettingHeadingAndTiltKeepsTheCentre(CameraState start) {
-        GeoPoint target = centre(start);
+    void resettingHeadingAndTiltKeepsTheCenter(CameraState start) {
+        GeoPoint target = center(start);
         CameraMath.Pivot p = CameraMath.pivot(new Camera(start, W, H)).orElseThrow();
         CameraState reset = CameraMath.around(p, 0, -90, start.fovY());
-        assertThat(apart(centre(reset), target)).isLessThan(Math.max(1, p.distance() * 1e-6));
+        assertThat(apart(center(reset), target)).isLessThan(Math.max(1, p.distance() * 1e-6));
         assertThat(reset.pitch()).isCloseTo(-90, org.assertj.core.data.Offset.offset(1e-6));
         assertThat(Math.abs(GeoPoint.normalizeLongitude(reset.heading()))).isLessThan(1e-6);
         assertThat(distance(reset, target)).isCloseTo(p.distance(), org.assertj.core.data.Offset.offset(p.distance() * 1e-6));

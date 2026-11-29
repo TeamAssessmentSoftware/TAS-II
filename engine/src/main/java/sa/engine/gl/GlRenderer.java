@@ -42,7 +42,7 @@ public final class GlRenderer implements AutoCloseable {
     }
 
     private static final float[] SPACE = {0.043f, 0.051f, 0.067f};
-    // Globe colour before imagery arrives.
+    // Globe color before imagery arrives.
     private static final float[] GROUND = {0.12f, 0.15f, 0.19f, 1f};
 
     private final GpuStore store;

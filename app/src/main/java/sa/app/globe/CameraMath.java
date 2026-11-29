@@ -17,7 +17,7 @@ final class CameraMath {
     private CameraMath() {
     }
 
-    /** Ground point at the centre of the view with the eye's distance, heading and pitch. */
+    /** Ground point at the center of the view with the eye's distance, heading and pitch. */
     record Pivot(GeoPoint target, double distance, double heading, double pitch) {
     }
 
@@ -39,18 +39,18 @@ final class CameraMath {
         return p;
     }
 
-    /** The view's pivot, or empty when its centre is past the horizon. */
+    /** The view's pivot, or empty when its center is past the horizon. */
     static Optional<Pivot> pivot(Camera cam) {
         return pivot(cam, null);
     }
 
-    /** The view's pivot on the terrain, or empty when its centre is past the horizon. */
+    /** The view's pivot on the terrain, or empty when its center is past the horizon. */
     static Optional<Pivot> pivot(Camera cam, CameraController.Ground ground) {
-        Optional<GeoPoint> centre = pickGround(cam, cam.width() / 2.0, cam.height() / 2.0, ground);
-        if (centre.isEmpty()) {
+        Optional<GeoPoint> center = pickGround(cam, cam.width() / 2.0, cam.height() / 2.0, ground);
+        if (center.isEmpty()) {
             return Optional.empty();
         }
-        GeoPoint c = centre.get();
+        GeoPoint c = center.get();
         double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), c.heightHae());
         double[] eye = cam.eye();
         double[][] f = frame(c.latitude(), c.longitude());
@@ -75,12 +75,12 @@ final class CameraMath {
         return fromVectors(sub(t, scale(dir, p.distance())), dir, up, fovY);
     }
 
-    /** Turns and tilts around the centre of the view, or tilts to a set pitch. */
+    /** Turns and tilts around the center of the view, or tilts to a set pitch. */
     static CameraState orbit(Camera cam, double dHeading, double dPitch, Double toPitch) {
         return orbit(cam, dHeading, dPitch, toPitch, null);
     }
 
-    /** Turns and tilts around the terrain at the centre of the view, or tilts to a set pitch. */
+    /** Turns and tilts around the terrain at the center of the view, or tilts to a set pitch. */
     static CameraState orbit(Camera cam, double dHeading, double dPitch, Double toPitch,
             CameraController.Ground ground) {
         CameraState s = cam.state();

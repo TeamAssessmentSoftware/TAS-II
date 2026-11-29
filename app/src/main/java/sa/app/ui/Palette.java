@@ -2,7 +2,7 @@ package sa.app.ui;
 
 import java.awt.Color;
 
-/** Theme colours. */
+/** Theme colors. */
 public record Palette(
     String name,
     Color background,

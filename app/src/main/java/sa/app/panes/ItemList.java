@@ -110,7 +110,7 @@ final class ItemList extends JList<MapItem> {
     }
 
     static String rangeBearing(Geodesy.Inverse r) {
-        double mi = r.distanceMetres() / 1609.344;
+        double mi = r.distanceMeters() / 1609.344;
         return String.format(Locale.ROOT, mi < 10 ? "%.2f mi %03.0f°T" : "%.0f mi %03.0f°T", mi, r.initialBearing());
     }
 

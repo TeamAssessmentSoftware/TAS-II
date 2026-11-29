@@ -28,7 +28,7 @@ public final class Symbols {
         };
     }
 
-    /** Draws a frame centred on a point, sized by height in pixels. */
+    /** Draws a frame centerd on a point, sized by height in pixels. */
     public static void frame(Graphics2D g, Affiliation a, double cx, double cy, double size) {
         java.awt.Shape s = shape(a.frame(), cx, cy, size);
         g.setColor(fill(a));

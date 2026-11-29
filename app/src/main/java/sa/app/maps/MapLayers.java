@@ -97,7 +97,7 @@ public final class MapLayers {
         return layers.stream().anyMatch(l -> l.key.equals(key));
     }
 
-    /** Adds a catalogue entry and returns false when its key is missing. */
+    /** Adds a catalog entry and returns false when its key is missing. */
     public boolean addCatalog(String id) {
         if (engine == null || has(id)) {
             return false;
@@ -127,7 +127,7 @@ public final class MapLayers {
         }
     }
 
-    // A catalogue entry's credit text, or its name when the catalogue has none.
+    // A catalog entry's credit text, or its name when the catalog has none.
     private static String creditOf(MapCatalog.Entry e) {
         String credit = e.spec().has("credit") ? e.spec().get("credit").getAsString().strip() : "";
         return credit.isEmpty() ? e.name() : credit;
@@ -192,7 +192,7 @@ public final class MapLayers {
         return layers.stream().filter(x -> x.imagery).toList();
     }
 
-    /** Swaps an imagery layer with its neighbour in the stack. */
+    /** Swaps an imagery layer with its neighbor in the stack. */
     public void restack(Layer l, int delta) {
         List<Layer> stack = new java.util.ArrayList<>(imageryStack());
         int i = stack.indexOf(l);

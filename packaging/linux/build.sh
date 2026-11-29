@@ -69,7 +69,7 @@ modules=$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-rel
 IMAGE="$WORK/image/tas-ii"
 # Firewall helper and rule files go in the image's lib folder.
 cp "$HERE/tas-ii-firewall" "$HERE/ufw-tas-ii" "$HERE/firewalld-tas-ii.xml" "$IMAGE/lib/"
-# The licence and legal notice travel with every package.
+# The license and legal notice travel with every package.
 cp "$ROOT/LICENSE" "$ROOT/LEGAL.md" "$IMAGE/"
 chmod 755 "$IMAGE/lib/tas-ii-firewall"
 # Normalize permissions regardless of umask.

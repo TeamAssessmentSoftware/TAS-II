@@ -20,4 +20,4 @@ First release, for Linux.
 - Map service keys are kept in the system keychain.
 - Packages for Debian and Ubuntu, Fedora and RHEL, openSUSE and Arch, plus an AppImage and a tar.gz.
 
-Not done yet: the Windows and macOS builds, map downloads, and some TAKX tools, which show greyed with a tooltip.
+Not done yet: the Windows and macOS builds, map downloads, and some TAKX tools, which show grayed with a tooltip.

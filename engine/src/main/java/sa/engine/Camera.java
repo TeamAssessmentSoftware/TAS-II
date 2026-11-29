@@ -8,7 +8,7 @@ import sa.core.geo.Ecef;
 import sa.core.geo.GeoPoint;
 import sa.core.geo.Wgs84;
 
-/** Camera fixed for one frame, in ECEF metres. */
+/** Camera fixed for one frame, in ECEF meters. */
 public final class Camera {
 
     private final CameraState state;
@@ -180,7 +180,7 @@ public final class Camera {
         return new double[] {eye.x, eye.y, eye.z};
     }
 
-    /** Metres per pixel at the centre of the view, on the ground. */
+    /** Meters per pixel at the center of the view, on the ground. */
     public double groundResolution() {
         return pickAtHeight(width / 2.0, height / 2.0, Math.max(0, ground))
             .map(g -> {

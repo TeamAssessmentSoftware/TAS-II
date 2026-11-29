@@ -31,7 +31,7 @@ class CoordVectorsTest {
     }
 
     @Test
-    void utmMatchesProjToAMillimetre() {
+    void utmMatchesProjToAMillimeter() {
         for (JsonElement el : V.getAsJsonArray("points")) {
             JsonObject p = el.getAsJsonObject();
             if (!p.has("utm")) {
@@ -50,7 +50,7 @@ class CoordVectorsTest {
     }
 
     @Test
-    void mgrsParseGivesTheGridCentre() {
+    void mgrsParseGivesTheGridCenter() {
         for (JsonElement el : V.getAsJsonArray("points")) {
             JsonObject p = el.getAsJsonObject();
             JsonObject sw = p.getAsJsonObject("mgrsSouthWest");
@@ -69,8 +69,8 @@ class CoordVectorsTest {
         GeoPoint full = Mgrs.parse("18S UJ 23478 06483");
         GeoPoint packed = Mgrs.parse("18suj2347806483");
         assertThat(packed.latitude()).isEqualTo(full.latitude());
-        GeoPoint tenMetre = Mgrs.parse("18SUJ23470648");
-        assertThat(tenMetre.latitude()).isCloseTo(full.latitude(), within(1e-3));
+        GeoPoint tenMeter = Mgrs.parse("18SUJ23470648");
+        assertThat(tenMeter.latitude()).isCloseTo(full.latitude(), within(1e-3));
         assertThat(Mgrs.format(38.8895, -77.0353, 3)).isEqualTo("18S UJ 234 064");
         assertThat(Mgrs.format(38.8895, -77.0353, 0)).isEqualTo("18S UJ");
     }

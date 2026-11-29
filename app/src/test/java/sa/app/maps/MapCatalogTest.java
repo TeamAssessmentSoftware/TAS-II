@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 import sa.app.Settings;
 import sa.engine.ImagerySource;
 
-/** Tests that every catalogue entry builds a usable map source. */
+/** Tests that every catalog entry builds a usable map source. */
 class MapCatalogTest {
 
     @Test

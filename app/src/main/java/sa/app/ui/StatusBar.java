@@ -163,7 +163,7 @@ public final class StatusBar extends JPanel {
         return String.format(Locale.ROOT, miles < 10 ? "%.2f mi" : "%.1f mi", miles);
     }
 
-    // Grey light that flashes green.
+    // Gray light that flashes green.
     private final class Light implements Icon {
         private boolean lit;
         private Timer off;

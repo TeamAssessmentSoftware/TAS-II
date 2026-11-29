@@ -58,12 +58,12 @@ for d in "${distros[@]}"; do
             --size 1600x900 --globes 2 --open maps --at '38.9 -77.03 30000' --wait 15
     " > "$OUT/$d.log" 2>&1
     rc=$?
-    # A rendered map has far more colours than a blank globe.
-    colours=$(magick "$OUT/$d.png" -format %k info: 2>/dev/null || echo 0)
-    if [ $rc -eq 0 ] && [ "$colours" -ge 20000 ]; then
-        echo "$d: installed and drew the map ($colours colours) $OUT/$d.png"
+    # A rendered map has far more colors than a blank globe.
+    colors=$(magick "$OUT/$d.png" -format %k info: 2>/dev/null || echo 0)
+    if [ $rc -eq 0 ] && [ "$colors" -ge 20000 ]; then
+        echo "$d: installed and drew the map ($colors colors) $OUT/$d.png"
     elif [ $rc -eq 0 ]; then
-        echo "$d: FAILED, started but the map did not draw ($colours colours), see $OUT/$d.png and $OUT/$d.log"
+        echo "$d: FAILED, started but the map did not draw ($colors colors), see $OUT/$d.png and $OUT/$d.log"
         status=1
     else
         echo "$d: FAILED (exit $rc), see $OUT/$d.log"

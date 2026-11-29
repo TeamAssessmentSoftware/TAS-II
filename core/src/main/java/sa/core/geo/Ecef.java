@@ -1,6 +1,6 @@
 package sa.core.geo;
 
-/** ECEF conversions on WGS84, in metres. */
+/** ECEF conversions on WGS84, in meters. */
 public final class Ecef {
 
     private Ecef() {

@@ -28,18 +28,18 @@ class TakGraphicsTest {
         return TakGraphics.shape(packet(name)).orElseThrow();
     }
 
-    private static double metres(GeoPoint a, GeoPoint b) {
-        return Geodesy.inverse(a, b).distanceMetres();
+    private static double meters(GeoPoint a, GeoPoint b) {
+        return Geodesy.inverse(a, b).distanceMeters();
     }
 
     @Test
-    void circleHasAtakRadiusAndCentre() throws IOException {
+    void circleHasAtakRadiusAndCenter() throws IOException {
         Shape s = shape("circle.bin");
         assertThat(s.kind()).isEqualTo(ShapeKind.CIRCLE);
         // ATAK showed radius 493 m at 18S UJ 26428 06158.
         assertThat(s.rings()).hasSize(1);
-        assertThat(s.rings().get(0).alongMetres()).isCloseTo(493, within(0.5));
-        assertThat(Mgrs.format(s.centre())).isEqualTo("18S UJ 26428 06158");
+        assertThat(s.rings().get(0).alongMeters()).isCloseTo(493, within(0.5));
+        assertThat(Mgrs.format(s.center())).isEqualTo("18S UJ 26428 06158");
         assertThat(s.strokeArgb()).isEqualTo(0xFFFFFFFF);
         assertThat(s.fillArgb()).isNotNull();
         assertThat(s.labelsOn()).isTrue();
@@ -52,12 +52,12 @@ class TakGraphicsTest {
         List<GeoPoint> c = s.lines().get(0);
         assertThat(c).hasSize(4);
         // ATAK showed width 672 m and length 348 m.
-        double a = metres(c.get(0), c.get(1));
-        double b = metres(c.get(1), c.get(2));
+        double a = meters(c.get(0), c.get(1));
+        double b = meters(c.get(1), c.get(2));
         assertThat(Math.max(a, b)).isCloseTo(672, within(1.0));
         assertThat(Math.min(a, b)).isCloseTo(348, within(1.0));
         assertThat(s.strokeArgb()).isEqualTo(0xFFFF0000);
-        assertThat(Mgrs.format(s.centre())).isEqualTo("18S UJ 27593 06170");
+        assertThat(Mgrs.format(s.center())).isEqualTo("18S UJ 27593 06170");
     }
 
     @Test
@@ -66,14 +66,14 @@ class TakGraphicsTest {
         assertThat(polygon.kind()).isEqualTo(ShapeKind.POLYGON);
         assertThat(polygon.closed()).isTrue();
         assertThat(polygon.fillArgb()).isNotNull();
-        assertThat(Mgrs.format(polygon.centre())).isEqualTo("18S UJ 23004 06016");
+        assertThat(Mgrs.format(polygon.center())).isEqualTo("18S UJ 23004 06016");
 
         Shape line = shape("polyline.bin");
         assertThat(line.kind()).isEqualTo(ShapeKind.POLYLINE);
         assertThat(line.closed()).isFalse();
         assertThat(line.lines().get(0)).hasSize(4);
         assertThat(line.fillArgb()).isNull();
-        assertThat(Mgrs.format(line.centre())).isEqualTo("18S UJ 22737 06129");
+        assertThat(Mgrs.format(line.center())).isEqualTo("18S UJ 22737 06129");
     }
 
     @Test
@@ -82,11 +82,11 @@ class TakGraphicsTest {
         assertThat(s.kind()).isEqualTo(ShapeKind.ELLIPSE);
         TakGraphics.Ring r = s.rings().get(0);
         // Drawn 150 m wide and 80 m deep.
-        GeoPoint east = Geodesy.direct(s.centre(), r.bearingDegrees() + 90, r.acrossMetres());
-        GeoPoint north = Geodesy.direct(s.centre(), r.bearingDegrees(), r.alongMetres());
-        assertThat(Math.abs(east.latitude() - s.centre().latitude())).isLessThan(1e-5);
-        assertThat(metres(s.centre(), east)).isCloseTo(75.7, within(0.5));
-        assertThat(metres(s.centre(), north)).isCloseTo(40.2, within(0.5));
+        GeoPoint east = Geodesy.direct(s.center(), r.bearingDegrees() + 90, r.acrossMeters());
+        GeoPoint north = Geodesy.direct(s.center(), r.bearingDegrees(), r.alongMeters());
+        assertThat(Math.abs(east.latitude() - s.center().latitude())).isLessThan(1e-5);
+        assertThat(meters(s.center(), east)).isCloseTo(75.7, within(0.5));
+        assertThat(meters(s.center(), north)).isCloseTo(40.2, within(0.5));
     }
 
     @Test
@@ -98,7 +98,7 @@ class TakGraphicsTest {
         assertThat(Mgrs.format(l.get(0))).isEqualTo("18S UJ 23344 06436");
         assertThat(Mgrs.format(l.get(1))).isEqualTo("18S UJ 23456 06378");
         Geodesy.Inverse inv = Geodesy.inverse(l.get(0), l.get(1));
-        assertThat(inv.distanceMetres()).isCloseTo(127, within(0.6));
+        assertThat(inv.distanceMeters()).isCloseTo(127, within(0.6));
         assertThat(inv.initialBearing()).isCloseTo(116, within(0.6));
     }
 
@@ -107,8 +107,8 @@ class TakGraphicsTest {
         Shape s = shape("range-bearing-circle.bin");
         assertThat(s.kind()).isEqualTo(ShapeKind.RANGE_BEARING_CIRCLE);
         // ATAK showed radius 37 m.
-        assertThat(s.rings().get(0).alongMetres()).isCloseTo(37, within(0.5));
-        assertThat(Mgrs.format(s.centre())).isEqualTo("18S UJ 23304 06365");
+        assertThat(s.rings().get(0).alongMeters()).isCloseTo(37, within(0.5));
+        assertThat(Mgrs.format(s.center())).isEqualTo("18S UJ 23304 06365");
     }
 
     @Test
@@ -156,10 +156,10 @@ class TakGraphicsTest {
             assertThat(ours.kind()).as(name).isEqualTo(atak.kind());
             assertThat(ours.strokeArgb()).as(name).isEqualTo(atak.strokeArgb());
             assertThat(ours.fillArgb()).as(name).isEqualTo(atak.closed() ? atak.fillArgb() : null);
-            assertThat(metres(ours.centre(), atak.centre())).as(name).isLessThan(0.01);
+            assertThat(meters(ours.center(), atak.center())).as(name).isLessThan(0.01);
             for (int r = 0; r < atak.rings().size(); r++) {
-                assertThat(ours.rings().get(r).alongMetres()).isCloseTo(atak.rings().get(r).alongMetres(), within(1e-6));
-                assertThat(ours.rings().get(r).acrossMetres()).isCloseTo(atak.rings().get(r).acrossMetres(), within(1e-6));
+                assertThat(ours.rings().get(r).alongMeters()).isCloseTo(atak.rings().get(r).alongMeters(), within(1e-6));
+                assertThat(ours.rings().get(r).acrossMeters()).isCloseTo(atak.rings().get(r).acrossMeters(), within(1e-6));
                 assertThat(ours.rings().get(r).bearingDegrees())
                     .isCloseTo(atak.rings().get(r).bearingDegrees(), within(1e-6));
             }
@@ -168,7 +168,7 @@ class TakGraphicsTest {
                 List<GeoPoint> b = ours.lines().get(l);
                 assertThat(b).as(name).hasSameSizeAs(a);
                 for (int i = 0; i < a.size(); i++) {
-                    assertThat(metres(a.get(i), b.get(i))).as(name + " vertex " + i).isLessThan(0.05);
+                    assertThat(meters(a.get(i), b.get(i))).as(name + " vertex " + i).isLessThan(0.05);
                 }
             }
         }

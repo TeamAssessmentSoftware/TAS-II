@@ -24,7 +24,7 @@ public final class TakRoutes {
     public record Point(String uid, boolean checkpoint, String name, GeoPoint at) {
     }
 
-    /** How the route is meant to be travelled. */
+    /** How the route is meant to be traveled. */
     public record Plan(String method, String direction, String routeType, String order, String transport,
                        String planning, String prefix) {
         public static final Plan DEFAULT = new Plan("Driving", "Infil", "Primary", "Ascending Check Points",
@@ -41,10 +41,10 @@ public final class TakRoutes {
         }
 
         /** Ground length from point to point. */
-        public double lengthMetres() {
+        public double lengthMeters() {
             double sum = 0;
             for (int i = 1; i < points.size(); i++) {
-                sum += Geodesy.inverse(points.get(i - 1).at(), points.get(i).at()).distanceMetres();
+                sum += Geodesy.inverse(points.get(i - 1).at(), points.get(i).at()).distanceMeters();
             }
             return sum;
         }

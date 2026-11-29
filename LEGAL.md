@@ -1,6 +1,6 @@
 # Legal
 
-This page says what TAS II is and is not, who owns what, and what you take on when you use it. TAS II is free software under the GNU General Public License, version 3 ([LICENSE](LICENSE)). The notices here add to that licence only as its section 7 allows, for warranty and liability, legal notices and trademarks, and take away none of the rights it gives.
+This page says what TAS II is and is not, who owns what, and what you take on when you use it. TAS II is free software under the GNU General Public License, version 3 ([LICENSE](LICENSE)). The notices here add to that license only as its section 7 allows, for warranty and liability, legal notices and trademarks, and take away none of the rights it gives.
 
 ## An independent project
 
@@ -25,11 +25,11 @@ This page says what TAS II is and is not, who owns what, and what you take on wh
 
 ## Third-party software
 
-These parts keep their own licences:
+These parts keep their own licenses:
 
-| Part | Licence |
+| Part | License |
 | --- | --- |
-| Cesium Native, by Cesium GS, Inc., and the libraries it uses | Apache 2.0, and each library's own licence |
+| Cesium Native, by Cesium GS, Inc., and the libraries it uses | Apache 2.0, and each library's own license |
 | LWJGL | BSD 3-Clause |
 | JOML | MIT |
 | FlatLaf | Apache 2.0 |

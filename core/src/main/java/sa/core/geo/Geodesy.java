@@ -3,7 +3,7 @@ package sa.core.geo;
 /** Range and bearing on WGS84 using Vincenty's formulae, with bearings in degrees true. */
 public final class Geodesy {
 
-    public record Inverse(double distanceMetres, double initialBearing, double finalBearing) {
+    public record Inverse(double distanceMeters, double initialBearing, double finalBearing) {
     }
 
     private static final int MAX_ITERATIONS = 200;
@@ -78,7 +78,7 @@ public final class Geodesy {
         return new Inverse(s, normalizeBearing(Math.toDegrees(fwd)), normalizeBearing(Math.toDegrees(rev)));
     }
 
-    /** Point reached from {@code start} after {@code distance} metres on {@code bearing} degrees true. */
+    /** Point reached from {@code start} after {@code distance} meters on {@code bearing} degrees true. */
     public static GeoPoint direct(GeoPoint start, double bearingDeg, double distance) {
         double a = Wgs84.A;
         double b = Wgs84.B;

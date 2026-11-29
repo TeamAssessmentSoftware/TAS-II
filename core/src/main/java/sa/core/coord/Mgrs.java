@@ -59,7 +59,7 @@ public final class Mgrs {
         return String.format(Locale.ROOT, "%c %c%c%s", "ABYZ".charAt(set), col, row, digitsPart(e, n, digits));
     }
 
-    /** Parses MGRS at any precision and returns the centre of the grid square. */
+    /** Parses MGRS at any precision and returns the center of the grid square. */
     public static GeoPoint parse(String text) {
         String s = text.trim().toUpperCase(Locale.ROOT).replaceAll("\\s+", " ");
         Matcher m = UTM_FORM.matcher(s);
@@ -126,7 +126,7 @@ public final class Mgrs {
         if (half == 0) {
             return new double[] {scale / 2, scale / 2};
         }
-        // Centre of the named square.
+        // Center of the named square.
         return new double[] {
             Integer.parseInt(all.substring(0, half)) * scale + scale / 2,
             Integer.parseInt(all.substring(half)) * scale + scale / 2,

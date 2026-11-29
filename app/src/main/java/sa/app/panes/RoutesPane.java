@@ -47,9 +47,9 @@ import sa.core.kml.Kml;
 /** Routes pane for planning, listing and sending routes. */
 public final class RoutesPane {
 
-    // Route line colours, white first as the default.
-    private static final String[] COLOUR_NAMES = {"White", "Yellow", "Orange", "Red", "Magenta", "Blue", "Cyan", "Green"};
-    private static final int[] COLOURS = {0xFFFFFFFF, 0xFFFFFF00, 0xFFFF7700, 0xFFFF0000, 0xFFFF00FF, 0xFF0000FF,
+    // Route line colors, white first as the default.
+    private static final String[] COLOR_NAMES = {"White", "Yellow", "Orange", "Red", "Magenta", "Blue", "Cyan", "Green"};
+    private static final int[] COLORS = {0xFFFFFFFF, 0xFFFFFF00, 0xFFFF7700, 0xFFFF0000, 0xFFFF00FF, 0xFF0000FF,
         0xFF00FFFF, 0xFF00FF00};
     // Day and time stamp for export file names, in UTC.
     private static final DateTimeFormatter EXPORT_STAMP = DateTimeFormatter.ofPattern("d.HHmmss").withZone(ZoneOffset.UTC);
@@ -119,12 +119,12 @@ public final class RoutesPane {
         JButton navigate = PaneKit.tool("flag", null, "Navigate along the route", null);
         JButton edit = PaneKit.tool("edit", null, "Edit the route's points", null);
 
-        JPanel centre = new JPanel(new BorderLayout());
-        centre.setOpaque(false);
-        centre.add(new JScrollPane(table), BorderLayout.CENTER);
-        centre.add(PaneKit.toolbar(goTo, send, export, delete, navigate, edit), BorderLayout.SOUTH);
+        JPanel center = new JPanel(new BorderLayout());
+        center.setOpaque(false);
+        center.add(new JScrollPane(table), BorderLayout.CENTER);
+        center.add(PaneKit.toolbar(goTo, send, export, delete, navigate, edit), BorderLayout.SOUTH);
         return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Add a route",
-            () -> add(SwingUtilities.getWindowAncestor(table), app, model.rows.size() + 1))), centre);
+            () -> add(SwingUtilities.getWindowAncestor(table), app, model.rows.size() + 1))), center);
     }
 
     private static java.util.Optional<MapItem> selected(JTable table, Rows model) {
@@ -149,14 +149,14 @@ public final class RoutesPane {
             return;
         }
         JTextField name = new JTextField("Route " + number, 16);
-        JComboBox<String> colour = new JComboBox<>(COLOUR_NAMES);
+        JComboBox<String> color = new JComboBox<>(COLOR_NAMES);
         JComboBox<String> method = new JComboBox<>(new String[] {"Driving", "Walking", "Flying", "Swimming", "Watercraft"});
         JComboBox<String> direction = new JComboBox<>(new String[] {"Infil", "Exfil"});
         JComboBox<String> type = new JComboBox<>(new String[] {"Primary", "Secondary", "Tertiary"});
         JComboBox<String> order = new JComboBox<>(new String[] {"Ascending Check Points", "Descending Check Points"});
         JPanel form = new JPanel(new GridBagLayout());
         int r = 0;
-        for (Object[] row : new Object[][] {{"Name", name}, {"Colour", colour}, {"Method", method},
+        for (Object[] row : new Object[][] {{"Name", name}, {"Color", color}, {"Method", method},
             {"Direction", direction}, {"Type", type}, {"Order", order}}) {
             GridBagConstraints c = new GridBagConstraints();
             c.gridy = r++;
@@ -177,7 +177,7 @@ public final class RoutesPane {
         String transport = m.equals("Walking") || m.equals("Swimming") ? "On Foot" : "Vehicle";
         TakRoutes.Plan plan = new TakRoutes.Plan(m, (String) direction.getSelectedItem(), (String) type.getSelectedItem(),
             (String) order.getSelectedItem(), transport, (String) direction.getSelectedItem(), TakRoutes.Plan.DEFAULT.prefix());
-        int argb = COLOURS[colour.getSelectedIndex()];
+        int argb = COLORS[color.getSelectedIndex()];
         g.armDraw(Drawings.Kind.POLYLINE, false, "Click each checkpoint of " + routeName
             + ". Double click or Enter to finish. Esc to cancel.", pts -> {
                 if (pts.size() < 2) {
@@ -193,7 +193,7 @@ public final class RoutesPane {
                 app.store.put(MapItem.from(TakRoutes.write(route, app.comms.identity(), Instant.now()), MapItem.Origin.MINE));
                 app.store.select(route.uid());
                 app.notify(routeName + " planned: " + points.size() + " checkpoints, "
-                    + Shapes.distance(route.lengthMetres()) + ". Send shares it.");
+                    + Shapes.distance(route.lengthMeters()) + ". Send shares it.");
             });
     }
 
@@ -303,7 +303,7 @@ public final class RoutesPane {
                 return "";
             }
             return c == 2 ? Long.toString(route.points().stream().filter(TakRoutes.Point::checkpoint).count())
-                : Shapes.distance(route.lengthMetres());
+                : Shapes.distance(route.lengthMeters());
         }
 
         @Override

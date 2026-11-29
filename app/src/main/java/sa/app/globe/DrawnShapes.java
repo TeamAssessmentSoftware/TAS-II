@@ -43,18 +43,18 @@ public final class DrawnShapes {
                 yield shape(TakGraphics.ShapeKind.RECTANGLE, middle(corners), List.of(corners), List.of(), stroke, fill);
             }
             case CIRCLE -> pts.size() < 2 ? null : shape(TakGraphics.ShapeKind.CIRCLE, first, List.of(),
-                List.of(new TakGraphics.Ring(metres(first, pts.get(1)), metres(first, pts.get(1)), 0)), stroke, fill);
+                List.of(new TakGraphics.Ring(meters(first, pts.get(1)), meters(first, pts.get(1)), 0)), stroke, fill);
             case RANGE_RING -> pts.size() < 2 ? null : shape(TakGraphics.ShapeKind.RANGE_BEARING_CIRCLE, first,
-                List.of(), List.of(new TakGraphics.Ring(metres(first, pts.get(1)), metres(first, pts.get(1)), 0)),
+                List.of(), List.of(new TakGraphics.Ring(meters(first, pts.get(1)), meters(first, pts.get(1)), 0)),
                 stroke, null);
             case ELLIPSE -> {
                 if (pts.size() < 2) {
                     yield null;
                 }
                 Geodesy.Inverse along = Geodesy.inverse(first, pts.get(1));
-                double across = pts.size() > 2 ? metres(first, pts.get(2)) : along.distanceMetres() / 2;
+                double across = pts.size() > 2 ? meters(first, pts.get(2)) : along.distanceMeters() / 2;
                 yield shape(TakGraphics.ShapeKind.ELLIPSE, first, List.of(), List.of(new TakGraphics.Ring(
-                    along.distanceMetres(), across, along.initialBearing())), stroke, fill);
+                    along.distanceMeters(), across, along.initialBearing())), stroke, fill);
             }
             // Arrow and Measure become range and bearing lines.
             case ARROW, MEASURE -> pts.size() < 2 ? null : shape(TakGraphics.ShapeKind.RANGE_BEARING_LINE, first,
@@ -67,12 +67,12 @@ public final class DrawnShapes {
         return Optional.ofNullable(shape).map(s -> CotBuilders.shape(uid, s, title, me, now));
     }
 
-    private static TakGraphics.Shape shape(TakGraphics.ShapeKind kind, GeoPoint centre, List<List<GeoPoint>> lines,
+    private static TakGraphics.Shape shape(TakGraphics.ShapeKind kind, GeoPoint center, List<List<GeoPoint>> lines,
                                            List<TakGraphics.Ring> rings, int stroke, Integer fill) {
-        return new TakGraphics.Shape(kind, centre, lines, rings, stroke, 3f, TakGraphics.StrokeStyle.SOLID, fill, false);
+        return new TakGraphics.Shape(kind, center, lines, rings, stroke, 3f, TakGraphics.StrokeStyle.SOLID, fill, false);
     }
 
-    /** Centre of the points' bounding box. */
+    /** Center of the points' bounding box. */
     public static GeoPoint middle(List<GeoPoint> pts) {
         double minLat = 90;
         double maxLat = -90;
@@ -87,7 +87,7 @@ public final class DrawnShapes {
         return GeoPoint.of((minLat + maxLat) / 2, (minLon + maxLon) / 2);
     }
 
-    private static double metres(GeoPoint a, GeoPoint b) {
-        return Geodesy.inverse(a, b).distanceMetres();
+    private static double meters(GeoPoint a, GeoPoint b) {
+        return Geodesy.inverse(a, b).distanceMeters();
     }
 }

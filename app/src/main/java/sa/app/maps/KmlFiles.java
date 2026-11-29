@@ -19,7 +19,7 @@ import sa.core.kml.Kml;
 /** Converts between KML features and map items. */
 public final class KmlFiles {
 
-    // KML default colour.
+    // KML default color.
     private static final int KML_WHITE = 0xFFFFFFFF;
     // Points per exported circle or ellipse.
     private static final int RING_POINTS = 72;
@@ -78,7 +78,7 @@ public final class KmlFiles {
                     out.add(new Kml.Feature(item.title(), item.remarks(), folder, Kml.Geometry.POLYGON, l, style)));
                 case CIRCLE, ELLIPSE, RANGE_BEARING_CIRCLE -> s.rings().forEach(r ->
                     out.add(new Kml.Feature(item.title(), item.remarks(), folder, Kml.Geometry.POLYGON,
-                        ring(s.centre(), r), style)));
+                        ring(s.center(), r), style)));
             }
         }
         return out;
@@ -112,14 +112,14 @@ public final class KmlFiles {
     }
 
     // Circle or ellipse ring as a closed outline.
-    private static List<GeoPoint> ring(GeoPoint centre, TakGraphics.Ring r) {
+    private static List<GeoPoint> ring(GeoPoint center, TakGraphics.Ring r) {
         List<GeoPoint> pts = new ArrayList<>(RING_POINTS + 1);
-        double a = r.alongMetres();
-        double b = r.acrossMetres();
+        double a = r.alongMeters();
+        double b = r.acrossMeters();
         for (int k = 0; k < RING_POINTS; k++) {
             double t = Math.toRadians(360.0 * k / RING_POINTS);
             double radius = a * b / Math.hypot(b * Math.cos(t), a * Math.sin(t));
-            pts.add(Geodesy.direct(centre, r.bearingDegrees() + Math.toDegrees(t), radius));
+            pts.add(Geodesy.direct(center, r.bearingDegrees() + Math.toDegrees(t), radius));
         }
         pts.add(pts.get(0));
         return pts;

@@ -6,7 +6,7 @@ A desktop TAK client for Windows, Linux and macOS. It works like TAKX, with two 
   <img src="screenshots/main.jpg" width="49%" alt="Main window with Overlays and an imported plan">
   <img src="screenshots/workspaces.jpg" width="49%" alt="Two workspaces, each with its own camera">
   <img src="screenshots/terrain.jpg" width="49%" alt="3D terrain at Mount Rainier">
-  <img src="screenshots/maps.jpg" width="49%" alt="The Maps pane and its layer catalogue">
+  <img src="screenshots/maps.jpg" width="49%" alt="The Maps pane and its layer catalog">
 </p>
 
 ## Build and run
@@ -69,4 +69,4 @@ Not everything is 100% done or working with all tak products, another issue is m
 Meaning we either cannot implement certain things or they need to be made from scratch, if you do use this platform please use it responsibly.
 ```
 
-See [LEGAL.md](LEGAL.md) for ownership, licences, map credits and disclaimers.
+See [LEGAL.md](LEGAL.md) for ownership, licenses, map credits and disclaimers.

@@ -76,7 +76,7 @@ public final class Utm {
         return fromGeodetic(lat, lon, zoneFor(lat, lon));
     }
 
-    /** Projects into a given zone, which may be a neighbouring one. */
+    /** Projects into a given zone, which may be a neighboring one. */
     public static Coordinate fromGeodetic(double lat, double lon, int zone) {
         double phi = Math.toRadians(lat);
         double dLambda = Math.toRadians(GeoPoint.normalizeLongitude(lon - centralMeridian(zone)));

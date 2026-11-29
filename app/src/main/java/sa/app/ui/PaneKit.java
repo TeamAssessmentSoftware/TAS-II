@@ -133,7 +133,7 @@ public final class PaneKit {
 
     public static final String LATER = "Not built yet";
 
-    /** Makes a pane toolbar button, greyed when it has no action. */
+    /** Makes a pane toolbar button, grayed when it has no action. */
     public static JButton tool(String icon, String label, String tip, Runnable action) {
         JButton b = new JButton(label, Icons.get(icon, label == null ? 18 : 22));
         b.setToolTipText(action == null ? tip + ". " + LATER : tip);
@@ -174,13 +174,13 @@ public final class PaneKit {
     }
 
     /** Lays out a pane with an optional toolbar on top and content below. */
-    public static JPanel pane(JComponent top, JComponent centre) {
+    public static JPanel pane(JComponent top, JComponent center) {
         // Columns of rows sit at the top, while tables fill the pane.
-        if (centre instanceof JPanel col && col.getLayout() instanceof javax.swing.BoxLayout) {
+        if (center instanceof JPanel col && col.getLayout() instanceof javax.swing.BoxLayout) {
             JPanel holder = new JPanel(new BorderLayout());
             holder.setOpaque(false);
             holder.add(col, BorderLayout.NORTH);
-            centre = holder;
+            center = holder;
         }
         JPanel p = new JPanel(new BorderLayout());
         p.setBackground(Theme.palette().background());
@@ -188,8 +188,8 @@ public final class PaneKit {
         if (top != null) {
             p.add(top, BorderLayout.NORTH);
         }
-        if (centre != null) {
-            p.add(centre, BorderLayout.CENTER);
+        if (center != null) {
+            p.add(center, BorderLayout.CENTER);
         }
         return p;
     }

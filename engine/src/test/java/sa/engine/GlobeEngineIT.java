@@ -59,12 +59,12 @@ class GlobeEngineIT {
             assertThat(done).as("tiles still loading after 90 s").isTrue();
 
             // Middle pixel is imagery and the corner is space.
-            int centre = copy.getRGB(400, 300) & 0xFFFFFF;
+            int center = copy.getRGB(400, 300) & 0xFFFFFF;
             int corner = copy.getRGB(5, 5) & 0xFFFFFF;
-            assertThat(centre).isNotEqualTo(corner);
+            assertThat(center).isNotEqualTo(corner);
             assertThat(corner).isEqualTo(0x0B0D11);
 
-            // Checks orientation by the colours of the Sahara and the Atlantic.
+            // Checks orientation by the colors of the Sahara and the Atlantic.
             int sahara = pixelAt(copy, f.camera(), 23, 10);
             int atlantic = pixelAt(copy, f.camera(), 5, -30);
             assertThat(red(sahara)).as("Sahara pixel %06X", sahara).isGreaterThan(blue(sahara) + 40);

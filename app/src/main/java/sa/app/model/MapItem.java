@@ -67,7 +67,7 @@ public record MapItem(
         TakGraphics.Shape shape = TakGraphics.shape(e).orElse(null);
         // Freehand shapes and routes are placed at their first point.
         GeoPoint at = shape != null && (shape.kind() == TakGraphics.ShapeKind.FREEHAND || TakRoutes.isRoute(e))
-            ? shape.centre() : new GeoPoint(e.lat(), e.lon(), hae);
+            ? shape.center() : new GeoPoint(e.lat(), e.lon(), hae);
         // Imported items never go stale.
         Instant stale = origin == Origin.FILE ? null : e.stale();
         return new MapItem(e.uid(), title, e.type(), at, kindOf(e), origin, e.time(), stale, remarks, e, shape,

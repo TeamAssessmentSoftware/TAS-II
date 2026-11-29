@@ -37,7 +37,8 @@ import sa.app.ui.Theme;
 /** Maps pane with the layer filter, layer stack and map sections. */
 public final class MapsPane {
 
-    private static final String FAVOURITES = "maps.favorites";
+    private static final String FAVORITES = "maps.favorites";
+    private static final String OLD_FAVORITES = "maps.favourites";
     private static final Color ONLINE = new Color(0x3CE63C);
 
     private MapsPane() {
@@ -79,11 +80,11 @@ public final class MapsPane {
             list.removeAll();
             String q = filter.getText().trim().toLowerCase(Locale.ROOT);
             filterState.setText(q.isEmpty() ? "Layer Search Filter not active" : "Layer Search Filter active");
-            Set<String> favs = favourites(app);
+            Set<String> favs = favorites(app);
             GlobePane g = app.activeGlobe();
 
             JPanel favBody = PaneKit.column();
-            // One section per catalogue group, in first-seen order.
+            // One section per catalog group, in first-seen order.
             java.util.Map<String, JPanel> imageryGroups = new java.util.LinkedHashMap<>();
             JPanel imageryBody = PaneKit.column();
             imageryGroups.put("Imagery", imageryBody);
@@ -195,7 +196,7 @@ public final class MapsPane {
         return new PaneKit.Section(name, body);
     }
 
-    // One layer row with its show box, name and favourite star.
+    // One layer row with its show box, name and favorite star.
     private static JComponent layerRow(AppContext app, String key, String name, String keySetting, GlobePane g,
                                        Set<String> favs, String[] selected, Runnable refresh) {
         MapLayers layers = app.layers;
@@ -238,16 +239,16 @@ public final class MapsPane {
         });
         boolean fav = favs.contains(key);
         JLabel star = new JLabel(Icons.get(fav ? "star" : "star", 14, fav ? Theme.palette().accentBold() : Theme.palette().line()));
-        star.setToolTipText(fav ? "Remove from favourites" : "Add to favourites");
+        star.setToolTipText(fav ? "Remove from favorites" : "Add to favorites");
         star.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         star.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseClicked(MouseEvent e) {
-                Set<String> f = favourites(app);
+                Set<String> f = favorites(app);
                 if (!f.remove(key)) {
                     f.add(key);
                 }
-                app.settings.set(FAVOURITES, String.join(",", f));
+                app.settings.set(FAVORITES, String.join(",", f));
                 refresh.run();
             }
         });
@@ -260,8 +261,9 @@ public final class MapsPane {
         return row;
     }
 
-    private static Set<String> favourites(AppContext app) {
-        String raw = app.settings.get(FAVOURITES, "");
+    private static Set<String> favorites(AppContext app) {
+        // Settings from 0.1.0 keep the list under the older spelling of the key.
+        String raw = app.settings.get(FAVORITES, app.settings.get(OLD_FAVORITES, ""));
         Set<String> out = new LinkedHashSet<>();
         Arrays.stream(raw.split(",")).filter(s -> !s.isBlank()).forEach(out::add);
         return out;

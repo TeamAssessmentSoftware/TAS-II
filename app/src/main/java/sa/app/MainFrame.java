@@ -69,8 +69,8 @@ public final class MainFrame extends JFrame {
     private boolean fullscreen;
     private static final String KML_IMPORT = "Import a KML or KMZ file as an overlay; you can also drop one on a globe";
     private static final String KML_EXPORT = "Save everything shown on the map as a KML or KMZ file";
-    private static final Color SHAPE_COLOUR = new Color(0xFFE35E);
-    private static final Color MEASURE_COLOUR = new Color(0x2F7DFF);
+    private static final Color SHAPE_COLOR = new Color(0xFFE35E);
+    private static final Color MEASURE_COLOR = new Color(0x2F7DFF);
 
     private final AppContext app;
     private final Ribbon ribbon;
@@ -142,13 +142,13 @@ public final class MainFrame extends JFrame {
         app.comms.addStatusListener(this::updateNetwork);
         new Timer(1000, e -> followTick()).start();
 
-        JPanel centre = new JPanel(new BorderLayout());
-        centre.add(app.docks.side(Pane.Side.LEFT), BorderLayout.WEST);
-        centre.add(app.workspace, BorderLayout.CENTER);
+        JPanel center = new JPanel(new BorderLayout());
+        center.add(app.docks.side(Pane.Side.LEFT), BorderLayout.WEST);
+        center.add(app.workspace, BorderLayout.CENTER);
         // Imports KML and KMZ files dropped on a globe.
         sa.app.maps.FileImport.acceptDrops(app.workspace, app);
-        centre.add(app.docks.side(Pane.Side.RIGHT), BorderLayout.EAST);
-        centre.add(app.docks.side(Pane.Side.BOTTOM), BorderLayout.SOUTH);
+        center.add(app.docks.side(Pane.Side.RIGHT), BorderLayout.EAST);
+        center.add(app.docks.side(Pane.Side.BOTTOM), BorderLayout.SOUTH);
 
         app.workspace.onGlobe(g -> {
             g.setFullscreenHandler(this::toggleFullscreen);
@@ -172,7 +172,7 @@ public final class MainFrame extends JFrame {
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(Theme.palette().chrome());
         root.add(ribbon, BorderLayout.NORTH);
-        root.add(centre, BorderLayout.CENTER);
+        root.add(center, BorderLayout.CENTER);
         root.add(status, BorderLayout.SOUTH);
         setContentPane(root);
 
@@ -319,8 +319,8 @@ public final class MainFrame extends JFrame {
             .button("polygon", "Polygon", "pentagon", "Click each corner; double click or Enter to close",
                 () -> draw(Drawings.Kind.POLYGON, false))
             .button("freepolygon", "Polygon", "draw", "Draw an area freehand by dragging", () -> draw(Drawings.Kind.POLYGON, true))
-            .button("circle", "Circle", "circle", "Click the centre, then the edge", () -> draw(Drawings.Kind.CIRCLE, false))
-            .button("ellipse", "Ellipse", "radio_button_unchecked", "Click the centre, then each radius",
+            .button("circle", "Circle", "circle", "Click the center, then the edge", () -> draw(Drawings.Kind.CIRCLE, false))
+            .button("ellipse", "Ellipse", "radio_button_unchecked", "Click the center, then each radius",
                 () -> draw(Drawings.Kind.ELLIPSE, false))
             .separator()
             .button("callout", "Text Callout", "chat", "Place a text callout", () -> draw(Drawings.Kind.LABEL, false))
@@ -328,7 +328,7 @@ public final class MainFrame extends JFrame {
             .button("rangefan", "RangeFan", "radar", LATER, () -> { });
 
         ribbon.tab("View")
-            .button("gotoarea", "Go to Area", "location_searching", "Click the globe to centre it there",
+            .button("gotoarea", "Go to Area", "location_searching", "Click the globe to center it there",
                 () -> globe().ifPresent(g -> g.armPick("Click the globe to go there",
                     p -> g.controller().lookAt(p, g.controller().state().height()))))
             .button("globeview", "Globe View", "public", "Zoom out to see the whole globe",
@@ -348,8 +348,8 @@ public final class MainFrame extends JFrame {
             .button("dynmeasure", "Dynamic Measure", "straighten", "Measure as you move: click the start, then the end",
                 () -> measure(true))
             .button("measure", "Measure", "straighten", "Click two points to measure between them", () -> measure(false))
-            .button("bullseye", "Bullseye", "adjust", "Click the centre, then the edge", () -> draw(Drawings.Kind.RANGE_RING, false))
-            .button("rbcircle", "R&B Circle", "trip_origin", "Click the centre, then the edge",
+            .button("bullseye", "Bullseye", "adjust", "Click the center, then the edge", () -> draw(Drawings.Kind.RANGE_RING, false))
+            .button("rbcircle", "R&B Circle", "trip_origin", "Click the center, then the edge",
                 () -> draw(Drawings.Kind.RANGE_RING, false))
             .button("drifter", "Drifter", "sailing", LATER, () -> { })
             .button("bloodhound", "Bloodhound", "pets", "Live range and bearing to an item as either moves; click again to stop",
@@ -410,7 +410,7 @@ public final class MainFrame extends JFrame {
                 case POLYLINE, POLYGON -> freehand ? "Drag to draw. Release to finish."
                     : "Click each point. Double click or Enter to finish. Esc to cancel.";
                 case LABEL -> "Click where the text goes.";
-                case ELLIPSE -> "Click the centre, then one radius, then the other.";
+                case ELLIPSE -> "Click the center, then one radius, then the other.";
                 default -> "Click the first point, then the second.";
             };
             g.armDraw(kind, freehand, prompt, pts -> {
@@ -423,7 +423,7 @@ public final class MainFrame extends JFrame {
                 } else {
                     title = shapeName(kind, freehand);
                 }
-                addDrawn(kind, freehand, pts, title, SHAPE_COLOUR);
+                addDrawn(kind, freehand, pts, title, SHAPE_COLOR);
             });
         });
     }
@@ -461,16 +461,16 @@ public final class MainFrame extends JFrame {
             pts -> {
                 if (dynamic) {
                     app.drawings.clear(Drawings.Kind.MEASURE);
-                    app.drawings.add(Drawings.Kind.MEASURE, null, pts, MEASURE_COLOUR);
+                    app.drawings.add(Drawings.Kind.MEASURE, null, pts, MEASURE_COLOR);
                 } else {
-                    addDrawn(Drawings.Kind.MEASURE, false, pts, shapeName(Drawings.Kind.MEASURE, false), MEASURE_COLOUR);
+                    addDrawn(Drawings.Kind.MEASURE, false, pts, shapeName(Drawings.Kind.MEASURE, false), MEASURE_COLOR);
                 }
             }));
     }
 
     // Adds a finished drawing as one of our items so it lists in Overlays and can be sent.
-    private void addDrawn(Drawings.Kind kind, boolean freehand, List<GeoPoint> pts, String title, Color colour) {
-        DrawnShapes.toCot(java.util.UUID.randomUUID().toString(), kind, freehand, pts, title, colour,
+    private void addDrawn(Drawings.Kind kind, boolean freehand, List<GeoPoint> pts, String title, Color color) {
+        DrawnShapes.toCot(java.util.UUID.randomUUID().toString(), kind, freehand, pts, title, color,
                 app.comms.identity(), Instant.now())
             .ifPresent(e -> app.store.put(MapItem.from(e, MapItem.Origin.MINE)));
     }
@@ -509,7 +509,7 @@ public final class MainFrame extends JFrame {
                 app.docks.setOpen("properties", true);
             }
             case "measureto" -> g.armPick("Click a point to measure to from " + item.title(),
-                p -> app.drawings.add(Drawings.Kind.MEASURE, null, List.of(item.position(), p), MEASURE_COLOUR));
+                p -> app.drawings.add(Drawings.Kind.MEASURE, null, List.of(item.position(), p), MEASURE_COLOR));
             case "hide" -> {
                 app.store.setHidden(item.uid(), true);
                 app.notify(item.title() + " hidden. Show it again from Overlays.");
@@ -546,7 +546,7 @@ public final class MainFrame extends JFrame {
         }
     }
 
-    // Recentres each following globe on its item.
+    // Recenters each following globe on its item.
     private void followTick() {
         following.entrySet().removeIf(e -> !app.workspace.globes().contains(e.getKey()));
         following.forEach((g, uid) -> app.store.get(uid).ifPresent(i -> {

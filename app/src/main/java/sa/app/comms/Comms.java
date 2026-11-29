@@ -59,7 +59,7 @@ public final class Comms implements AutoCloseable {
         self.addListener(() -> timer.execute(this::beacon));
     }
 
-    /** Adds a listener for emergencies raised or cancelled by others. */
+    /** Adds a listener for emergencies raised or canceled by others. */
     public void addAlertListener(java.util.function.Consumer<String> l) {
         alertListeners.add(l);
     }
@@ -213,7 +213,7 @@ public final class Comms implements AutoCloseable {
             if (who != null) {
                 SwingUtilities.invokeLater(() -> {
                     store.remove(e.uid());
-                    alertListeners.forEach(l -> l.accept("Alert cancelled: " + who));
+                    alertListeners.forEach(l -> l.accept("Alert canceled: " + who));
                 });
             }
             return;

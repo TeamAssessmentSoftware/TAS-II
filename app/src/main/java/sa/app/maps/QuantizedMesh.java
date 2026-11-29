@@ -10,7 +10,7 @@ import sa.core.geo.Ecef;
 /** Encodes terrain tiles in Cesium's quantized-mesh format. */
 final class QuantizedMesh {
 
-    /** Height in metres at a point, or NaN when unknown. */
+    /** Height in meters at a point, or NaN when unknown. */
     interface Heights {
         double at(double lat, double lon);
     }
@@ -74,19 +74,19 @@ final class QuantizedMesh {
             ecef[g] = Ecef.fromGeodetic(south + (north - south) * (g / n) / (n - 1),
                 west + (east - west) * (g % n) / (n - 1), h[g]);
         }
-        double[] centre = Ecef.fromGeodetic((south + north) / 2, (west + east) / 2, (min + max) / 2);
+        double[] center = Ecef.fromGeodetic((south + north) / 2, (west + east) / 2, (min + max) / 2);
         double radius = 0;
         for (double[] p : ecef) {
-            radius = Math.max(radius, Math.sqrt(sq(p[0] - centre[0]) + sq(p[1] - centre[1]) + sq(p[2] - centre[2])));
+            radius = Math.max(radius, Math.sqrt(sq(p[0] - center[0]) + sq(p[1] - center[1]) + sq(p[2] - center[2])));
         }
-        double[] horizon = horizonPoint(centre, ecef);
+        double[] horizon = horizonPoint(center, ecef);
 
         boolean wide = count > 65536;
         ByteBuffer out = ByteBuffer.allocate(88 + 4 + count * 6 + 8 + tri.length * (wide ? 4 : 2) + 16 + 4 * n * (wide ? 4 : 2))
             .order(ByteOrder.LITTLE_ENDIAN);
-        out.putDouble(centre[0]).putDouble(centre[1]).putDouble(centre[2]);
+        out.putDouble(center[0]).putDouble(center[1]).putDouble(center[2]);
         out.putFloat((float) min).putFloat((float) max);
-        out.putDouble(centre[0]).putDouble(centre[1]).putDouble(centre[2]).putDouble(radius);
+        out.putDouble(center[0]).putDouble(center[1]).putDouble(center[2]).putDouble(radius);
         out.putDouble(horizon[0]).putDouble(horizon[1]).putDouble(horizon[2]);
 
         // Vertex u, v and height as zig-zag deltas.
@@ -159,8 +159,8 @@ final class QuantizedMesh {
     }
 
     // Horizon occlusion point, as Cesium computes it.
-    private static double[] horizonPoint(double[] centre, double[][] points) {
-        double[] dir = unit(new double[] {centre[0] / A, centre[1] / A, centre[2] / B});
+    private static double[] horizonPoint(double[] center, double[][] points) {
+        double[] dir = unit(new double[] {center[0] / A, center[1] / A, center[2] / B});
         double best = 0;
         for (double[] p : points) {
             double[] s = {p[0] / A, p[1] / A, p[2] / B};

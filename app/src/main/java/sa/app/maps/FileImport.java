@@ -222,7 +222,7 @@ public final class FileImport {
                 maxLon = Math.max(maxLon, p.longitude());
             }
         }
-        double span = Geodesy.inverse(GeoPoint.of(minLat, minLon), GeoPoint.of(maxLat, maxLon)).distanceMetres();
+        double span = Geodesy.inverse(GeoPoint.of(minLat, minLon), GeoPoint.of(maxLat, maxLon)).distanceMeters();
         double height = Math.clamp(span * 1.5, 2_000, 15_000_000);
         g.controller().flyTo(CameraState.lookingDown((minLat + maxLat) / 2, (minLon + maxLon) / 2, height), 1200);
     }

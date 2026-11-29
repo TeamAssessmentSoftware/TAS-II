@@ -32,12 +32,12 @@ public final class TakGraphics {
 
     public enum StrokeStyle { SOLID, DASHED, DOTTED }
 
-    /** Circle or ellipse ring with half-axes in metres. */
-    public record Ring(double alongMetres, double acrossMetres, double bearingDegrees) {
+    /** Circle or ellipse ring with half-axes in meters. */
+    public record Ring(double alongMeters, double acrossMeters, double bearingDegrees) {
     }
 
     /** A drawn shape with its strokes and rings. */
-    public record Shape(ShapeKind kind, GeoPoint centre, List<List<GeoPoint>> lines, List<Ring> rings,
+    public record Shape(ShapeKind kind, GeoPoint center, List<List<GeoPoint>> lines, List<Ring> rings,
                         int strokeArgb, float strokeWeight, StrokeStyle strokeStyle, Integer fillArgb,
                         boolean labelsOn) {
         public Shape {
@@ -83,14 +83,14 @@ public final class TakGraphics {
     /** The shape this event draws, or empty for anything that is a point. */
     public static Optional<Shape> shape(CotEvent e) {
         String t = e.type();
-        GeoPoint centre = GeoPoint.of(e.lat(), e.lon());
+        GeoPoint center = GeoPoint.of(e.lat(), e.lon());
         int stroke = color(e, "strokeColor").or(() -> color(e, "color")).orElse(WHITE);
         float weight = (float) number(e, "strokeWeight", 3);
         StrokeStyle style = strokeStyle(e);
         Integer fill = color(e, "fillColor").orElse(null);
         boolean labels = e.detailChild("labels_on").map(l -> "true".equals(l.attr("value"))).orElse(false);
         return switch (t) {
-            // Routes draw as a line in their own colour and weight.
+            // Routes draw as a line in their own color and weight.
             case TakRoutes.TYPE -> TakRoutes.read(e).map(r -> new Shape(ShapeKind.POLYLINE, r.points().get(0).at(),
                 List.of(r.line()), List.of(), r.colorArgb(), r.strokeWeight(), StrokeStyle.SOLID, null, false));
             case "u-d-f" -> {
@@ -99,31 +99,31 @@ public final class TakGraphics {
                     yield Optional.empty();
                 }
                 boolean closed = pts.size() > 3 && same(pts.get(0), pts.get(pts.size() - 1));
-                yield Optional.of(new Shape(closed ? ShapeKind.POLYGON : ShapeKind.POLYLINE, centre, List.of(pts),
+                yield Optional.of(new Shape(closed ? ShapeKind.POLYGON : ShapeKind.POLYLINE, center, List.of(pts),
                     List.of(), stroke, weight, style, closed ? fill : null, labels));
             }
             case "u-d-r" -> {
                 List<GeoPoint> pts = linkPoints(e.detail());
-                yield pts.size() < 4 ? Optional.empty() : Optional.of(new Shape(ShapeKind.RECTANGLE, centre,
+                yield pts.size() < 4 ? Optional.empty() : Optional.of(new Shape(ShapeKind.RECTANGLE, center,
                     List.of(pts.subList(0, 4)), List.of(), stroke, weight, style, fill, labels));
             }
             case "u-d-c-c", "u-r-b-c-c" -> {
                 List<Ring> rings = rings(e);
                 yield rings.isEmpty() ? Optional.empty() : Optional.of(new Shape(
-                    t.equals("u-d-c-c") ? ShapeKind.CIRCLE : ShapeKind.RANGE_BEARING_CIRCLE, centre, List.of(),
+                    t.equals("u-d-c-c") ? ShapeKind.CIRCLE : ShapeKind.RANGE_BEARING_CIRCLE, center, List.of(),
                     rings, stroke, weight, style, fill, labels));
             }
             case "u-d-c-e" -> {
                 List<Ring> rings = rings(e);
                 yield rings.isEmpty() ? Optional.empty()
-                    : Optional.of(new Shape(ShapeKind.ELLIPSE, centre, List.of(), rings, stroke, weight, style, fill, labels));
+                    : Optional.of(new Shape(ShapeKind.ELLIPSE, center, List.of(), rings, stroke, weight, style, fill, labels));
             }
             case "u-d-f-m" -> {
                 List<CotEvent> strokes = freehandStrokes(e);
                 if (strokes.isEmpty()) {
                     yield Optional.empty();
                 }
-                // Each stroke carries its own colour.
+                // Each stroke carries its own color.
                 CotEvent first = strokes.get(0);
                 int ink = color(first, "strokeColor").or(() -> color(e, "color")).orElse(stroke);
                 float inkWeight = (float) number(first, "strokeWeight", weight);
@@ -137,8 +137,8 @@ public final class TakGraphics {
                 if (!(range > 0) || Double.isNaN(bearing)) {
                     yield Optional.empty();
                 }
-                GeoPoint end = Geodesy.direct(centre, bearing, range);
-                yield Optional.of(new Shape(ShapeKind.RANGE_BEARING_LINE, centre, List.of(List.of(centre, end)),
+                GeoPoint end = Geodesy.direct(center, bearing, range);
+                yield Optional.of(new Shape(ShapeKind.RANGE_BEARING_LINE, center, List.of(List.of(center, end)),
                     List.of(), stroke, weight, style, null, labels));
             }
             default -> Optional.empty();

@@ -41,7 +41,7 @@ public final class Kml {
 
     public enum Geometry { POINT, LINE, POLYGON }
 
-    /** Style colours as ARGB, null where unset. */
+    /** Style colors as ARGB, null where unset. */
     public record Style(Integer lineArgb, Float lineWidth, Integer fillArgb, boolean fill, Integer iconArgb) {
         static final Style NONE = new Style(null, null, null, true, null);
     }
@@ -208,7 +208,7 @@ public final class Kml {
             icon == null ? null : color(icon.childText("color")));
     }
 
-    /** Converts a KML colour to ARGB, or null. */
+    /** Converts a KML color to ARGB, or null. */
     static Integer color(String abgr) {
         if (abgr == null || abgr.length() != 8) {
             return null;

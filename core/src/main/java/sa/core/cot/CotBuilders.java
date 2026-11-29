@@ -78,7 +78,7 @@ public final class CotBuilders {
             case RANGE_BEARING_CIRCLE -> "u-r-b-c-c";
         };
         List<XmlElement> d = new ArrayList<>();
-        GeoPoint at = s.centre();
+        GeoPoint at = s.center();
         switch (s.kind()) {
             case POLYLINE, RECTANGLE -> s.lines().get(0).forEach(p -> d.add(linkPoint(p)));
             case POLYGON -> {
@@ -99,7 +99,7 @@ public final class CotBuilders {
                 List<GeoPoint> l = s.lines().get(0);
                 at = l.get(0);
                 Geodesy.Inverse r = Geodesy.inverse(l.get(0), l.get(1));
-                d.add(value("range", r.distanceMetres()));
+                d.add(value("range", r.distanceMeters()));
                 d.add(value("bearing", r.initialBearing()));
                 d.add(value("inclination", 0));
                 d.add(XmlElement.of("rangeUnits", ordered("value", "1")));
@@ -129,7 +129,7 @@ public final class CotBuilders {
             CotEvent.UNKNOWN, CotEvent.UNKNOWN, CotEvent.UNKNOWN, detail, null, null, null);
     }
 
-    /** Spot map point, as a coloured dot or a text label. */
+    /** Spot map point, as a colored dot or a text label. */
     public static CotEvent spot(String uid, String title, double lat, double lon, int argb, boolean textOnly,
                                 Identity creator, Instant now) {
         return spot(uid, title, lat, lon, argb, textOnly, "", creator, now);
@@ -159,15 +159,15 @@ public final class CotBuilders {
         List<XmlElement> rings = new ArrayList<>();
         for (TakGraphics.Ring r : s.rings()) {
             if (s.kind() != TakGraphics.ShapeKind.ELLIPSE) {
-                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(r.alongMetres()),
-                    "minor", Double.toString(r.alongMetres()), "angle", "360")));
-            } else if (r.acrossMetres() > r.alongMetres()) {
-                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(2 * r.acrossMetres()),
-                    "minor", Double.toString(2 * r.alongMetres()), "swapAxis", "true",
+                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(r.alongMeters()),
+                    "minor", Double.toString(r.alongMeters()), "angle", "360")));
+            } else if (r.acrossMeters() > r.alongMeters()) {
+                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(2 * r.acrossMeters()),
+                    "minor", Double.toString(2 * r.alongMeters()), "swapAxis", "true",
                     "angle", Double.toString(Geodesy.normalizeBearing(r.bearingDegrees() + 90)))));
             } else {
-                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(2 * r.alongMetres()),
-                    "minor", Double.toString(2 * r.acrossMetres()), "angle", Double.toString(r.bearingDegrees()))));
+                rings.add(XmlElement.of("ellipse", ordered("major", Double.toString(2 * r.alongMeters()),
+                    "minor", Double.toString(2 * r.acrossMeters()), "angle", Double.toString(r.bearingDegrees()))));
             }
         }
         XmlElement line = new XmlElement("LineStyle", Map.of(), List.of(
@@ -183,7 +183,7 @@ public final class CotBuilders {
         return new XmlElement("shape", Map.of(), rings, "");
     }
 
-    // KML colours are aabbggrr.
+    // KML colors are aabbggrr.
     private static String kmlColor(int argb) {
         return String.format(Locale.ROOT, "%02x%02x%02x%02x", (argb >>> 24) & 0xFF, argb & 0xFF,
             (argb >>> 8) & 0xFF, (argb >>> 16) & 0xFF);

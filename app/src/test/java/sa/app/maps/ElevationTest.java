@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 class ElevationTest {
 
     @Test
-    void terrariumPixelsDecodeToMetres() {
+    void terrariumPixelsDecodeToMeters() {
         // Tilezen's Terrarium encoding.
         BufferedImage img = new BufferedImage(256, 256, BufferedImage.TYPE_INT_RGB);
         img.setRGB(0, 0, (128 << 16) | (0 << 8) | 0);

@@ -70,7 +70,7 @@ public final class DockManager {
         return p != null && sides.get(p.side()).open.contains(id);
     }
 
-    /** Opens a pane or minimises it to its flap. */
+    /** Opens a pane or minimizes it to its flap. */
     public void toggle(String id) {
         setOpen(id, !isOpen(id));
     }
@@ -82,7 +82,7 @@ public final class DockManager {
             dock.pin(id);
             dock.open(p, built.computeIfAbsent(id, k -> p.content().get()));
         } else {
-            dock.minimise(id);
+            dock.minimize(id);
         }
         listeners.forEach(l -> l.accept(id, open));
     }
@@ -91,7 +91,7 @@ public final class DockManager {
     public void close(String id) {
         Pane p = pane(id);
         SideDock dock = sides.get(p.side());
-        dock.minimise(id);
+        dock.minimize(id);
         dock.unpin(id);
         listeners.forEach(l -> l.accept(id, false));
     }
@@ -138,12 +138,12 @@ public final class DockManager {
             JPanel windowButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 2));
             windowButtons.setOpaque(false);
             windowButtons.add(windowButton("open_in_new", "Float (not available yet)", null));
-            windowButtons.add(windowButton("minimize", "Minimise", () -> {
+            windowButtons.add(windowButton("minimize", "Minimize", () -> {
                 if (shown != null) {
                     setOpen(shown, false);
                 }
             }));
-            windowButtons.add(windowButton("crop_square", "Maximise (not available yet)", null));
+            windowButtons.add(windowButton("crop_square", "Maximize (not available yet)", null));
             header.add(windowButtons, BorderLayout.EAST);
             frame.add(header, BorderLayout.NORTH);
             JPanel bordered = new JPanel(new BorderLayout());
@@ -219,7 +219,7 @@ public final class DockManager {
             showPane(p.id());
         }
 
-        void minimise(String id) {
+        void minimize(String id) {
             if (!open.remove(id)) {
                 return;
             }

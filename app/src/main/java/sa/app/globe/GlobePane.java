@@ -251,7 +251,7 @@ public final class GlobePane extends JComponent {
             g.setColor(Theme.palette().textDim());
             g.setFont(getFont().deriveFont(14f));
             String msg = failure != null ? "Globe unavailable: " + failure : "Loading Globe";
-            centred(g, msg, getWidth() / 2, getHeight() / 2);
+            centerd(g, msg, getWidth() / 2, getHeight() / 2);
         }
         if (Widgets.on(Widgets.Widget.CURSOR_READOUT)) {
             drawReadout(g);
@@ -373,7 +373,7 @@ public final class GlobePane extends JComponent {
             }
             // Shapes only get a click target here, since drawShapes draws them.
             if (item.shape().isPresent()) {
-                cam.project(item.shape().get().centre()).ifPresent(c ->
+                cam.project(item.shape().get().center()).ifPresent(c ->
                     hits.add(new Hit(new Rectangle((int) c.x - 18, (int) c.y - 18, 36, 36), item.uid())));
                 continue;
             }
@@ -668,7 +668,7 @@ public final class GlobePane extends JComponent {
             return "N/A";
         }
         return switch (elevation.at(at, sa.app.maps.Elevation.zoomFor(eyeHeight))) {
-            case sa.app.maps.Elevation.Reading.Metres m -> String.format(Locale.ROOT, "%,d m MSL", Math.round(m.value()));
+            case sa.app.maps.Elevation.Reading.Meters m -> String.format(Locale.ROOT, "%,d m MSL", Math.round(m.value()));
             case sa.app.maps.Elevation.Reading.Loading l -> "...";
             case sa.app.maps.Elevation.Reading.Unavailable u -> "N/A";
         };
@@ -695,7 +695,7 @@ public final class GlobePane extends JComponent {
         g.drawString(text, x + 15, 10 + 20);
     }
 
-    private static void centred(Graphics2D g, String s, int cx, int baseline) {
+    private static void centerd(Graphics2D g, String s, int cx, int baseline) {
         FontMetrics fm = g.getFontMetrics();
         g.drawString(s, cx - fm.stringWidth(s) / 2, baseline);
     }
@@ -827,11 +827,11 @@ public final class GlobePane extends JComponent {
         key("shift RIGHT", () -> orbit(5, 0));
         key("shift UP", () -> orbit(0, -5));
         key("shift DOWN", () -> orbit(0, 5));
-        key("PLUS", () -> zoomCentre(0.7));
-        key("EQUALS", () -> zoomCentre(0.7));
-        key("ADD", () -> zoomCentre(0.7));
-        key("MINUS", () -> zoomCentre(1.4));
-        key("SUBTRACT", () -> zoomCentre(1.4));
+        key("PLUS", () -> zoomCenter(0.7));
+        key("EQUALS", () -> zoomCenter(0.7));
+        key("ADD", () -> zoomCenter(0.7));
+        key("MINUS", () -> zoomCenter(1.4));
+        key("SUBTRACT", () -> zoomCenter(1.4));
     }
 
     private void key(String stroke, Runnable r) {
@@ -859,7 +859,7 @@ public final class GlobePane extends JComponent {
         }
     }
 
-    private void zoomCentre(double factor) {
+    private void zoomCenter(double factor) {
         if (controller != null) {
             controller.zoom(factor, getWidth() / 2.0, getHeight() / 2.0);
         }

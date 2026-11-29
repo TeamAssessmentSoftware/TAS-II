@@ -18,7 +18,7 @@ import sa.app.AppContext;
 import sa.app.ui.Icons;
 import sa.app.ui.PaneKit;
 
-/** Placeholder panes with their controls greyed until the features are built. */
+/** Placeholder panes with their controls grayed until the features are built. */
 public final class LayoutPanes {
 
     private LayoutPanes() {

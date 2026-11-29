@@ -63,7 +63,7 @@ public final class Elevation {
 
     /** Height lookup result, which can be a height, loading or unavailable. */
     public sealed interface Reading {
-        record Metres(double value) implements Reading {
+        record Meters(double value) implements Reading {
         }
 
         record Loading() implements Reading {
@@ -101,10 +101,10 @@ public final class Elevation {
             request(zoom, tx, ty, key);
             return new Reading.Loading();
         }
-        return new Reading.Metres(sample(t, fx - tx, fy - ty));
+        return new Reading.Meters(sample(t, fx - tx, fy - ty));
     }
 
-    /** Decodes a Terrarium image into heights in metres. */
+    /** Decodes a Terrarium image into heights in meters. */
     static float[] decode(BufferedImage img) {
         int[] rgb = img.getRGB(0, 0, SIZE, SIZE, null, 0, SIZE);
         float[] out = new float[rgb.length];
@@ -235,7 +235,7 @@ public final class Elevation {
                 }
             }
         }
-        if (fetch && at(GeoPoint.of(lat, lon), 12) instanceof Reading.Metres m) {
+        if (fetch && at(GeoPoint.of(lat, lon), 12) instanceof Reading.Meters m) {
             return Math.max(0, m.value());
         }
         return Double.NaN;

@@ -28,7 +28,7 @@ final class ItemGraphics {
 
     private static final int RING_STEPS = 96;
     // Longer segments are split to follow the earth's curve.
-    private static final double SEGMENT_METRES = 20_000;
+    private static final double SEGMENT_METERS = 20_000;
     private static final Color OUTLINE = new Color(0, 0, 0, 150);
 
     private ItemGraphics() {
@@ -58,8 +58,8 @@ final class ItemGraphics {
             List<GeoPoint> l = s.lines().get(0);
             arrowHead(g, cam, l.get(0), l.get(1), stroke);
             Geodesy.Inverse r = Geodesy.inverse(l.get(0), l.get(1));
-            GeoPoint mid = Geodesy.direct(l.get(0), r.initialBearing(), r.distanceMetres() / 2);
-            String text = Shapes.distance(r.distanceMetres()) + "  "
+            GeoPoint mid = Geodesy.direct(l.get(0), r.initialBearing(), r.distanceMeters() / 2);
+            String text = Shapes.distance(r.distanceMeters()) + "  "
                 + String.format(Locale.ROOT, "%.0f°T", r.initialBearing());
             cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
             return;
@@ -87,11 +87,11 @@ final class ItemGraphics {
             });
             return;
         }
-        // Only closed shapes get a centre mark and name.
+        // Only closed shapes get a center mark and name.
         if (!s.closed()) {
             return;
         }
-        cam.project(s.centre()).ifPresent(p -> {
+        cam.project(s.center()).ifPresent(p -> {
             g.setColor(stroke);
             g.fill(new Ellipse2D.Double(p.x - 3, p.y - 3, 6, 6));
             tag(g, item.title(), p.x, p.y - 8);
@@ -187,7 +187,7 @@ final class ItemGraphics {
     static List<List<GeoPoint>> outlines(TakGraphics.Shape s) {
         List<List<GeoPoint>> out = new ArrayList<>();
         switch (s.kind()) {
-            case CIRCLE, RANGE_BEARING_CIRCLE, ELLIPSE -> s.rings().forEach(r -> out.add(ring(s.centre(), r)));
+            case CIRCLE, RANGE_BEARING_CIRCLE, ELLIPSE -> s.rings().forEach(r -> out.add(ring(s.center(), r)));
             case POLYGON, RECTANGLE -> s.lines().forEach(l -> out.add(densify(l, true)));
             default -> s.lines().forEach(l -> out.add(densify(l, false)));
         }
@@ -199,8 +199,8 @@ final class ItemGraphics {
         double rot = Math.toRadians(r.bearingDegrees());
         for (int i = 0; i <= RING_STEPS; i++) {
             double t = 2 * Math.PI * i / RING_STEPS;
-            double along = r.alongMetres() * Math.cos(t);
-            double across = r.acrossMetres() * Math.sin(t);
+            double along = r.alongMeters() * Math.cos(t);
+            double across = r.acrossMeters() * Math.sin(t);
             double east = along * Math.sin(rot) + across * Math.cos(rot);
             double north = along * Math.cos(rot) - across * Math.sin(rot);
             out.add(Geodesy.direct(c, Math.toDegrees(Math.atan2(east, north)), Math.hypot(east, north)));
@@ -219,9 +219,9 @@ final class ItemGraphics {
             GeoPoint a = pts.get(i);
             GeoPoint b = pts.get((i + 1) % n);
             Geodesy.Inverse r = Geodesy.inverse(a, b);
-            int steps = Math.max(1, (int) Math.ceil(r.distanceMetres() / SEGMENT_METRES));
+            int steps = Math.max(1, (int) Math.ceil(r.distanceMeters() / SEGMENT_METERS));
             for (int k = 0; k < steps; k++) {
-                out.add(k == 0 ? a : Geodesy.direct(a, r.initialBearing(), r.distanceMetres() * k / steps));
+                out.add(k == 0 ? a : Geodesy.direct(a, r.initialBearing(), r.distanceMeters() * k / steps));
             }
         }
         if (n > 0) {
@@ -273,8 +273,8 @@ final class ItemGraphics {
         }
         arrowHead(g, cam, from, to, orange);
         Geodesy.Inverse r = Geodesy.inverse(from, to);
-        GeoPoint mid = Geodesy.direct(from, r.initialBearing(), r.distanceMetres() / 2);
-        String text = Shapes.distance(r.distanceMetres()) + "  " + String.format(Locale.ROOT, "%.0f°T", r.initialBearing());
+        GeoPoint mid = Geodesy.direct(from, r.initialBearing(), r.distanceMeters() / 2);
+        String text = Shapes.distance(r.distanceMeters()) + "  " + String.format(Locale.ROOT, "%.0f°T", r.initialBearing());
         cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
     }
 

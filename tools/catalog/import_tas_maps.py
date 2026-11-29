@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Imports TAS's basemaps and regional imagery into the map catalogue."""
+"""Imports TAS's basemaps and regional imagery into the map catalog."""
 import codecs
 import json
 import re

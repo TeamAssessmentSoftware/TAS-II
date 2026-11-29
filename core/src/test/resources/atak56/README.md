@@ -5,4 +5,4 @@ details pane and readouts showed for the same item, so the tests check our readi
 
 `route.xml` is different: the CoT XML ATAK sent over TCP to a direct contact on 2026-11-28 when it
 sent back a route TAS II had sent it (Route 1, four points), captured the same way with `--tcp`. ATAK's map
-labelled its points Route 1 SP, CP1, CP2 and VDO.
+labeled its points Route 1 SP, CP1, CP2 and VDO.

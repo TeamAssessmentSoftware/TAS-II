@@ -59,7 +59,7 @@ class KmlTest {
     @Test
     void stylesFollowStyleUrlStyleMapAndInlineStyle(@TempDir Path dir) throws IOException {
         List<Kml.Feature> f = Kml.read(resource("sample.kml", dir));
-        // KML colours are aabbggrr.
+        // KML colors are aabbggrr.
         assertThat(f.get(0).style().iconArgb()).isEqualTo(0xFFFFFF00);
         assertThat(f.get(1).style().lineArgb()).isEqualTo(0xFFFF0000);
         assertThat(f.get(2).style().fillArgb()).isEqualTo(0x7F00FF00);

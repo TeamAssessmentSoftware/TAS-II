@@ -12,7 +12,7 @@ public final class Shapes {
 
     private static final int CIRCLE_STEPS = 96;
     // Longer segments are split to follow the earth's curve.
-    private static final double SEGMENT_METRES = 20_000;
+    private static final double SEGMENT_METERS = 20_000;
 
     private Shapes() {
     }
@@ -33,7 +33,7 @@ public final class Shapes {
     static String label(Drawings.Kind kind, List<GeoPoint> pts, String title) {
         if ((kind == Drawings.Kind.MEASURE || kind == Drawings.Kind.ARROW) && pts.size() >= 2) {
             Geodesy.Inverse r = Geodesy.inverse(pts.get(0), pts.get(pts.size() - 1));
-            return distance(r.distanceMetres()) + "  " + String.format(Locale.ROOT, "%.1f°T", r.initialBearing());
+            return distance(r.distanceMeters()) + "  " + String.format(Locale.ROOT, "%.1f°T", r.initialBearing());
         }
         if ((kind == Drawings.Kind.CIRCLE || kind == Drawings.Kind.RANGE_RING) && pts.size() >= 2) {
             String r = distance(dist(pts.get(0), pts.get(1)));
@@ -45,7 +45,7 @@ public final class Shapes {
     static GeoPoint labelAnchor(Drawings.Kind kind, List<GeoPoint> pts) {
         if (kind == Drawings.Kind.MEASURE && pts.size() >= 2) {
             Geodesy.Inverse r = Geodesy.inverse(pts.get(0), pts.get(1));
-            return Geodesy.direct(pts.get(0), r.initialBearing(), r.distanceMetres() / 2);
+            return Geodesy.direct(pts.get(0), r.initialBearing(), r.distanceMeters() / 2);
         }
         return pts.get(0);
     }
@@ -59,25 +59,25 @@ public final class Shapes {
     }
 
     private static double dist(GeoPoint a, GeoPoint b) {
-        return Geodesy.inverse(a, b).distanceMetres();
+        return Geodesy.inverse(a, b).distanceMeters();
     }
 
-    private static List<GeoPoint> circle(GeoPoint centre, double radius) {
+    private static List<GeoPoint> circle(GeoPoint center, double radius) {
         List<GeoPoint> out = new ArrayList<>(CIRCLE_STEPS + 1);
         for (int i = 0; i <= CIRCLE_STEPS; i++) {
-            out.add(Geodesy.direct(centre, 360.0 * i / CIRCLE_STEPS, radius));
+            out.add(Geodesy.direct(center, 360.0 * i / CIRCLE_STEPS, radius));
         }
         return out;
     }
 
-    // Points are the centre and one point on each radius.
+    // Points are the center and one point on each radius.
     private static List<GeoPoint> ellipse(List<GeoPoint> pts) {
         if (pts.size() < 2) {
             return pts;
         }
         GeoPoint c = pts.get(0);
         Geodesy.Inverse major = Geodesy.inverse(c, pts.get(1));
-        double a = major.distanceMetres();
+        double a = major.distanceMeters();
         double b = pts.size() > 2 ? dist(c, pts.get(2)) : a / 2;
         double rot = Math.toRadians(major.initialBearing());
         List<GeoPoint> out = new ArrayList<>(CIRCLE_STEPS + 1);
@@ -100,7 +100,7 @@ public final class Shapes {
         double lat2 = b.latitude();
         double lon2 = b.longitude();
         if (square) {
-            // Square with equal sides in metres from the starting corner.
+            // Square with equal sides in meters from the starting corner.
             double ns = dist(GeoPoint.of(lat1, lon1), GeoPoint.of(lat2, lon1));
             double ew = dist(GeoPoint.of(lat1, lon1), GeoPoint.of(lat1, lon2));
             double side = Math.max(ns, ew);
@@ -120,9 +120,9 @@ public final class Shapes {
             GeoPoint a = pts.get(i);
             GeoPoint b = pts.get((i + 1) % n);
             Geodesy.Inverse r = Geodesy.inverse(a, b);
-            int steps = Math.max(1, (int) Math.ceil(r.distanceMetres() / SEGMENT_METRES));
+            int steps = Math.max(1, (int) Math.ceil(r.distanceMeters() / SEGMENT_METERS));
             for (int s = 0; s < steps; s++) {
-                out.add(s == 0 ? a : Geodesy.direct(a, r.initialBearing(), r.distanceMetres() * s / steps));
+                out.add(s == 0 ? a : Geodesy.direct(a, r.initialBearing(), r.distanceMeters() * s / steps));
             }
         }
         if (n > 0) {

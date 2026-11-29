@@ -18,7 +18,7 @@ public final class CameraController {
     private static final double MIN_ZOOM_HEIGHT = CameraState.MIN_HEIGHT * 5;
     private static final double MAX_ZOOM_HEIGHT = CameraState.MAX_HEIGHT / 2;
     private Timer flight;
-    // Minimum eye height above terrain, in metres.
+    // Minimum eye height above terrain, in meters.
     private static final double CLEARANCE = 30;
     private Ground ground;
     // Ground height last seen under the eye, used while heights for a new place load.
@@ -78,7 +78,7 @@ public final class CameraController {
             : s.withHeight(Math.max(MIN_ZOOM_HEIGHT, Math.min(MAX_ZOOM_HEIGHT, s.height() * factor))));
     }
 
-    /** Turns and tilts around the ground point at the centre of the view. */
+    /** Turns and tilts around the ground point at the center of the view. */
     public void orbit(double dHeading, double dPitch) {
         if (locked) {
             return;
@@ -87,7 +87,7 @@ public final class CameraController {
         apply(CameraMath.orbit(view.currentCamera(), dHeading, dPitch, null, ground));
     }
 
-    /** Tilts to a pitch around the centre of the view. */
+    /** Tilts to a pitch around the center of the view. */
     public void tiltTo(double pitch) {
         if (locked) {
             return;
@@ -111,7 +111,7 @@ public final class CameraController {
         swing(0.0, -90.0);
     }
 
-    // Animates a turn and tilt around the centre of the view.
+    // Animates a turn and tilt around the center of the view.
     private void swing(Double heading, Double pitch) {
         Camera cam = view.currentCamera();
         CameraState s = cam.state();
@@ -174,7 +174,7 @@ public final class CameraController {
         }
     }
 
-    /** Ground height at a point in metres, or NaN when unknown. */
+    /** Ground height at a point in meters, or NaN when unknown. */
     public interface Ground {
         double at(double lat, double lon);
     }

@@ -62,7 +62,7 @@ public final class AlertPane {
                 GeoPoint p = me != null ? me : GeoPoint.of(0, 0);
                 app.comms.publish(CotBuilders.emergencyCancel(app.comms.identity(), p.latitude(), p.longitude(),
                     Instant.now()));
-                status.setText("Emergency cancelled.");
+                status.setText("Emergency canceled.");
                 status.setForeground(Theme.palette().text());
             }
         };

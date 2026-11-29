@@ -83,7 +83,7 @@ final class EglContext implements GlContext {
             displays.add(() -> EXTPlatformBase.eglGetPlatformDisplayEXT(EGL_PLATFORM_DEVICE_EXT, software[0],
                 (IntBuffer) null));
         }
-        IllegalStateException last = new IllegalStateException("EGL: no display could be initialised");
+        IllegalStateException last = new IllegalStateException("EGL: no display could be initialized");
         for (int i = 0; i < displays.size(); i++) {
             long dpy = displays.get(i).getAsLong();
             if (dpy == 0L) {
@@ -106,7 +106,7 @@ final class EglContext implements GlContext {
             IntBuffer major = stack.mallocInt(1);
             IntBuffer minor = stack.mallocInt(1);
             if (!EGL10.eglInitialize(dpy, major, minor)) {
-                throw new IllegalStateException("cannot initialise (error 0x" + Integer.toHexString(EGL10.eglGetError()) + ")");
+                throw new IllegalStateException("cannot initialize (error 0x" + Integer.toHexString(EGL10.eglGetError()) + ")");
             }
             EGLCapabilities caps = EGL.createDisplayCapabilities(dpy, major.get(0), minor.get(0));
             if (!EGL12.eglBindAPI(EGL_OPENGL_API)) {

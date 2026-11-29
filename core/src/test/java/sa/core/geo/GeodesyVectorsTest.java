@@ -25,10 +25,10 @@ class GeodesyVectorsTest {
                 b.get(0).getAsDouble(), b.get(1).getAsDouble());
             if (expected > 19_900_000) {
                 // Near antipodes the sphere fallback is only roughly right.
-                assertThat(r.distanceMetres()).isCloseTo(expected, within(expected * 0.005));
+                assertThat(r.distanceMeters()).isCloseTo(expected, within(expected * 0.005));
                 continue;
             }
-            assertThat(r.distanceMetres()).as(g.toString()).isCloseTo(expected, within(1e-3));
+            assertThat(r.distanceMeters()).as(g.toString()).isCloseTo(expected, within(1e-3));
             assertThat(angleDiff(r.initialBearing(), g.get("azimuth1").getAsDouble())).as(g.toString())
                 .isCloseTo(0.0, within(1e-7));
             assertThat(angleDiff(r.finalBearing(), g.get("azimuth2").getAsDouble())).as(g.toString())
