@@ -866,6 +866,7 @@ public final class GlobePane extends JComponent {
         }
         List<GeoPoint> pts = List.copyOf(drawPoints);
         Consumer<List<GeoPoint>> done = drawDone;
+        drawStop = null;
         cancelInteraction();
         done.accept(pts);
     }
