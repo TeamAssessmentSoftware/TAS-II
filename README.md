@@ -23,7 +23,7 @@ native/build.sh     # once: builds Cesium Native and the shim, about an hour
 
 ## Install
 
-Linux:
+Linux and macOS:
 
 ```
 curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sh
@@ -35,9 +35,11 @@ Windows, in PowerShell:
 irm https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.ps1 | iex
 ```
 
-On macOS, use the Linux command. The Windows and macOS builds are not published yet, and until they are, both commands say so.
+On Linux the command picks the package for your distribution (deb, rpm or pacman, or the tar.gz elsewhere), checks it against the release's SHA256SUMS and opens TAS II's ports in UFW or firewalld: UDP 6969 and 17012, TCP 4242 to 4251. Remove it with `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sudo sh -s remove`.
 
-The Linux command picks the package for your distribution (deb, rpm or pacman, or the tar.gz elsewhere), checks it against the release's SHA256SUMS and opens TAS II's ports in UFW or firewalld: UDP 6969 and 17012, TCP 4242 to 4251. Remove it with `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sudo sh -s remove`. The Windows command installs for your user only, in `%LOCALAPPDATA%\Programs\TAS II`, with a Start menu shortcut.
+On macOS 13.3 or later it puts TAS II in Applications, or in your own Applications folder when the shared one is not writable. The build is for Intel Macs and runs on Apple silicon through Rosetta 2. Remove it with `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sh -s remove`.
+
+On 64-bit Windows it installs for your user only, in `%LOCALAPPDATA%\Programs\TAS II`, with a Start menu shortcut and an entry in Settings, Apps, where Uninstall removes it. Computers without OpenGL 4.1, such as virtual machines, draw the map with the Mesa software renderer that comes with it. Windows on Arm should run the x64 build through emulation, but that is not tested yet.
 
 To build and install the Linux packages yourself:
 

@@ -2,7 +2,9 @@
 
 ## 0.1.1, 28 November 2026
 
-- Packages for Windows (x64) and macOS (Intel, and Apple silicon through Rosetta 2), installed by the one-line commands in the README.
+- Packages for Windows (x64) and macOS 13.3 or later (Intel, and Apple silicon through Rosetta 2), installed by the one-line commands in the README.
+- The Windows installer lists TAS II in Settings, Apps, where Uninstall removes it.
+- Map tiles are cached in `%LOCALAPPDATA%` on Windows and `~/Library/Caches` on macOS, out of roaming profiles and backups.
 - The globe starts on Windows and macOS. In earlier builds it failed there before drawing anything.
 - On Windows computers without OpenGL 4.1, such as virtual machines, TAS II draws with the Mesa software renderer it ships with.
 
