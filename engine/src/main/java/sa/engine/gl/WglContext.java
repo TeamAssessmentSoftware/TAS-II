@@ -43,9 +43,28 @@ final class WglContext implements GlContext {
             return;
         }
         if (Boolean.getBoolean("sa.gl.software") || !systemWorks()) {
+            if (System.getenv("GALLIUM_DRIVER") == null) {
+                // Mesa's llvmpipe draws on the CPU, so it works where Direct3D is missing or broken.
+                putEnv("GALLIUM_DRIVER", "llvmpipe");
+            }
             // Mesa's opengl32 imports libgallium_wgl, which Windows only finds by name once it is loaded.
             System.load(gallium.toString());
             org.lwjgl.system.Configuration.OPENGL_LIBRARY_NAME.set(mesa.toString());
+        }
+    }
+
+    // Sets a variable in the C runtime's environment, where Mesa reads its options.
+    private static void putEnv(String name, String value) {
+        long ucrt = WinBase.GetModuleHandle(null, "ucrtbase.dll");
+        if (ucrt == 0) {
+            ucrt = WinBase.LoadLibrary(null, "ucrtbase.dll");
+        }
+        long putenv = ucrt == 0 ? 0 : WinBase.GetProcAddress(null, ucrt, "_putenv_s");
+        if (putenv != 0) {
+            try (MemoryStack stack = MemoryStack.stackPush()) {
+                org.lwjgl.system.JNI.callPPI(org.lwjgl.system.MemoryUtil.memAddress(stack.ASCII(name)),
+                    org.lwjgl.system.MemoryUtil.memAddress(stack.ASCII(value)), putenv);
+            }
         }
     }
 
