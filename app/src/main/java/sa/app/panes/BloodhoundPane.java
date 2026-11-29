@@ -1,6 +1,5 @@
 package sa.app.panes;
 
-import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
@@ -127,10 +126,5 @@ public final class BloodhoundPane {
         public String toString() {
             return name;
         }
-    }
-
-    @SuppressWarnings("unused")
-    private static List<String> unused() {
-        return List.of();
     }
 }

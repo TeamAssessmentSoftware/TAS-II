@@ -246,6 +246,7 @@ public final class MainFrame extends JFrame {
         reg("alert", "ALERT", "warning", Pane.Side.RIGHT, false, () -> AlertPane.create(app));
         reg("pointdropper", "Point Dropper", "add_location", Pane.Side.RIGHT, false, () -> PointDropperPane.create(app));
         reg("routes", "Routes", "route", Pane.Side.RIGHT, false, () -> sa.app.panes.RoutesPane.create(app));
+        reg("bloodhound", "Bloodhound", "pets", Pane.Side.RIGHT, false, () -> sa.app.panes.BloodhoundPane.create(app));
         reg("drifter", "Drifter", "sailing", Pane.Side.RIGHT, false, () -> sa.app.panes.DrifterPane.create(app));
         reg("terraindiscovery", "Terrain Discovery", "landscape_2", Pane.Side.RIGHT, false,
             () -> sa.app.maps.ElevationTools.discovery(app));
@@ -418,8 +419,8 @@ public final class MainFrame extends JFrame {
                 () -> draw(Drawings.Kind.RANGE_RING, false))
             .button("drifter", "Drifter", "sailing", "Move markers on a heading or along a route at a set speed",
                 () -> app.docks.toggle("drifter"))
-            .button("bloodhound", "Bloodhound", "pets", "Live range and bearing to an item as either moves; click again to stop",
-                this::bloodhound);
+            .button("bloodhound", "Bloodhound", "pets", "Live range and bearing to an item as either moves",
+                () -> app.docks.toggle("bloodhound"));
 
         ribbon.tab("Help")
             .button("about", "About", "info", "About " + Product.NAME, this::about)
@@ -600,33 +601,6 @@ public final class MainFrame extends JFrame {
                 g.controller().flyTo(new CameraState(mid.latitude(), mid.longitude(), Math.max(200, height), 0, -90,
                     g.controller().state().fovY()), 1000);
             }));
-    }
-
-    // Starts Bloodhound to a clicked item.
-    private void bloodhound() {
-        if (app.drawings.bloodhound().isPresent()) {
-            app.drawings.setBloodhound(null);
-            app.notify("Bloodhound stopped");
-            return;
-        }
-        globe().ifPresent(g -> {
-            if (app.self.position() != null) {
-                g.armPickItem("Bloodhound: click the item to track. Esc to cancel.", to -> startBloodhound(null, to));
-            } else {
-                g.armPickItem("Bloodhound: click the item to track from. Esc to cancel.",
-                    from -> g.armPickItem("Bloodhound: now click the item to track.", to -> startBloodhound(from, to)));
-            }
-        });
-    }
-
-    private void startBloodhound(MapItem from, MapItem to) {
-        if (from != null && from.uid().equals(to.uid())) {
-            app.notify("Bloodhound needs two different items.");
-            return;
-        }
-        app.drawings.setBloodhound(new Drawings.Bloodhound(from == null ? null : from.uid(), to.uid()));
-        app.notify("Bloodhound on " + to.title() + (from == null ? " from your position" : " from " + from.title())
-            + ". Click Bloodhound again to stop.");
     }
 
     // Starts Measure or Dynamic Measure on the focused globe.
