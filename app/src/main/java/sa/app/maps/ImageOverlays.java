@@ -174,6 +174,11 @@ public final class ImageOverlays {
                         corners.add(GeoPoint.of(c.getAsJsonArray().get(0).getAsDouble(),
                             c.getAsJsonArray().get(1).getAsDouble()));
                     }
+                    if (!convex(corners)) {
+                        SwingUtilities.invokeLater(() -> app.notify("Image overlay " + file.getFileName()
+                            + " was saved with corners that fold it over, so it was left off the map"));
+                        continue;
+                    }
                     try {
                         read.add(new Overlay(file, read(file), corners));
                         opacity.add(new float[] {o.has("opacity") ? o.get("opacity").getAsFloat() : 1f});
