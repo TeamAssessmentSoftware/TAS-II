@@ -14,6 +14,7 @@ This page says what TAS II is and is not, who owns what, and what you take on wh
 - ATAK, iTAK, WinTAK, TAKX, TAK Server and other product names belong to their owners. TAS II names them only to say which software it can exchange data with. The GPL grants no right to use any of these names or marks, nor the names Team Assessment Software, TAS and TAS II, beyond describing the software truthfully.
 - TAS II does not use their logos or artwork.
 - Cesium, Google, Microsoft, Bing, Esri, OpenStreetMap, NASA and every other name mentioned belong to their owners.
+- OpenGL® and the oval logo are trademarks or registered trademarks of Hewlett Packard Enterprise in the U.S. and/or other countries worldwide. TAS II shows the logo only on OpenGL Info, the report of the OpenGL renderer it draws its maps with.
 
 ## An original work
 
