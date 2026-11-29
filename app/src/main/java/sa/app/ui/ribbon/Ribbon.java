@@ -137,6 +137,20 @@ public final class Ribbon extends JPanel {
         }
     }
 
+    /** Runs an action when a button registered under id is right clicked. */
+    public void onRightClick(String id, Runnable action) {
+        for (AbstractButton b : byId.getOrDefault(id, List.of())) {
+            b.addMouseListener(new java.awt.event.MouseAdapter() {
+                @Override
+                public void mouseReleased(java.awt.event.MouseEvent e) {
+                    if (javax.swing.SwingUtilities.isRightMouseButton(e) && b.isEnabled() && b.contains(e.getPoint())) {
+                        action.run();
+                    }
+                }
+            });
+        }
+    }
+
     /** Adds buttons to one tab, left to right. */
     public final class Tab {
         private final String name;
