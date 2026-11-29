@@ -233,6 +233,22 @@ final class ItemGraphics {
         g.draw(path);
     }
 
+    /** The lines a shape draws, projected to the screen, for finding what a click landed on. */
+    static List<Path2D.Double> screenLines(Surface cam, MapItem item, TakGraphics.Shape s) {
+        List<List<GeoPoint>> lines = s.kind() == TakGraphics.ShapeKind.RANGE_FAN
+            ? sa.core.cot.RangeFans.read(item.lastEvent()).map(f -> sa.core.cot.RangeFans.lines(s.center(), f))
+                .orElse(List.of())
+            : outlines(s);
+        List<Path2D.Double> out = new ArrayList<>();
+        for (List<GeoPoint> line : lines) {
+            Path2D.Double path = project(cam, line);
+            if (path != null) {
+                out.add(path);
+            }
+        }
+        return out;
+    }
+
     static List<List<GeoPoint>> outlines(TakGraphics.Shape s) {
         List<List<GeoPoint>> out = new ArrayList<>();
         switch (s.kind()) {
