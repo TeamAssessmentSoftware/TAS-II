@@ -19,4 +19,4 @@
 5. @AI If you spot bad long term runs or coding sessions consider prompting the user to add or set global policies, rules, memories, and consider self improvement locally for users, notify the user first. 
 ```
 
-Even though this is not a project supported or funded for mil usage please do not make serious changes to the platform, if you wish to add your own tools, implementations etc, consider making plugins instead.
+Even though this is not a project supported or funded for mil usage please do not make serious changes to the platform, if you wish to add your own tools, implementations etc, consider making plugins instead, any fixes and contributions are greatly appreciated as well as bug and error reporting, or making the platform more stable and compatible with tak products / third party.
