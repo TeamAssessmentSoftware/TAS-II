@@ -23,7 +23,7 @@ public final class DevicesPane {
     public static JComponent create(AppContext app) {
         JComboBox<String> show = new JComboBox<>(new String[] {"All Devices", "GPS"});
         JLabel gps = new JLabel("", Icons.get("satellite_alt", 32), JLabel.LEFT);
-        JLabel status = new JLabel();
+        JLabel status = PaneKit.hint(" ");
         // Shows the receiver's source and what it last reported.
         Runnable refresh = () -> {
             GpsService.Kind kind = GpsService.Kind.of(app.settings.get(GpsService.SOURCE, GpsService.Kind.AUTO.name()));
@@ -32,13 +32,10 @@ public final class DevicesPane {
         };
         app.gps.addListener(() -> SwingUtilities.invokeLater(refresh));
         JButton configure = PaneKit.command("Configure", "settings", () -> setUp(app, show));
-        JPanel tile = new JPanel(new BorderLayout(8, 2));
-        tile.setOpaque(false);
-        tile.add(gps, BorderLayout.NORTH);
-        tile.add(status, BorderLayout.CENTER);
-        tile.add(PaneKit.trailing(configure), BorderLayout.SOUTH);
         JPanel list = PaneKit.column();
-        list.add(tile);
+        list.add(PaneKit.row(gps));
+        list.add(status);
+        list.add(PaneKit.trailing(configure));
         JButton add = PaneKit.tool("add", null, "Add a device", () -> {
             Object kind = JOptionPane.showInputDialog(show, "Device type", "Add Device", JOptionPane.PLAIN_MESSAGE,
                 null, new String[] {"GPS receiver"}, "GPS receiver");
@@ -49,7 +46,10 @@ public final class DevicesPane {
         JPanel top = PaneKit.column();
         top.add(PaneKit.stretch(new JLabel("Show:"), new JComponent[] {show}, add));
         refresh.run();
-        return PaneKit.pane(top, new JScrollPane(list));
+        JPanel holder = new JPanel(new BorderLayout());
+        holder.setOpaque(false);
+        holder.add(list, BorderLayout.NORTH);
+        return PaneKit.pane(top, holder);
     }
 
     // Opens the GPS setup in a dialog.
