@@ -159,7 +159,7 @@ public final class ElevationTools {
             }
             show(app, (Mode) mode.getSelectedItem(), picked);
         });
-        JButton clear = PaneKit.command("Clear", "layers_clear", () -> clear(app));
+        JButton clear = PaneKit.command("Clear", "close", () -> clear(app));
         JButton unload = PaneKit.command("Unload", "delete", () -> {
             list.getSelectedValuesList().forEach(app.elevationFiles::unload);
             save(app);

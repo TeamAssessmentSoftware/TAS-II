@@ -71,7 +71,10 @@ public final class TerrainServer implements AutoCloseable {
         // The 65 by 65 mesh gets two height pixels per sample from the tile's own zoom.
         int heightZoom = Math.min(15, z);
         try {
-            elevation.prefetch(heightZoom, Elevation.covering(west, south, west + size, south + size, heightZoom));
+            // Tiles the user's elevation files cover need nothing from the network.
+            if (!elevation.coveredLocally(west, south, west + size, south + size)) {
+                elevation.prefetch(heightZoom, Elevation.covering(west, south, west + size, south + size, heightZoom));
+            }
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return;

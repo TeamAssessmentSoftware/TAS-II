@@ -110,9 +110,20 @@ public final class MapLayers {
         return true;
     }
 
-    public void addCustom(ImagerySource src) {
-        if (engine != null) {
-            add("custom:" + src.name() + ":" + System.nanoTime(), src.name(), engine.addImagery(src), true);
+    /** Adds an imagery layer that is not in the catalog, and returns it, or null without a globe engine. */
+    public Layer addCustom(ImagerySource src) {
+        if (engine == null) {
+            return null;
+        }
+        String key = "custom:" + src.name() + ":" + System.nanoTime();
+        add(key, src.name(), engine.addImagery(src), true);
+        return layers.stream().filter(l -> l.key.equals(key)).findFirst().orElse(null);
+    }
+
+    /** Loads the 3D terrain again, after the heights behind it changed. */
+    public void reloadTerrain() {
+        if ("terrain".equals(surface)) {
+            setSurface("terrain");
         }
     }
 

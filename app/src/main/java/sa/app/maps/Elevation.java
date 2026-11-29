@@ -52,6 +52,20 @@ public final class Elevation {
     private final Map<String, Long> failedAt = new ConcurrentHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
 
+    // The user's loaded elevation files, which win wherever they cover.
+    private volatile ElevationFiles local;
+
+    /** Whether the user's loaded elevation files cover a whole latitude and longitude box. */
+    public boolean coveredLocally(double west, double south, double east, double north) {
+        ElevationFiles f = local;
+        return f != null && f.covers(west, south, east, north);
+    }
+
+    private double localHeight(double lat, double lon) {
+        ElevationFiles f = local;
+        return f == null ? Double.NaN : f.height(lat, lon);
+    }
+
     public Elevation(Path cache) {
         this.cache = cache;
     }
@@ -79,8 +93,17 @@ public final class Elevation {
         return Math.max(4, Math.min(13, z));
     }
 
+    /** Uses the user's loaded elevation files ahead of the downloaded heights wherever they cover. */
+    public void setLocal(ElevationFiles files) {
+        local = files;
+    }
+
     /** Returns the height at a point without waiting, fetching the tile if needed. */
     public Reading at(GeoPoint p, int zoom) {
+        double own = localHeight(p.latitude(), p.longitude());
+        if (!Double.isNaN(own)) {
+            return new Reading.Meters(own);
+        }
         double lat = Math.max(-85.05, Math.min(85.05, p.latitude()));
         double n = 1 << zoom;
         double fx = (p.longitude() + 180) / 360 * n;
@@ -221,6 +244,10 @@ public final class Elevation {
 
     /** Most detailed loaded height at a point, at least sea level, else a coarse tile's when fetch allows, else NaN. */
     public double ground(double lat, double lon, boolean fetch) {
+        double own = localHeight(lat, lon);
+        if (!Double.isNaN(own)) {
+            return Math.max(0, own);
+        }
         double r = Math.toRadians(Math.max(-85.05, Math.min(85.05, lat)));
         double mx = (lon + 180) / 360;
         double my = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2;
@@ -243,6 +270,10 @@ public final class Elevation {
 
     /** Returns the height at a point, waiting for tiles, or NaN. */
     public double heightAt(double lat, double lon, int zoom) {
+        double own = localHeight(lat, lon);
+        if (!Double.isNaN(own)) {
+            return own;
+        }
         double clamped = Math.max(-85.05, Math.min(85.05, lat));
         double n = 1 << zoom;
         double fx = (lon + 180) / 360 * n;

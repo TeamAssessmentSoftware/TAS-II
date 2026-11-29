@@ -1,0 +1,123 @@
+{
+ "source": "GDAL gdal_translate -of DTED and gdallocationinfo",
+ "cells": [
+  {
+   "file": "n38w078.dt0",
+   "lat": 38,
+   "lon": -78,
+   "columns": 121,
+   "rows": 121,
+   "lonStepSeconds": 30,
+   "latStepSeconds": 30,
+   "samples": [
+    {
+     "lat": 38.0,
+     "lon": -78.0,
+     "col": 0,
+     "row": 0,
+     "gdal": -300.0,
+     "grid": -300
+    },
+    {
+     "lat": 38.0,
+     "lon": -77.99166666666666,
+     "col": 1,
+     "row": 0,
+     "gdal": -293.0,
+     "grid": -293
+    },
+    {
+     "lat": 38.00833333333333,
+     "lon": -78.0,
+     "col": 0,
+     "row": 1,
+     "gdal": -287.0,
+     "grid": -287
+    },
+    {
+     "lat": 39.0,
+     "lon": -77.0,
+     "col": 120,
+     "row": 120,
+     "gdal": 100.0,
+     "grid": 100
+    },
+    {
+     "lat": 38.333333333333336,
+     "lon": -77.5,
+     "col": 60,
+     "row": 40,
+     "gdal": 640.0,
+     "grid": 640
+    },
+    {
+     "lat": 38.775,
+     "lon": -77.85833333333333,
+     "col": 17,
+     "row": 93,
+     "gdal": 1028.0,
+     "grid": 1028
+    }
+   ]
+  },
+  {
+   "file": "n60e010.dt0",
+   "lat": 60,
+   "lon": 10,
+   "columns": 61,
+   "rows": 121,
+   "lonStepSeconds": 60,
+   "latStepSeconds": 30,
+   "samples": [
+    {
+     "lat": 60.0,
+     "lon": 10.0,
+     "col": 0,
+     "row": 0,
+     "gdal": -300.0,
+     "grid": -300
+    },
+    {
+     "lat": 60.0,
+     "lon": 10.016666666666667,
+     "col": 1,
+     "row": 0,
+     "gdal": -293.0,
+     "grid": -293
+    },
+    {
+     "lat": 60.00833333333333,
+     "lon": 10.0,
+     "col": 0,
+     "row": 1,
+     "gdal": -287.0,
+     "grid": -287
+    },
+    {
+     "lat": 61.0,
+     "lon": 11.0,
+     "col": 60,
+     "row": 120,
+     "gdal": 1680.0,
+     "grid": 1680
+    },
+    {
+     "lat": 60.333333333333336,
+     "lon": 10.5,
+     "col": 30,
+     "row": 40,
+     "gdal": 430.0,
+     "grid": 430
+    },
+    {
+     "lat": 60.775,
+     "lon": 10.283333333333333,
+     "col": 17,
+     "row": 93,
+     "gdal": 1028.0,
+     "grid": 1028
+    }
+   ]
+  }
+ ]
+}

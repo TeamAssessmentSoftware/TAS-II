@@ -43,6 +43,10 @@ public final class AppContext {
     public final ProjectFiles projects;
     // Ground height lookups for the Elev readout.
     public final sa.app.maps.Elevation elevation = new sa.app.maps.Elevation(Product.cacheDir().resolve("elevation"));
+    // DTED the user loaded, which takes the place of downloaded heights where it covers.
+    public final sa.app.maps.ElevationFiles elevationFiles = new sa.app.maps.ElevationFiles();
+    // Serves the map tiles TAS II makes itself, or null if it failed to start.
+    public final sa.app.maps.TileServer tiles = startTiles();
     // Local terrain server for the globes, or null if it failed to start.
     public final sa.app.maps.TerrainServer terrain = startTerrain(elevation);
     private final List<Note> notes = new ArrayList<>();
@@ -65,7 +69,17 @@ public final class AppContext {
         this.docks = docks;
         this.drawings = drawings;
         this.projects = new ProjectFiles(this, settings);
+        this.elevation.setLocal(elevationFiles);
         this.plugins = new sa.app.plugins.Plugins(this, Product.dataDir().resolve("plugins"));
+    }
+
+    private static sa.app.maps.TileServer startTiles() {
+        try {
+            return new sa.app.maps.TileServer();
+        } catch (java.io.IOException ex) {
+            org.slf4j.LoggerFactory.getLogger(AppContext.class).warn("tile server did not start", ex);
+            return null;
+        }
     }
 
     private static sa.app.maps.TerrainServer startTerrain(sa.app.maps.Elevation e) {

@@ -83,9 +83,10 @@ public final class ElevationFiles {
         if (c != null && c.covers(lat, lon)) {
             return c.height(lat, lon);
         }
-        // A point on a cell's north or east edge belongs to the cell below or to the west too.
-        for (long k : new long[] {key((int) Math.ceil(lat) - 1, (int) Math.floor(lon)),
-            key((int) Math.floor(lat), (int) Math.ceil(lon) - 1)}) {
+        // A point on a cell's north or east edge, or its corner, belongs to the cells below and to the west too.
+        int south = (int) Math.ceil(lat) - 1;
+        int west = (int) Math.ceil(lon) - 1;
+        for (long k : new long[] {key(south, (int) Math.floor(lon)), key((int) Math.floor(lat), west), key(south, west)}) {
             Dted.Cell edge = best.get(k);
             if (edge != null && edge.covers(lat, lon)) {
                 return edge.height(lat, lon);

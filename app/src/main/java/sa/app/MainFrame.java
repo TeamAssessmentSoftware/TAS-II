@@ -108,6 +108,7 @@ public final class MainFrame extends JFrame {
         app.comms.addTrafficListener(status::blink);
         // Shows incoming emergencies in System Messages.
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid));
+        sa.app.maps.ElevationTools.restore(app);
         app.projects.onBanner((text, argb) -> {
             GlobePane.setProjectBanner(text, argb == null ? null : new Color(argb, true));
             app.workspace.globes().forEach(GlobePane::repaint);
@@ -220,6 +221,8 @@ public final class MainFrame extends JFrame {
         reg("pointdropper", "Point Dropper", "add_location", Pane.Side.RIGHT, false, () -> PointDropperPane.create(app));
         reg("routes", "Routes", "route", Pane.Side.RIGHT, false, () -> sa.app.panes.RoutesPane.create(app));
         reg("drifter", "Drifter", "sailing", Pane.Side.RIGHT, false, () -> sa.app.panes.DrifterPane.create(app));
+        reg("terraindiscovery", "Terrain Discovery", "landscape_2", Pane.Side.RIGHT, false,
+            () -> sa.app.maps.ElevationTools.discovery(app));
         reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, () -> ChatsPane.create(app));
         reg("properties", "Properties", "settings", Pane.Side.RIGHT, false, () -> PropertiesPane.create(app));
         reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false, LayoutPanes::dataPackages);
@@ -292,14 +295,16 @@ public final class MainFrame extends JFrame {
             .button("imageryfiles", "Load Imagery Files", "image", LATER, () -> { })
             .button("modelfiles", "Load Model Files", "folder_open", LATER, () -> { })
             .separator()
-            .button("elevationfiles", "Load Elevation Files", "landscape_2", LATER, () -> { })
+            .button("elevationfiles", "Load Elevation Files", "landscape_2", "Load DTED files or a folder of them for"
+                + " 3D terrain and heights", () -> sa.app.maps.ElevationTools.load(this, app))
             .separator()
             .button("image", "Image", "image", LATER, () -> { })
             .button("kmlimport", "KML/KMZ Import", "upload_file", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app))
             .button("kmlexport", "KML/KMZ Export", "open_in_new", KML_EXPORT, () -> sa.app.maps.FileImport.export(this, app))
             .button("shp", "SHP", "description", "Import a shapefile as an overlay", () -> sa.app.maps.FileImport.choose(this, app, "SHP"))
             .button("mapset", "Map Set Builder", "grid_on", LATER, () -> { })
-            .button("terrain", "Terrain Discovery", "landscape_2", LATER, () -> { })
+            .button("terrain", "Terrain Discovery", "landscape_2", "See where loaded DTED covers, how fine it is, and its"
+                + " heights", () -> app.docks.toggle("terraindiscovery"))
             .button("passwords", "Server Passwords", "key", "Keys for Google, Bing and Cesium ion",
                 () -> app.docks.setOpen("settings", true))
             .separator()
@@ -402,8 +407,8 @@ public final class MainFrame extends JFrame {
         ribbon.setIcon("glinfo", Icons.picture("opengl", 34, 30));
 
         ribbon.select("Home");
-        for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
-            "mapset", "terrain", "importRML", "exportNMEA",
+        for (String id : List.of("imageryfiles", "modelfiles", "image",
+            "mapset", "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);
         }

@@ -47,10 +47,11 @@ public final class Dted {
             if (!covers(lat, lon)) {
                 return Double.NaN;
             }
-            double x = Math.min(columns - 1.000001, (lon - west) / lonStep);
-            double y = Math.min(rows - 1.000001, (lat - south) / latStep);
-            int c = (int) Math.floor(x);
-            int r = (int) Math.floor(y);
+            double x = (lon - west) / lonStep;
+            double y = (lat - south) / latStep;
+            // Points on the last row or column use the square below them, so the edge reads its own posts exactly.
+            int c = Math.min((int) Math.floor(x), columns - 2);
+            int r = Math.min((int) Math.floor(y), rows - 2);
             double u = x - c;
             double v = y - r;
             double a = post(c, r);
