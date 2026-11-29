@@ -271,6 +271,15 @@ public final class PaneKit {
         return l;
     }
 
+    /** Hint text that wraps at a width in pixels, for dialogs that have no other width limit. */
+    public static JLabel hint(String text, int width) {
+        JLabel l = PlainLabelUI.html("<html><body style='width:" + Math.round(width * Theme.size(12f) / 12f) + "px'>"
+            + text + "</body></html>");
+        l.setForeground(Theme.palette().textDim());
+        l.setFont(l.getFont().deriveFont(Theme.size(12f)));
+        return l;
+    }
+
     /** Link button that opens a web page, or copies the address when no browser opens. */
     public static JButton link(String text, String url) {
         JButton b = new JButton(text);

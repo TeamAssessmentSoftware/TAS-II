@@ -79,20 +79,54 @@ public final class ProjectDialogs {
                 JOptionPane.INFORMATION_MESSAGE);
             return;
         }
-        JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("Package");
-        fc.setFileFilter(new FileNameExtensionFilter("TAK data packages (.zip)", "zip"));
-        fc.setSelectedFile(new java.io.File(app.projects.name() + ".zip"));
-        if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+        List<Path> attached = new ArrayList<>();
+        try {
+            sa.app.model.Attachments.list(sa.app.model.Attachments.folderFor(app.projects.current()))
+                .forEach(a -> attached.add(a.path()));
+        } catch (IOException e) {
+            app.notify("Cannot list the project files: " + e.getMessage());
+        }
+        long bytes = 0;
+        for (Path a : attached) {
+            try {
+                bytes += Files.size(a);
+            } catch (IOException e) {
+                app.notify("Cannot read " + a.getFileName() + ": " + e.getMessage());
+            }
+        }
+        JTextField name = new JTextField(app.projects.details().title(), 24);
+        JTextField where = new JTextField(sa.app.panes.DataPackagesPane.folder().toString(), 24);
+        JButton browse = new JButton("Browse...");
+        browse.addActionListener(e -> {
+            JFileChooser fc = new JFileChooser(where.getText());
+            fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
+            if (fc.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
+                where.setText(fc.getSelectedFile().toString());
+            }
+        });
+        JPanel form = new JPanel(new GridBagLayout());
+        int r = row(form, 0, "Package name", name);
+        r = row(form, r, "Folder", PaneKit.stretch(new javax.swing.JComponent[] {where}, browse));
+        r = row(form, r, "Map items", new JLabel(Integer.toString(events.size())));
+        r = row(form, r, "Files", new JLabel(attached.size() + (attached.isEmpty() ? "" : ", " + size(bytes))));
+        row(form, r, "Time (UTC)", new JLabel(TIME.format(java.time.Instant.now())));
+        if (JOptionPane.showConfirmDialog(parent, form, "Create Package", JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION || name.getText().isBlank()) {
             return;
         }
-        Path file = fc.getSelectedFile().toPath();
-        if (!file.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".zip")) {
-            file = file.resolveSibling(file.getFileName() + ".zip");
+        Path file = Path.of(where.getText().strip()).resolve(name.getText().strip().replaceAll("[\\\\/:*?\"<>|]", "_")
+            + ".zip");
+        if (Files.exists(file) && JOptionPane.showConfirmDialog(parent, file.getFileName() + " exists. Replace it?",
+            "Create Package", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+            return;
         }
-        try (OutputStream out = Files.newOutputStream(file)) {
-            DataPackages.write(out, UUID.randomUUID().toString(), app.projects.name(), events);
-            app.notify("Packaged " + events.size() + " item" + (events.size() == 1 ? "" : "s") + " to " + file);
+        try {
+            Files.createDirectories(file.getParent());
+            try (OutputStream out = Files.newOutputStream(file)) {
+                DataPackages.write(out, UUID.randomUUID().toString(), name.getText().strip(), events, attached);
+            }
+            app.notify("Packaged " + events.size() + " item" + (events.size() == 1 ? "" : "s") + " and "
+                + attached.size() + " file" + (attached.size() == 1 ? "" : "s") + " to " + file);
         } catch (IOException e) {
             JOptionPane.showMessageDialog(parent, "Could not write " + file + ": " + e.getMessage(), "Package",
                 JOptionPane.WARNING_MESSAGE);
@@ -102,32 +136,46 @@ public final class ProjectDialogs {
     /** Lists the saved projects so older ones can be archived as zip files or deleted. */
     public static void cleaner(Component parent, AppContext app) {
         Path folder = ProjectFiles.folder();
-        DefaultTableModel model = new DefaultTableModel(new String[] {"Project", "Last Changed (UTC)", "Size"}, 0) {
+        DefaultTableModel model = new DefaultTableModel(new String[] {"Title", "Project ID", "Last Changed (UTC)", "Size"},
+            0) {
             @Override
             public boolean isCellEditable(int r, int c) {
                 return false;
             }
         };
+        javax.swing.JComboBox<String> age = new javax.swing.JComboBox<>(new String[] {"All projects",
+            "Older than 7 days", "Older than 30 days", "Older than 90 days", "Older than a year"});
+        int[] days = {0, 7, 30, 90, 365};
         List<Path> files = new ArrayList<>();
         Runnable reload = () -> {
             model.setRowCount(0);
             files.clear();
-            try (Stream<Path> s = Files.list(folder)) {
-                s.filter(f -> f.getFileName().toString().endsWith("." + Project.EXTENSION)).sorted().forEach(files::add);
-            } catch (IOException e) {
-                // An empty or missing folder lists nothing.
+            List<Path> all = new ArrayList<>();
+            if (Files.isDirectory(folder)) {
+                try (Stream<Path> s = Files.list(folder)) {
+                    s.filter(f -> f.getFileName().toString().endsWith("." + Project.EXTENSION)).sorted().forEach(all::add);
+                } catch (IOException e) {
+                    app.notify("Cannot list projects: " + e.getMessage());
+                }
             }
-            for (Path f : files) {
+            java.time.Instant cutoff = java.time.Instant.now().minus(java.time.Duration.ofDays(days[age.getSelectedIndex()]));
+            for (Path f : all) {
                 try {
                     BasicFileAttributes a = Files.readAttributes(f, BasicFileAttributes.class);
-                    String name = f.getFileName().toString().replaceFirst("\\." + Project.EXTENSION + "$", "");
-                    model.addRow(new Object[] {f.equals(app.projects.current()) ? name + " (open)" : name,
-                        TIME.format(a.lastModifiedTime().toInstant()), size(a.size())});
+                    if (days[age.getSelectedIndex()] > 0 && a.lastModifiedTime().toInstant().isAfter(cutoff)) {
+                        continue;
+                    }
+                    sa.app.model.ProjectDetails d = sa.app.model.ProjectDetails.load(f);
+                    files.add(f);
+                    model.addRow(new Object[] {f.equals(app.projects.current()) ? d.title() + " (open)" : d.title(), d.id(),
+                        TIME.format(a.lastModifiedTime().toInstant()), size(a.size() + companionBytes(f))});
                 } catch (IOException e) {
-                    model.addRow(new Object[] {f.getFileName().toString(), "", ""});
+                    files.add(f);
+                    model.addRow(new Object[] {f.getFileName().toString(), "", "", ""});
                 }
             }
         };
+        age.addActionListener(e -> reload.run());
         reload.run();
         JTable table = new JTable(model);
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
@@ -139,11 +187,15 @@ public final class ProjectDialogs {
             try {
                 Files.createDirectories(zip.getParent());
                 try (ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(zip))) {
-                    out.putNextEntry(new ZipEntry(f.getFileName().toString()));
-                    Files.copy(f, out);
-                    out.closeEntry();
+                    for (Path part : parts(f)) {
+                        if (Files.isRegularFile(part)) {
+                            out.putNextEntry(new ZipEntry(folder.relativize(part).toString().replace('\\', '/')));
+                            Files.copy(part, out);
+                            out.closeEntry();
+                        }
+                    }
                 }
-                Files.delete(f);
+                deleteParts(f);
                 reload.run();
                 app.notify("Archived " + f.getFileName() + " to " + zip);
             } catch (IOException e) {
@@ -153,11 +205,12 @@ public final class ProjectDialogs {
         }));
         JButton delete = PaneKit.command("Delete", "delete", () -> selected(table, files).ifPresent(f -> {
             if (refuseOpen(parent, app, f) || JOptionPane.showConfirmDialog(parent, "Delete " + f.getFileName()
-                + " for good?", "Project Cleaner", JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+                + " and its attached files for good?", "Project Cleaner", JOptionPane.OK_CANCEL_OPTION)
+                != JOptionPane.OK_OPTION) {
                 return;
             }
             try {
-                Files.delete(f);
+                deleteParts(f);
                 reload.run();
                 app.notify("Deleted " + f.getFileName());
             } catch (IOException e) {
@@ -166,13 +219,52 @@ public final class ProjectDialogs {
             }
         }));
         JPanel page = new JPanel(new BorderLayout(0, 6));
-        page.add(PaneKit.row(archive, delete), BorderLayout.NORTH);
+        page.add(PaneKit.stretch(new javax.swing.JComponent[] {age}, archive, delete), BorderLayout.NORTH);
         JScrollPane list = new JScrollPane(table);
-        list.setPreferredSize(new Dimension(560, 280));
+        list.setPreferredSize(new Dimension(620, 280));
         page.add(list, BorderLayout.CENTER);
-        page.add(PaneKit.hint("Archive keeps a zip copy in " + folder.resolve("Archive") + " and removes the project;"
-            + " Delete removes it for good. The open project cannot be archived or deleted."), BorderLayout.SOUTH);
+        page.add(PaneKit.hint("Archive keeps a zip copy in the Archive folder beside the projects and removes the"
+            + " project; Delete removes it for good. The open project cannot be archived or deleted.", 560),
+            BorderLayout.SOUTH);
         JOptionPane.showMessageDialog(parent, page, "Project Cleaner", JOptionPane.PLAIN_MESSAGE);
+    }
+
+    // A project file with its details, snapshot and attached files.
+    private static List<Path> parts(Path project) throws IOException {
+        List<Path> out = new ArrayList<>(List.of(project, sa.app.model.ProjectDetails.fileFor(project),
+            ProjectFiles.snapshotFor(project)));
+        Path attached = sa.app.model.Attachments.folderFor(project);
+        if (Files.isDirectory(attached)) {
+            try (Stream<Path> s = Files.walk(attached)) {
+                s.filter(Files::isRegularFile).forEach(out::add);
+            }
+        }
+        return out;
+    }
+
+    private static long companionBytes(Path project) throws IOException {
+        long sum = 0;
+        for (Path p : parts(project)) {
+            if (!p.equals(project) && Files.isRegularFile(p)) {
+                sum += Files.size(p);
+            }
+        }
+        return sum;
+    }
+
+    // Deletes a project and everything kept beside it, folders last.
+    private static void deleteParts(Path project) throws IOException {
+        for (Path p : parts(project)) {
+            Files.deleteIfExists(p);
+        }
+        Path attached = sa.app.model.Attachments.folderFor(project);
+        if (Files.isDirectory(attached)) {
+            try (Stream<Path> s = Files.walk(attached)) {
+                for (Path d : s.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                    Files.deleteIfExists(d);
+                }
+            }
+        }
     }
 
     /** Shows the open project's details and sets the banner drawn across its workspaces. */

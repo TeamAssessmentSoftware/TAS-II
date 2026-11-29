@@ -1027,14 +1027,48 @@ public final class MainFrame extends JFrame {
 
     // Removes received items and drawings but keeps our own markers.
     private void clearContent() {
-        int ok = JOptionPane.showConfirmDialog(this, "Remove everything on the map, including your own markers, "
-            + "drawings, routes and imported files? Contacts stay.", "Clear Content", JOptionPane.OK_CANCEL_OPTION);
-        if (ok != JOptionPane.OK_OPTION) {
+        javax.swing.JToggleButton lock1 = new javax.swing.JToggleButton("Unlock 1", Icons.get("lock", 16));
+        javax.swing.JToggleButton lock2 = new javax.swing.JToggleButton("Unlock 2", Icons.get("lock", 16));
+        javax.swing.JCheckBox maps = new javax.swing.JCheckBox("Also delete downloaded maps, imagery and elevation");
+        javax.swing.JButton clear = new javax.swing.JButton("Clear Content");
+        clear.setEnabled(false);
+        Runnable check = () -> {
+            int n = 1;
+            for (javax.swing.JToggleButton b : new javax.swing.JToggleButton[] {lock1, lock2}) {
+                b.setText(b.isSelected() ? "Unlocked" : "Unlock " + n);
+                b.setIcon(Icons.get(b.isSelected() ? "lock_open" : "lock", 16));
+                n++;
+            }
+            clear.setEnabled(lock1.isSelected() && lock2.isSelected());
+        };
+        lock1.addActionListener(e -> check.run());
+        lock2.addActionListener(e -> check.run());
+        JPanel body = sa.app.ui.PaneKit.column();
+        body.add(sa.app.ui.PaneKit.hint("Removes everything on the map, including your own markers, drawings, routes"
+            + " and imported files. Contacts stay. Turn on both switches to unlock.", 380));
+        body.add(sa.app.ui.PaneKit.row(lock1, lock2));
+        body.add(sa.app.ui.PaneKit.row(maps));
+        javax.swing.JOptionPane pane = new javax.swing.JOptionPane(body, JOptionPane.WARNING_MESSAGE,
+            JOptionPane.DEFAULT_OPTION, null, new Object[] {clear, "Cancel"}, "Cancel");
+        javax.swing.JDialog d = pane.createDialog(this, "Clear Content");
+        boolean[] go = {false};
+        clear.addActionListener(e -> {
+            go[0] = true;
+            d.dispose();
+        });
+        d.setVisible(true);
+        if (!go[0]) {
             return;
         }
         following.clear();
         app.projects.clearMap();
         app.projects.saveNow();
+        if (maps.isSelected()) {
+            Product.clearCacheOnNextStart();
+            app.notify("Map content cleared. Downloaded maps are deleted the next time " + Product.NAME + " starts.");
+        } else {
+            app.notify("Map content cleared");
+        }
     }
 
     // Paints a component into an image.

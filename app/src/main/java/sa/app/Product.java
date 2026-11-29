@@ -60,6 +60,33 @@ public final class Product {
         return Path.of(xdg != null && !xdg.isBlank() ? xdg : home + "/.config", "tas2");
     }
 
+    /** Asks for the map caches to be emptied at the next start, before anything opens them. */
+    public static void clearCacheOnNextStart() {
+        try {
+            java.nio.file.Files.createDirectories(cacheDir());
+            java.nio.file.Files.writeString(cacheDir().resolve(".clear-on-start"), "");
+        } catch (java.io.IOException e) {
+            org.slf4j.LoggerFactory.getLogger(Product.class).warn("Cannot mark the cache for clearing: {}", e.getMessage());
+        }
+    }
+
+    /** Empties the cache folder when the last run asked for it, keeping the folder itself. */
+    public static void clearCacheIfAsked() {
+        Path dir = cacheDir();
+        if (!java.nio.file.Files.exists(dir.resolve(".clear-on-start"))) {
+            return;
+        }
+        try (java.util.stream.Stream<Path> s = java.nio.file.Files.walk(dir)) {
+            for (Path p : s.sorted(java.util.Comparator.reverseOrder()).toList()) {
+                if (!p.equals(dir)) {
+                    java.nio.file.Files.deleteIfExists(p);
+                }
+            }
+        } catch (java.io.IOException e) {
+            org.slf4j.LoggerFactory.getLogger(Product.class).warn("Cannot clear the cache: {}", e.getMessage());
+        }
+    }
+
     /** Map tile and elevation cache folder for this user, per platform convention. */
     public static Path cacheDir() {
         if (customDataDir()) {

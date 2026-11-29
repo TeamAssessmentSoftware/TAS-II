@@ -36,6 +36,7 @@ public final class Main {
     public static void main(String[] argv) {
         AppContext.SYSTEM.captureStandardError();
         Map<String, String> args = parse(argv);
+        Product.clearCacheIfAsked();
         Product.makePrivate(Product.dataDir(), Product.cacheDir());
         Settings settings = Settings.load();
         Theme.install(Palette.TAKX);
