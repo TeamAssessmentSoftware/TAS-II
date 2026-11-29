@@ -81,4 +81,18 @@ class RangeFansTest {
         assertThatThrownBy(() -> new RangeFans.Fan(0, 90, 0, 100_000, 1, true, false, true))
             .isInstanceOf(IllegalArgumentException.class);
     }
+
+    @Test
+    void viewSizedFanHasFiveEvenRingsOutToAnEighthOfTheEye() {
+        for (double eye : new double[] {800, 4_000, 63_781, 250_000, 12_800_000}) {
+            RangeFans.Fan f = RangeFans.Fan.forView(eye);
+            java.util.List<Double> rings = f.ranges();
+            assertThat(rings).hasSize(5);
+            assertThat(f.maxMeters()).isBetween(eye / 8, eye / 8 * 1.1);
+            for (int i = 0; i < rings.size(); i++) {
+                assertThat(rings.get(i)).isCloseTo(f.maxMeters() * (i + 1) / 5, org.assertj.core.data.Offset.offset(1e-6));
+            }
+        }
+        assertThat(RangeFans.Fan.forView(Double.NaN)).isEqualTo(RangeFans.Fan.defaults());
+    }
 }

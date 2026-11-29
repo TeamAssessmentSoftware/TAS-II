@@ -66,6 +66,11 @@ public final class GlobePane extends JComponent {
     /** Receives radial menu choices. */
     public interface RadialHandler {
         void act(String action, MapItem item, GlobePane globe);
+
+        /** Whether an item has alarms the menu can clear. */
+        default boolean hasAlarms(MapItem item) {
+            return false;
+        }
     }
 
     private static final int HOLD_MS = 600;
@@ -106,6 +111,11 @@ public final class GlobePane extends JComponent {
     private Drawings.Kind drawKind;
     private boolean freehand;
     private final List<GeoPoint> drawPoints = new ArrayList<>();
+    // Whether opening a radial menu first moves the clicked spot to the middle of the globe.
+    private static volatile boolean centerOnClick = true;
+    // Where a press-and-drag shape started, and whether a drag is drawing it.
+    private GeoPoint rubberFrom;
+    private boolean rubber;
     private Consumer<List<GeoPoint>> drawDone;
     // Runs when the active tool is stopped rather than finished.
     private Runnable drawStop;
@@ -300,6 +310,8 @@ public final class GlobePane extends JComponent {
         drawKind = null;
         drawDone = null;
         drawPoints.clear();
+        rubberFrom = null;
+        rubber = false;
         handles = null;
         handleEditor = null;
         heldHandle = NO_HANDLE;
@@ -505,7 +517,10 @@ public final class GlobePane extends JComponent {
         if (drawKind != null && !drawPoints.isEmpty()) {
             List<GeoPoint> pts = new ArrayList<>(drawPoints);
             pointer.ifPresent(p -> {
-                if (!freehand) {
+                if (rubber) {
+                    pts.clear();
+                    pts.addAll(rubberPoints(drawKind, rubberFrom, p));
+                } else if (!freehand) {
                     pts.add(p);
                 }
             });
@@ -931,11 +946,18 @@ public final class GlobePane extends JComponent {
         return shapeAt(p);
     }
 
-    // The topmost shape whose drawn lines pass within a few pixels of a point, so lines and arrows can be clicked.
+    // The topmost shape under a point.
     private Optional<String> shapeAt(Point p) {
+        List<String> all = shapesAt(p);
+        return all.isEmpty() ? Optional.empty() : Optional.of(all.get(0));
+    }
+
+    // Shapes whose lines pass within a few pixels of a point or whose fill covers it, topmost first.
+    private List<String> shapesAt(Point p) {
         Frame f = frame;
+        List<String> out = new ArrayList<>();
         if (f == null) {
-            return Optional.empty();
+            return out;
         }
         Surface cam = new Surface(f.camera(), surface);
         BasicStroke near = new BasicStroke(2 * LINE_REACH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
@@ -945,13 +967,46 @@ public final class GlobePane extends JComponent {
             if (item.shape().isEmpty() || store.isHidden(item.uid())) {
                 continue;
             }
+            boolean filled = item.shape().get().closed() && item.shape().get().fillArgb() != null;
             for (Path2D.Double line : ItemGraphics.screenLines(cam, item, item.shape().get())) {
-                if (near.createStrokedShape(line).contains(p)) {
-                    return Optional.of(item.uid());
+                if (near.createStrokedShape(line).contains(p) || filled && line.contains(p)) {
+                    out.add(item.uid());
+                    break;
                 }
             }
         }
-        return Optional.empty();
+        return out;
+    }
+
+    // Every point symbol and shape under a screen point, topmost first.
+    private List<String> itemsAt(Point p) {
+        List<String> out = new ArrayList<>();
+        for (int i = hits.size() - 1; i >= 0; i--) {
+            if (hits.get(i).box().contains(p) && !out.contains(hits.get(i).uid())) {
+                out.add(hits.get(i).uid());
+            }
+        }
+        for (String uid : shapesAt(p)) {
+            if (!out.contains(uid)) {
+                out.add(uid);
+            }
+        }
+        return out;
+    }
+
+    // Asks which item was meant when several are under the click, then opens its menu.
+    private void chooseThenOpen(List<MapItem> items, Point p) {
+        javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+        javax.swing.JMenuItem head = new javax.swing.JMenuItem("Select an Object");
+        head.setEnabled(false);
+        menu.add(head);
+        menu.addSeparator();
+        for (MapItem it : items) {
+            javax.swing.JMenuItem m = new javax.swing.JMenuItem(it.title());
+            m.addActionListener(e -> openRadial(it, p));
+            menu.add(m);
+        }
+        menu.show(this, p.x, p.y);
     }
 
     // Right click starts Quick Move on a point, opens the menu on a shape, or the drop menu on empty map.
@@ -977,11 +1032,28 @@ public final class GlobePane extends JComponent {
         } else {
             geoAt(p.x, p.y).ifPresent(g -> {
                 radialPoint = g;
-                radial = new RadialMenu(RadialMenu.MAP_ACTIONS, p.x, p.y, 36);
+                Point2D.Double at = centerFor(p.x, p.y);
+                radial = new RadialMenu(RadialMenu.MAP_ACTIONS, at.x, at.y, 36);
                 radialItem = null;
                 repaint();
             });
         }
+    }
+
+    /** Sets whether radial menus recenter the globe on the clicked spot first. */
+    public static void setCenterOnClick(boolean on) {
+        centerOnClick = on;
+    }
+
+    // Moves the ground under a screen point to the middle of the globe and returns where the menu goes.
+    private Point2D.Double centerFor(double x, double y) {
+        if (!centerOnClick || controller == null || controller.isLocked()) {
+            return new Point2D.Double(x, y);
+        }
+        double cx = getWidth() / 2.0;
+        double cy = getHeight() / 2.0;
+        controller.pan(x, y, cx, cy);
+        return new Point2D.Double(cx, cy);
     }
 
     /** Point where the last map menu opened or Quick Move was sent. */
@@ -998,8 +1070,13 @@ public final class GlobePane extends JComponent {
         Optional<Point2D.Double> at = item.shape().isPresent() && clicked != null
             ? Optional.of(new Point2D.Double(clicked.x, clicked.y))
             : new Surface(f.camera(), surface).project(item.position());
-        at.ifPresent(s -> {
-            radial = new RadialMenu(RadialMenu.ITEM_ACTIONS, s.x, s.y);
+        at.ifPresent(s0 -> {
+            Point2D.Double s = centerFor(s0.x, s0.y);
+            boolean mine = item.origin() == MapItem.Origin.MINE;
+            radial = new RadialMenu(RadialMenu.forItem(item.shape().isPresent(),
+                item.shape().map(sa.core.cot.TakGraphics.Shape::closed).orElse(false),
+                item.kind() == MapItem.Kind.CONTACT, mine && !store.history(item.uid()).isEmpty(),
+                radialHandler != null && radialHandler.hasAlarms(item)), s.x, s.y);
             radialItem = item;
             store.select(item.uid());
             repaint();
@@ -1007,6 +1084,27 @@ public final class GlobePane extends JComponent {
     }
 
     // Drawing input.
+
+    // Shapes that a press and drag draws, as TAKX does.
+    private static boolean rubberKind(Drawings.Kind k) {
+        return k == Drawings.Kind.ARROW || k == Drawings.Kind.RECTANGLE || k == Drawings.Kind.SQUARE
+            || k == Drawings.Kind.CIRCLE || k == Drawings.Kind.ELLIPSE || k == Drawings.Kind.RANGE_RING;
+    }
+
+    // Defining points for a shape dragged from one point to another, with an ellipse's radii east and north.
+    static List<GeoPoint> rubberPoints(Drawings.Kind kind, GeoPoint from, GeoPoint to) {
+        if (kind != Drawings.Kind.ELLIPSE) {
+            return List.of(from, to);
+        }
+        GeoPoint east = GeoPoint.of(from.latitude(), to.longitude());
+        GeoPoint north = GeoPoint.of(to.latitude(), from.longitude());
+        double e = sa.core.geo.Geodesy.inverse(from, east).distanceMeters();
+        double n = sa.core.geo.Geodesy.inverse(from, north).distanceMeters();
+        if (e < 1 || n < 1) {
+            return List.of(from, to);
+        }
+        return e >= n ? List.of(from, east, north) : List.of(from, north, east);
+    }
 
     private void addDrawPoint(GeoPoint p) {
         drawPoints.add(p);
@@ -1148,6 +1246,10 @@ public final class GlobePane extends JComponent {
             if (drawKind != null && freehand && SwingUtilities.isLeftMouseButton(e)) {
                 geoAt(e.getX(), e.getY()).ifPresent(drawPoints::add);
             }
+            if (drawKind != null && !freehand && rubberKind(drawKind) && drawPoints.isEmpty()
+                && SwingUtilities.isLeftMouseButton(e)) {
+                rubberFrom = geoAt(e.getX(), e.getY()).orElse(null);
+            }
             if (handles != null && SwingUtilities.isLeftMouseButton(e)) {
                 heldHandle = handleAt(e.getPoint());
                 heldFrom = heldHandle == MOVE_ALL ? geoAt(e.getX(), e.getY()).orElse(null) : null;
@@ -1188,6 +1290,17 @@ public final class GlobePane extends JComponent {
             if (drawKind != null && freehand && drawPoints.size() > 1) {
                 finishDrawing();
             }
+            if (rubber) {
+                Optional<GeoPoint> end = geoAt(e.getX(), e.getY());
+                if (end.isPresent()) {
+                    List<GeoPoint> pts = rubberPoints(drawKind, rubberFrom, end.get());
+                    drawPoints.clear();
+                    drawPoints.addAll(pts);
+                    finishDrawing();
+                }
+                rubber = false;
+            }
+            rubberFrom = null;
             pressAt = null;
             lastDrag = null;
             tiltDrag = false;
@@ -1219,6 +1332,12 @@ public final class GlobePane extends JComponent {
                 controller.tiltTo(-90 + CameraMath.MAX_TILT * (1 - frac));
             } else if (drawKind != null && freehand) {
                 geoAt(e.getX(), e.getY()).ifPresent(drawPoints::add);
+                repaint();
+            } else if (rubberFrom != null && !orbiting) {
+                if (drawPoints.isEmpty()) {
+                    drawPoints.add(rubberFrom);
+                }
+                rubber = true;
                 repaint();
             } else if (orbiting) {
                 controller.orbit((e.getX() - lastDrag.x) * 0.25, -(e.getY() - lastDrag.y) * 0.25);
@@ -1316,9 +1435,13 @@ public final class GlobePane extends JComponent {
                 armPick("Click on the globe to set your location", self::setManualPosition);
                 return;
             }
-            Optional<String> hit = itemAt(p);
-            if (hit.isPresent()) {
-                store.get(hit.get()).ifPresent(it -> openRadial(it, p));
+            List<MapItem> under = itemsAt(p).stream().map(store::get).flatMap(Optional::stream).toList();
+            if (under.size() > 1) {
+                chooseThenOpen(under, p);
+                return;
+            }
+            if (under.size() == 1) {
+                openRadial(under.get(0), p);
                 return;
             }
             if (e.getClickCount() == 2 && controller != null) {

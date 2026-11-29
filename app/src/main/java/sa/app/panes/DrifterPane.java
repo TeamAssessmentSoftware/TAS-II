@@ -156,8 +156,8 @@ public final class DrifterPane {
         return page;
     }
 
-    // Asks how an item should drift and sets it going.
-    private static void setUp(AppContext app, Component parent, MapItem item, Drifters.Setup current) {
+    /** Asks how an item should drift and sets it going. */
+    public static void setUp(AppContext app, Component parent, MapItem item, Drifters.Setup current) {
         List<RouteChoice> routes = app.store.all().stream().filter(i -> TakRoutes.isRoute(i.lastEvent()))
             .map(i -> new RouteChoice(i.uid(), i.title())).toList();
         double course = item.lastEvent() == null ? 0 : item.lastEvent().detailChild("track")

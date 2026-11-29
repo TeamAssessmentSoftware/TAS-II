@@ -37,6 +37,9 @@ public final class ItemGraphics {
     private ItemGraphics() {
     }
 
+    /** Whether closed shapes show their name, which TAKX leaves off unless Show Shape Labels is on. */
+    public static volatile boolean showShapeLabels;
+
     /** Strokes and fills one shape with its title. */
     static void drawShape(Graphics2D g, Surface cam, MapItem item, TakGraphics.Shape s, boolean selected) {
         Color stroke = argb(s.strokeArgb());
@@ -55,9 +58,11 @@ public final class ItemGraphics {
                 g.setColor(argb(s.fillArgb()));
                 g.fill(path);
             }
-            g.setStroke(new BasicStroke(width + 2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-            g.setColor(selected ? new Color(0x00E5FF) : OUTLINE);
-            g.draw(path);
+            if (selected) {
+                g.setStroke(new BasicStroke(width + 2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                g.setColor(new Color(0x00E5FF));
+                g.draw(path);
+            }
             g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, dash(s, width), 0));
             g.setColor(stroke);
             g.draw(path);
@@ -66,10 +71,12 @@ public final class ItemGraphics {
             List<GeoPoint> l = s.lines().get(0);
             arrowHead(g, cam, l.get(0), l.get(1), stroke);
             Geodesy.Inverse r = Geodesy.inverse(l.get(0), l.get(1));
-            GeoPoint mid = Geodesy.direct(l.get(0), r.initialBearing(), r.distanceMeters() / 2);
-            String text = Shapes.distance(r.distanceMeters()) + "  "
-                + String.format(Locale.ROOT, "%.0f°T", r.initialBearing());
-            cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
+            String text = rangeBearing(r.distanceMeters(), r.initialBearing());
+            Optional<Point2D.Double> a = cam.project(l.get(0));
+            Optional<Point2D.Double> b = cam.project(l.get(1));
+            if (a.isPresent() && b.isPresent()) {
+                lineTag(g, text, a.get(), b.get());
+            }
             return;
         }
         // Routes get checkpoint dots and names.
@@ -95,8 +102,8 @@ public final class ItemGraphics {
             });
             return;
         }
-        // Only closed shapes get a center mark and name.
-        if (!s.closed()) {
+        // Only closed shapes get a center mark and name, and only when shape labels are on.
+        if (!s.closed() || !showShapeLabels) {
             return;
         }
         cam.project(s.center()).ifPresent(p -> {
@@ -427,6 +434,33 @@ public final class ItemGraphics {
         g.drawString(text, x + 1, (int) baseline + 1);
         g.setColor(color);
         g.drawString(text, x, (int) baseline);
+    }
+
+    /** Range in meters or kilometers and true bearing with one decimal, as TAKX writes them on lines. */
+    static String rangeBearing(double meters, double bearing) {
+        String range = meters < 1000 ? String.format(Locale.ROOT, "%.0f m", meters)
+            : String.format(Locale.ROOT, "%.1f km", meters / 1000);
+        return range + "  " + String.format(Locale.ROOT, "%.1f°T", (bearing % 360 + 360) % 360);
+    }
+
+    // Outlined text laid along a line between two screen points and kept upright.
+    private static void lineTag(Graphics2D g, String text, Point2D.Double a, Point2D.Double b) {
+        double angle = Math.atan2(b.y - a.y, b.x - a.x);
+        if (angle > Math.PI / 2 || angle < -Math.PI / 2) {
+            angle += Math.PI;
+        }
+        java.awt.geom.AffineTransform saved = g.getTransform();
+        g.translate((a.x + b.x) / 2, (a.y + b.y) / 2);
+        g.rotate(angle);
+        FontMetrics fm = g.getFontMetrics();
+        java.awt.Shape glyphs = g.getFont().createGlyphVector(g.getFontRenderContext(), text)
+            .getOutline(-fm.stringWidth(text) / 2f, -6f);
+        g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(Color.BLACK);
+        g.draw(glyphs);
+        g.setColor(Color.WHITE);
+        g.fill(glyphs);
+        g.setTransform(saved);
     }
 
     // Label text on a dark plate.

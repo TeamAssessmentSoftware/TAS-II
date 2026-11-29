@@ -43,6 +43,22 @@ public final class RangeFans {
             return new Fan(0, 360, 100, 500, 100, true, false, true);
         }
 
+        /** A starting fan sized to the view, five rings out to about an eighth of the eye height. */
+        public static Fan forView(double eyeHeightMeters) {
+            if (!(eyeHeightMeters > 0) || !Double.isFinite(eyeHeightMeters)) {
+                return defaults();
+            }
+            double max = roundUp(Math.max(5, eyeHeightMeters / 8));
+            double interval = max / 5;
+            return new Fan(0, 360, interval, max, interval, true, false, true);
+        }
+
+        // Rounds up to two significant figures, so 7,973 becomes 8,000 and 512 becomes 520.
+        private static double roundUp(double v) {
+            double step = Math.pow(10, Math.floor(Math.log10(v)) - 1);
+            return Math.ceil(v / step - 1e-9) * step;
+        }
+
         /** The ring distances, from the minimum up to and including the maximum. */
         public List<Double> ranges() {
             List<Double> out = new ArrayList<>();

@@ -62,7 +62,8 @@ public final class ShapeEditing {
         }
         if (!s.rings().isEmpty()) {
             TakGraphics.Ring r = s.rings().get(0);
-            return List.of(s.center(), Geodesy.direct(s.center(), r.bearingDegrees() + 90, r.alongMeters()));
+            double toward = Math.abs(r.alongMeters() - r.acrossMeters()) < 1e-6 ? 90 : r.bearingDegrees();
+            return List.of(s.center(), Geodesy.direct(s.center(), toward, r.alongMeters()));
         }
         return List.of();
     }

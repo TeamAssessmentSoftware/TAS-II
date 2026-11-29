@@ -16,22 +16,48 @@ final class RadialMenu {
     record Action(String id, String icon, String label, boolean enabled) {
     }
 
-    // Clockwise from the top.
-    static final List<Action> ITEM_ACTIONS = List.of(
-        new Action("send", "share", "Send as CoT", true),
-        new Action("keepinview", "visibility_lock", "Keep in View", true),
-        new Action("centeron", "my_location", "Center On", true),
-        new Action("goto", "public", "Go To", true),
-        new Action("undo", "undo", "Undo", true),
-        new Action("devicelog", "description", "Device Log", true),
-        new Action("configure", "settings", "Configure", true),
-        new Action("open", "folder_open", "Open", true),
-        new Action("fineadjust", "open_with", "Fine Adjust", true),
-        new Action("measureto", "straighten", "Measure To", true),
-        new Action("clearalarms", "alarm_off", "Clear Alarms", true),
-        new Action("hide", "visibility_off", "Hide", true),
-        new Action("delete", "delete", "Delete", true),
-        new Action("deactivate", "cancel", "Deactivate", true));
+    private static final Action DELETE = new Action("delete", "delete", "Delete", true);
+    private static final Action SEND = new Action("send", "share", "Send as CoT", true);
+    private static final Action KEEP = new Action("keepinview", "visibility", "Keep In View", true);
+    private static final Action CENTER = new Action("centeron", "my_location", "Center On", true);
+    private static final Action CONFIGURE = new Action("configure", "settings", "Configure", true);
+    private static final Action OPEN = new Action("open", "folder_open", "Open", true);
+    private static final Action DRIFTER = new Action("drifter", "sailing", "Drifter", true);
+    private static final Action BREADCRUMBS = new Action("breadcrumbs", "conversion_path", "Breadcrumbs", false);
+    private static final Action GEOFENCE = new Action("geofence", "fence", "GeoFence", false);
+    private static final Action FINE = new Action("fineadjust", "open_with", "Fine Adjust", true);
+    private static final Action MEASURE = new Action("measureto", "straighten", "Measure To", true);
+    private static final Action EDITABLE = new Action("editable", "edit", "Editable", true);
+    private static final Action ORIENTABLE = new Action("orientable", "rotate_right", "Orientable", true);
+    private static final Action HIDE = new Action("hide", "visibility_off", "Hide", true);
+    private static final Action UNDO = new Action("undo", "undo", "Undo Last Move", true);
+    private static final Action DEVICE_LOG = new Action("devicelog", "description", "Device Log", true);
+    private static final Action CLEAR_ALARMS = new Action("clearalarms", "alarm_off", "Clear Alarms", true);
+    private static final Action DEACTIVATE = new Action("deactivate", "cancel", "Deactivate", true);
+
+    /** Wedges for an item clockwise from the top, in TAKX's order for points, shapes and contacts. */
+    static List<Action> forItem(boolean shape, boolean closed, boolean contact, boolean canUndo, boolean alarms) {
+        List<Action> out = new java.util.ArrayList<>(List.of(DELETE, SEND, KEEP, CENTER));
+        if (contact) {
+            out.addAll(List.of(OPEN, BREADCRUMBS, DEVICE_LOG, MEASURE, DEACTIVATE));
+        } else if (shape) {
+            out.addAll(List.of(CONFIGURE, OPEN));
+            if (closed) {
+                out.add(GEOFENCE);
+            }
+            out.addAll(List.of(FINE, MEASURE, EDITABLE, ORIENTABLE));
+        } else {
+            out.addAll(List.of(CONFIGURE, OPEN, DRIFTER, BREADCRUMBS, FINE, MEASURE));
+        }
+        if (canUndo) {
+            out.add(UNDO);
+        }
+        if (alarms) {
+            out.add(CLEAR_ALARMS);
+        }
+        out.add(HIDE);
+        return List.copyOf(out);
+    }
 
     static final int INNER = 58;
     static final int OUTER = 118;

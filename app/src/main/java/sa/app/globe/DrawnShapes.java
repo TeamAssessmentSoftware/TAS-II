@@ -23,11 +23,18 @@ public final class DrawnShapes {
     /** Returns the CoT event for a finished drawing, or empty for local-only kinds. */
     public static Optional<CotEvent> toCot(String uid, Drawings.Kind kind, boolean freehand, List<GeoPoint> pts,
                                            String title, Color color, CotBuilders.Identity me, Instant now) {
+        return toCot(uid, kind, freehand, pts, title, color, null, me, now);
+    }
+
+    /** Returns the CoT event for a finished drawing with its own fill color, or empty for local-only kinds. */
+    public static Optional<CotEvent> toCot(String uid, Drawings.Kind kind, boolean freehand, List<GeoPoint> pts,
+                                           String title, Color color, Color fillColor, CotBuilders.Identity me,
+                                           Instant now) {
         if (pts.isEmpty()) {
             return Optional.empty();
         }
         int stroke = color.getRGB();
-        int fill = (FILL_ALPHA << 24) | (stroke & 0xFFFFFF);
+        int fill = fillColor != null ? fillColor.getRGB() : (FILL_ALPHA << 24) | (stroke & 0xFFFFFF);
         GeoPoint first = pts.get(0);
         TakGraphics.Shape shape = switch (kind) {
             case POLYLINE -> pts.size() < 2 ? null : freehand

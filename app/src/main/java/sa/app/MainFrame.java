@@ -73,8 +73,10 @@ public final class MainFrame extends JFrame {
     private static final String KML_EXPORT = "Save everything shown on the map as a KML or KMZ file";
     private static final String DP_TIP = "Pointer everyone on the network sees: click the globe to move it, click again"
         + " to lock it, right click to remove it";
-    private static final Color SHAPE_COLOR = new Color(0xFFE35E);
-    private static final Color MEASURE_COLOR = new Color(0x2F7DFF);
+    // TAKX's new shapes are a blue border and cyan fill at 70 percent opacity.
+    private static final Color SHAPE_COLOR = new Color(0, 0, 255, 179);
+    private static final Color SHAPE_FILL = new Color(0, 255, 255, 179);
+    private static final Color MEASURE_COLOR = new Color(0xFF0000);
 
     private final AppContext app;
     private final Ribbon ribbon;
@@ -143,7 +145,17 @@ public final class MainFrame extends JFrame {
         });
         app.workspace.onGlobe(g -> {
             g.setCoordFormat(status.format());
-            g.setRadialHandler(this::radial);
+            g.setRadialHandler(new GlobePane.RadialHandler() {
+                @Override
+                public void act(String action, MapItem item, GlobePane globe) {
+                    radial(action, item, globe);
+                }
+
+                @Override
+                public boolean hasAlarms(MapItem item) {
+                    return app.notes().stream().anyMatch(n -> item.uid().equals(n.uid()));
+                }
+            });
             if (g.view() != null) {
                 app.layers.attach(g);
             }
@@ -455,8 +467,7 @@ public final class MainFrame extends JFrame {
                 case POLYLINE, POLYGON -> freehand ? "Drag to draw. Release to finish."
                     : "Click each point. Double click or Enter to finish. Esc to cancel.";
                 case LABEL -> "Click where the text goes.";
-                case ELLIPSE -> "Click the center, then one radius, then the other.";
-                default -> "Click the first point, then the second.";
+                default -> "Press and drag on the map to draw it. Esc to cancel.";
             };
             g.armDraw(kind, freehand, prompt, pts -> {
                 String title;
@@ -468,7 +479,7 @@ public final class MainFrame extends JFrame {
                 } else {
                     title = shapeName(kind, freehand);
                 }
-                addDrawn(kind, freehand, pts, title, SHAPE_COLOR);
+                addDrawn(kind, freehand, pts, title, SHAPE_COLOR, SHAPE_FILL);
             });
         });
     }
@@ -528,7 +539,13 @@ public final class MainFrame extends JFrame {
 
     // Adds a finished drawing as one of our items so it lists in Overlays and can be sent.
     private void addDrawn(Drawings.Kind kind, boolean freehand, List<GeoPoint> pts, String title, Color color) {
-        DrawnShapes.toCot(java.util.UUID.randomUUID().toString(), kind, freehand, pts, title, color,
+        addDrawn(kind, freehand, pts, title, color, null);
+    }
+
+    // Adds a finished drawing with its own fill color.
+    private void addDrawn(Drawings.Kind kind, boolean freehand, List<GeoPoint> pts, String title, Color color,
+                          Color fill) {
+        DrawnShapes.toCot(java.util.UUID.randomUUID().toString(), kind, freehand, pts, title, color, fill,
                 app.comms.identity(), Instant.now())
             .ifPresent(e -> app.store.put(MapItem.from(e, MapItem.Origin.MINE)));
     }
@@ -536,12 +553,15 @@ public final class MainFrame extends JFrame {
     // Default shape name, numbered per tool.
     private String shapeName(Drawings.Kind kind, boolean freehand) {
         String base = switch (kind) {
-            case CIRCLE -> "Drawing Circle";
-            case RECTANGLE, SQUARE -> "Rectangle";
+            case CIRCLE -> "Circle";
+            case RECTANGLE -> "Rectangle";
+            case SQUARE -> "Square";
             case ELLIPSE -> "Ellipse";
             case RANGE_RING -> "R&B Circle";
-            case ARROW, MEASURE -> "R&B";
-            default -> freehand && kind == Drawings.Kind.POLYLINE ? "Freehand" : "Shape";
+            case ARROW -> "Arrow";
+            case MEASURE -> "R&B Arrow";
+            case POLYGON -> "Polygon";
+            default -> "Polyline";
         };
         return base + " " + shapeCounts.merge(base, 1, Integer::sum);
     }
@@ -620,6 +640,9 @@ public final class MainFrame extends JFrame {
                 }
             }
             case "fineadjust" -> fineAdjust(item, g);
+            case "drifter" -> sa.app.panes.DrifterPane.setUp(app, this, item, null);
+            case "editable" -> sa.app.globe.ShapeEditing.edit(app, item, g, false);
+            case "orientable" -> sa.app.globe.ShapeEditing.edit(app, item, g, true);
             case "clearalarms" -> {
                 int n = app.clearNotes(item.uid());
                 app.notify(n == 0 ? "No alarms for " + item.title() : "Cleared " + n + " alarm"
@@ -710,12 +733,13 @@ public final class MainFrame extends JFrame {
         return m;
     }
 
-    // Places a range fan with TAKX's starting settings where the globe is clicked and opens its properties.
+    // Places a range fan sized to the view where the globe is clicked and opens its properties.
     private void rangeFan() {
         globe().ifPresent(g -> g.armPick("Click the globe to place a range fan", p -> {
             long n = app.store.all().stream().filter(i -> sa.core.cot.RangeFans.isFan(i.lastEvent())).count() + 1;
+            double eye = g.controller() == null ? 0 : g.controller().state().height();
             CotEvent e = sa.core.cot.RangeFans.event(java.util.UUID.randomUUID().toString(), "Range Fan " + n, p,
-                sa.core.cot.RangeFans.Fan.defaults(), Color.WHITE.getRGB(), app.comms.identity(), Instant.now());
+                sa.core.cot.RangeFans.Fan.forView(eye), Color.WHITE.getRGB(), app.comms.identity(), Instant.now());
             app.store.put(MapItem.from(e, MapItem.Origin.MINE));
             app.store.select(e.uid());
             app.docks.setOpen("properties", true);
