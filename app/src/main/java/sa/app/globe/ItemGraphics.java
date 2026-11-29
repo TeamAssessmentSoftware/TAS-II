@@ -189,6 +189,47 @@ final class ItemGraphics {
         return "location_on";
     }
 
+    // Draws a range fan's rings in TAKX's ring colors, its edge and orientation lines, and the distance of each ring.
+    private static void drawRangeFan(Graphics2D g, Surface cam, MapItem item, GeoPoint center, sa.core.cot.RangeFans.Fan f,
+                                     Color stroke, float width, boolean selected) {
+        List<List<GeoPoint>> arcs = sa.core.cot.RangeFans.arcs(center, f);
+        for (int i = 0; i < arcs.size(); i++) {
+            strokePath(g, project(cam, arcs.get(i)), FAN_COLORS.get(i % FAN_COLORS.size()), width, selected);
+        }
+        for (List<GeoPoint> edge : sa.core.cot.RangeFans.edges(center, f)) {
+            strokePath(g, project(cam, densify(edge, false)), stroke, width, selected);
+        }
+        List<GeoPoint> line = sa.core.cot.RangeFans.orientationLine(center, f);
+        if (!line.isEmpty()) {
+            strokePath(g, project(cam, densify(line, false)), Color.WHITE, width, selected);
+        }
+        if (f.rangeValues()) {
+            for (double r : f.ranges()) {
+                cam.project(Geodesy.direct(center, f.orientation(), r))
+                    .ifPresent(p -> tagBox(g, Shapes.distance(r), p.x, p.y));
+            }
+        }
+        cam.project(center).ifPresent(p -> {
+            g.setColor(OUTLINE);
+            g.fill(new Ellipse2D.Double(p.x - 6, p.y - 6, 12, 12));
+            g.setColor(new Color(0x2F7DFF));
+            g.fill(new Ellipse2D.Double(p.x - 4.5, p.y - 4.5, 9, 9));
+            tag(g, item.title(), p.x, p.y - 10);
+        });
+    }
+
+    private static void strokePath(Graphics2D g, Path2D.Double path, Color color, float width, boolean selected) {
+        if (path == null) {
+            return;
+        }
+        g.setStroke(new BasicStroke(width + 2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(selected ? new Color(0x00E5FF) : OUTLINE);
+        g.draw(path);
+        g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(color);
+        g.draw(path);
+    }
+
     static List<List<GeoPoint>> outlines(TakGraphics.Shape s) {
         List<List<GeoPoint>> out = new ArrayList<>();
         switch (s.kind()) {
