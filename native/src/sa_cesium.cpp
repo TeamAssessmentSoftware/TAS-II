@@ -827,8 +827,13 @@ SA_API sa_tileset* sa_tileset_create(sa_runtime* rt, int32_t kind, const char* u
         TilesetExternals externals{rt->accessor, rt->resources, rt->asyncSystem, rt->credits, rt->logger};
         TilesetOptions options;
         options.enableOcclusionCulling = false;
-        // Skip prefetching siblings to save data.
-        options.preloadSiblings = false;
+        // Tiles outside the view still load, coarser, so turning or panning finds ground ready; only visible ones draw.
+        options.enableFrustumCulling = false;
+        options.enforceCulledScreenSpaceError = true;
+        options.culledScreenSpaceError = 64.0;
+        options.preloadSiblings = true;
+        // A parent stays on screen until all of its children are ready, so loading never shows holes.
+        options.forbidHoles = true;
         options.requestHeaders = parseHeaders(headers);
         options.loadErrorCallback = [rt](const TilesetLoadFailureDetails& d) { rt->loadError("tileset: " + d.message); };
         auto ts = std::make_unique<sa_tileset>();
@@ -1027,7 +1032,7 @@ SA_API int32_t sa_view_update(sa_view* view, const double* c, float dt) {
         view->tiles.clear();
         for (const auto& tile : r.tilesToRenderThisFrame) {
             const auto* content = tile->getContent().getRenderContent();
-            if (!content) {
+            if (!content || !state.isBoundingVolumeVisible(tile->getBoundingVolume())) {
                 continue;
             }
             if (auto* res = static_cast<TileRes*>(content->getRenderResources())) {
