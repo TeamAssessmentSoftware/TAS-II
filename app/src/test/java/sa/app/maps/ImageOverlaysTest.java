@@ -58,6 +58,52 @@ class ImageOverlaysTest {
     }
 
     @Test
+    void zoomedOutDetailAveragesInsteadOfSparkling() throws IOException {
+        BufferedImage checker = new BufferedImage(512, 512, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 512; y++) {
+            for (int x = 0; x < 512; x++) {
+                checker.setRGB(x, y, (x + y) % 2 == 0 ? 0xFFFFFF : 0);
+            }
+        }
+        GeoPoint center = GeoPoint.of(38.9, -77.04);
+        TileServer.Source source = ImageOverlays.source(new ImageOverlays.Overlay(Path.of("checker.png"), checker,
+            ImageOverlays.rectangle(center, 2000, 2000)));
+        for (double[] at : new double[][] {{0, 0}, {0.004, 0.004}, {-0.005, 0.006}, {0.006, -0.007}}) {
+            int got = tilePixel(source, 11, center.latitude() + at[0], center.longitude() + at[1]);
+            assertThat(got >>> 24).as("alpha at " + at[0] + ", " + at[1]).isEqualTo(255);
+            for (int shift = 0; shift <= 16; shift += 8) {
+                assertThat((got >>> shift) & 255).as("half black and half white is mid gray").isBetween(126, 130);
+            }
+        }
+    }
+
+    @Test
+    void cornersThatFoldThePictureAreRefused() {
+        List<GeoPoint> r = ImageOverlays.rectangle(GeoPoint.of(38.9, -77.04), 1200, 800);
+        assertThat(ImageOverlays.convex(r)).isTrue();
+        assertThat(ImageOverlays.convex(ImageOverlays.turned(r, 75))).isTrue();
+        assertThat(ImageOverlays.convex(List.of(r.get(0), r.get(2), r.get(1), r.get(3)))).as("crossed").isFalse();
+        GeoPoint between = GeoPoint.of(r.get(0).latitude(), (r.get(0).longitude() + r.get(1).longitude()) / 2);
+        assertThat(ImageOverlays.convex(List.of(r.get(0), between, r.get(1), r.get(3)))).as("in a line").isFalse();
+        assertThat(ImageOverlays.convex(List.of(r.get(0), r.get(0), r.get(2), r.get(3)))).as("on top").isFalse();
+    }
+
+    @Test
+    void aPictureAcrossTheDateLineDrawsOnBothSides() throws IOException {
+        BufferedImage red = new BufferedImage(64, 64, BufferedImage.TYPE_INT_RGB);
+        for (int y = 0; y < 64; y++) {
+            for (int x = 0; x < 64; x++) {
+                red.setRGB(x, y, 0xD02020);
+            }
+        }
+        List<GeoPoint> corners = ImageOverlays.rectangle(GeoPoint.of(-17.0, 180.0), 2000, 2000);
+        TileServer.Source source = ImageOverlays.source(new ImageOverlays.Overlay(Path.of("red.png"), red, corners));
+        assertThat(tilePixel(source, 14, -17.0, 179.995)).as("west of the line").isEqualTo(0xFFD02020);
+        assertThat(tilePixel(source, 14, -17.0, -179.995)).as("east of the line").isEqualTo(0xFFD02020);
+        assertThat(tilePixel(source, 14, -17.0, 179.9)).as("past the picture").isZero();
+    }
+
+    @Test
     void turningAllTheWayRoundComesBack() {
         List<GeoPoint> start = ImageOverlays.rectangle(GeoPoint.of(38.9, -77.04), 1200, 800);
         List<GeoPoint> back = start;
