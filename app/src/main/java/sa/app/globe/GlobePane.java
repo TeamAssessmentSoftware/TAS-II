@@ -225,6 +225,11 @@ public final class GlobePane extends JComponent {
         repaint();
     }
 
+    /** Whether this exact map click handler is the one waiting for the next click. */
+    public boolean isArmed(Consumer<GeoPoint> onPick) {
+        return onPick != null && pick == onPick;
+    }
+
     public boolean isDrawing() {
         return drawKind != null;
     }
