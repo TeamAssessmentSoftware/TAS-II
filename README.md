@@ -60,15 +60,19 @@ TAS II ships with one plugin, UAS. It listens for MAVLink on UDP port 14550 and 
 ## Layout
 
 ```
-api/        the plugin interface
-core/       coordinates, geodesy, CoT and TAK Protocol
-net/        mesh and TAK Server connections
-engine/     the globe: renderer and Cesium Native bindings
-native/     the C++ shim over Cesium Native
-app/        the Swing application
-packaging/  Linux packages and the install script
-plugins/    Platform plugins
-tools/      test data and interop helpers
+api/          the plugin interface
+core/         coordinates, geodesy, CoT and TAK Protocol, GNSS, DTED, and CSV, GPX, KML and shapefiles
+net/          mesh, direct and TAK Server connections
+engine/       the globe: OpenGL renderer and Cesium Native bindings
+native/       the C++ shim over Cesium Native, with its build scripts
+app/          the Swing application: workspaces, ribbon, panes, map tools, comms and GPS
+plugins/      platform plugins that ship with TAS II, now uas/ for MAVLink drones
+packaging/    Linux, macOS and Windows packages and the install scripts
+tools/        reference test data generators, the map catalog importer, interop helpers and a MAVLink simulator
+buildSrc/     shared Gradle build settings
+gradle/       the Gradle wrapper and dependency versions
+.github/      CI and dependency workflows and the Dependabot settings
+screenshots/  the pictures in this README
 ```
 
 **Additional notice** 
