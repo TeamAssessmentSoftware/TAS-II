@@ -32,7 +32,7 @@ import sa.core.geo.Geodesy;
 import sa.core.kml.Kml;
 import sa.engine.CameraState;
 
-/** Imports and exports map files in KML, KMZ, GPX, CSV and NMEA, including files dropped on a globe. */
+/** Imports and exports map files in KML, KMZ, GPX, CSV, NMEA and SHP, including files dropped on a globe. */
 public final class FileImport {
 
     private static final Logger LOG = LoggerFactory.getLogger(FileImport.class);
@@ -59,6 +59,7 @@ public final class FileImport {
             case "GPX" -> new FileNameExtensionFilter("GPX files", "gpx");
             case "CSV" -> new FileNameExtensionFilter("CSV files", "csv", "txt");
             case "NMEA" -> new FileNameExtensionFilter("NMEA logs", "nmea", "nme", "log", "txt");
+            case "SHP" -> new FileNameExtensionFilter("Shapefiles", "shp");
             default -> new FileNameExtensionFilter("KML and KMZ files", "kml", "kmz");
         });
         if (fc.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
@@ -198,6 +199,9 @@ public final class FileImport {
         if (n.endsWith(".kml") || n.endsWith(".kmz")) {
             return Kml.read(file);
         }
+        if (n.endsWith(".shp")) {
+            return sa.core.shp.Shapefile.read(file);
+        }
         if (n.endsWith(".gpx")) {
             return sa.core.gpx.Gpx.read(Files.readAllBytes(file));
         }
@@ -206,7 +210,7 @@ public final class FileImport {
             boolean nmea = n.endsWith(".nmea") || n.endsWith(".nme") || text.lines().limit(50).anyMatch(l -> l.startsWith("$"));
             return nmea ? sa.core.gnss.NmeaLog.read(text, base) : sa.core.csv.Csv.read(text);
         }
-        throw new IOException("TAS II imports KML, KMZ, GPX, CSV and NMEA files");
+        throw new IOException("TAS II imports KML, KMZ, GPX, CSV, NMEA and SHP files");
     }
 
     // Text as UTF-8, or as Latin-1 when it is not valid UTF-8.

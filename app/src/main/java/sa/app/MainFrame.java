@@ -287,7 +287,7 @@ public final class MainFrame extends JFrame {
             .button("image", "Image", "image", LATER, () -> { })
             .button("kmlimport", "KML/KMZ Import", "upload_file", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app))
             .button("kmlexport", "KML/KMZ Export", "open_in_new", KML_EXPORT, () -> sa.app.maps.FileImport.export(this, app))
-            .button("shp", "SHP", "description", LATER, () -> { })
+            .button("shp", "SHP", "description", "Import a shapefile as an overlay", () -> sa.app.maps.FileImport.choose(this, app, "SHP"))
             .button("mapset", "Map Set Builder", "grid_on", LATER, () -> { })
             .button("terrain", "Terrain Discovery", "landscape_2", LATER, () -> { })
             .button("passwords", "Server Passwords", "key", "Keys for Google, Bing and Cesium ion",
@@ -382,7 +382,7 @@ public final class MainFrame extends JFrame {
 
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
-            "shp", "mapset", "terrain", "rangefan", "drifter", "dp1", "dp2", "dp3", "importRML", "exportNMEA",
+            "mapset", "terrain", "rangefan", "drifter", "dp1", "dp2", "dp3", "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);
         }

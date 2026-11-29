@@ -1,0 +1,60 @@
+[
+ {
+  "kind": "LINE",
+  "name": "Mall walk",
+  "points": [
+   [
+    38.8899,
+    -77.0091,
+    null
+   ],
+   [
+    38.8895,
+    -77.0353,
+    null
+   ],
+   [
+    38.8893,
+    -77.0502,
+    null
+   ]
+  ]
+ },
+ {
+  "kind": "LINE",
+  "name": "Two parts",
+  "points": [
+   [
+    0.0,
+    0.0,
+    null
+   ],
+   [
+    1.0,
+    1.0,
+    null
+   ]
+  ]
+ },
+ {
+  "kind": "LINE",
+  "name": "Two parts",
+  "points": [
+   [
+    2.0,
+    2.0,
+    null
+   ],
+   [
+    3.0,
+    3.0,
+    null
+   ],
+   [
+    2.0,
+    4.0,
+    null
+   ]
+  ]
+ }
+]

@@ -79,7 +79,31 @@ def nmea():
     return [{"kind": "LINE", "name": "sample", "description": None, "points": points}]
 
 
+def shp(name):
+    out = subprocess.run(["ogr2ogr", "-f", "GeoJSON", "-t_srs", "EPSG:4326", "/vsistdout/", str(DIR / f"{name}.shp")],
+                         check=True, capture_output=True, text=True).stdout
+    features = []
+    for f in json.loads(out)["features"]:
+        g, n = f["geometry"], f["properties"].get("NAME")
+        if g["type"] == "Point":
+            parts = [("POINT", [g["coordinates"]])]
+        elif g["type"] == "LineString":
+            parts = [("LINE", g["coordinates"])]
+        elif g["type"] == "MultiLineString":
+            parts = [("LINE", c) for c in g["coordinates"]]
+        elif g["type"] == "Polygon":
+            parts = [("POLYGON", g["coordinates"][0])]
+        else:
+            parts = [("POLYGON", poly[0]) for poly in g["coordinates"]]
+        for kind, coords in parts:
+            features.append({"kind": kind, "name": n, "points": [[c[1], c[0], None] for c in coords]})
+    return features
+
+
 def main():
+    for layer in ("points", "lines", "areas", "utm"):
+        (DIR / f"shp-{layer}.json").write_text(json.dumps(shp(layer), indent=1) + "\n")
+        print(f"wrote shp-{layer}.json")
     for name, make in (("gpx", gpx), ("csv", csv), ("nmea", nmea)):
         (DIR / f"{name}.json").write_text(json.dumps(make(), indent=1) + "\n")
         print(f"wrote {name}.json")

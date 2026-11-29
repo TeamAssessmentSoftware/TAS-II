@@ -1,0 +1,24 @@
+[
+ {
+  "kind": "POINT",
+  "name": "Monument",
+  "points": [
+   [
+    38.8895,
+    -77.0353,
+    null
+   ]
+  ]
+ },
+ {
+  "kind": "POINT",
+  "name": "Caf\u00e9 \u00dcn\u00efcode",
+  "points": [
+   [
+    48.8584,
+    2.2945,
+    null
+   ]
+  ]
+ }
+]
