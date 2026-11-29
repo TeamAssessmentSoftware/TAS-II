@@ -32,6 +32,12 @@ public final class CotBuilders {
     /** Our position report with our direct endpoint. */
     public static CotEvent selfSa(Identity id, String endpoint, double lat, double lon, double hae, boolean manual,
                                   Instant now) {
+        return selfSa(id, endpoint, lat, lon, hae, manual, Double.NaN, Double.NaN, Double.NaN, now);
+    }
+
+    /** Our position report with the course in degrees, speed in meters per second and circular error in meters. */
+    public static CotEvent selfSa(Identity id, String endpoint, double lat, double lon, double hae, boolean manual,
+                                  double course, double speed, double ce, Instant now) {
         List<XmlElement> d = new ArrayList<>();
         d.add(XmlElement.of("takv", ordered("device", id.device(), "platform", id.appName(), "os", id.os(),
             "version", id.appVersion())));
@@ -40,10 +46,11 @@ public final class CotBuilders {
         String src = manual ? "USER" : "GPS";
         d.add(XmlElement.of("precisionlocation", ordered("geopointsrc", src, "altsrc", Double.isNaN(hae) ? "???" : src)));
         d.add(XmlElement.of("__group", ordered("name", id.team(), "role", id.role())));
-        d.add(XmlElement.of("track", ordered("course", "0.0", "speed", "0.0")));
+        d.add(XmlElement.of("track", ordered("course", decimal(course), "speed", decimal(speed))));
         XmlElement detail = new XmlElement("detail", Map.of(), d, "");
         return new CotEvent(id.uid(), "a-f-G-U-C", manual ? "h-e" : "m-g", now, now, now.plus(SA_STALE), lat, lon,
-            Double.isNaN(hae) ? CotEvent.UNKNOWN : hae, manual ? CotEvent.UNKNOWN : 10.0, CotEvent.UNKNOWN,
+            Double.isNaN(hae) ? CotEvent.UNKNOWN : hae, manual ? CotEvent.UNKNOWN : Double.isNaN(ce) ? 10.0 : ce,
+            CotEvent.UNKNOWN,
             detail, null, null, null);
     }
 
@@ -284,5 +291,9 @@ public final class CotBuilders {
             }
         }
         return m;
+    }
+
+    private static String decimal(double v) {
+        return Double.isNaN(v) ? "0.0" : String.format(java.util.Locale.ROOT, "%.1f", v);
     }
 }

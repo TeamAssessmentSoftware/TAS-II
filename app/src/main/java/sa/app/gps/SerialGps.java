@@ -54,10 +54,15 @@ final class SerialGps implements GpsSource {
             if (speed == 0) {
                 throw new IOException("no NMEA sentences at any common speed");
             }
-            p.setComPortTimeouts(SerialPort.TIMEOUT_READ_BLOCKING, 0, 0);
             status.accept("Reading " + describe());
-            GpsSource.readNmea(p.getInputStream(), describe(), fixes, status);
-            throw new IOException("the receiver stopped sending");
+            GpsSource.Feed feed = new GpsSource.Feed(describe(), fixes, status);
+            readLines(p, Long.MAX_VALUE, line -> {
+                feed.line(line);
+                return false;
+            });
+            if (open != null) {
+                throw new IOException("the receiver was disconnected");
+            }
         } finally {
             close();
         }
@@ -65,8 +70,6 @@ final class SerialGps implements GpsSource {
 
     // Finds the speed at which the port delivers valid sentences, or 0.
     private int sweep(SerialPort p, Consumer<String> status) {
-        p.setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 500, 0);
-        byte[] buf = new byte[512];
         for (int s : SPEEDS) {
             if (open == null) {
                 return 0;
@@ -74,27 +77,37 @@ final class SerialGps implements GpsSource {
             status.accept("Trying " + port + " at " + s + " baud");
             p.setBaudRate(s);
             p.flushIOBuffers();
-            StringBuilder text = new StringBuilder();
-            long end = System.currentTimeMillis() + 2_500;
-            while (System.currentTimeMillis() < end) {
-                int n = p.readBytes(buf, buf.length);
-                if (n < 0) {
-                    return 0;
-                }
-                for (int i = 0; i < n; i++) {
-                    char c = (char) (buf[i] & 0xFF);
-                    if (c == '\n' || c == '\r') {
-                        if (Nmea.parse(text.toString()).isPresent()) {
-                            return s;
-                        }
-                        text.setLength(0);
-                    } else if (text.length() < 200) {
-                        text.append(c);
-                    }
-                }
+            if (readLines(p, 2_500, line -> Nmea.parse(line).isPresent())) {
+                return s;
             }
         }
         return 0;
+    }
+
+    // Hands each line read within the time limit to the handler until it returns true, the port fails or closes.
+    private boolean readLines(SerialPort p, long millis, java.util.function.Predicate<String> handler) {
+        p.setComPortTimeouts(SerialPort.TIMEOUT_READ_SEMI_BLOCKING, 500, 0);
+        byte[] buf = new byte[1_024];
+        StringBuilder text = new StringBuilder();
+        long end = millis == Long.MAX_VALUE ? Long.MAX_VALUE : System.currentTimeMillis() + millis;
+        while (open != null && System.currentTimeMillis() < end) {
+            int n = p.readBytes(buf, buf.length);
+            if (n < 0) {
+                return false;
+            }
+            for (int i = 0; i < n; i++) {
+                char c = (char) (buf[i] & 0xFF);
+                if (c == '\n' || c == '\r') {
+                    if (!text.isEmpty() && handler.test(text.toString())) {
+                        return true;
+                    }
+                    text.setLength(0);
+                } else if (text.length() < 200) {
+                    text.append(c);
+                }
+            }
+        }
+        return false;
     }
 
     private String openFailure() {

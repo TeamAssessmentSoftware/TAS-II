@@ -22,6 +22,7 @@ public final class AppContext {
 
     public final Settings settings;
     public final Self self;
+    public final sa.app.gps.GpsService gps;
     public final MapItemStore store;
     public final Comms comms;
     public final GlobeEngine engine;
@@ -45,6 +46,7 @@ public final class AppContext {
                       MapLayers layers, Workspace workspace, DockManager docks, sa.app.model.Drawings drawings) {
         this.settings = settings;
         this.self = self;
+        this.gps = new sa.app.gps.GpsService(settings, self);
         this.store = store;
         this.comms = comms;
         this.engine = engine;

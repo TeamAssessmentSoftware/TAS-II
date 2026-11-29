@@ -3,6 +3,7 @@ package sa.app.model;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
 import sa.core.geo.GeoPoint;
+import sa.core.gnss.GnssFix;
 
 /** Our own identity and position. */
 public final class Self {
@@ -14,8 +15,9 @@ public final class Self {
     private volatile String callsign;
     private volatile String team;
     private volatile String role;
-    private volatile GeoPoint position;
-    private volatile Fix fix = Fix.NONE;
+    private volatile GeoPoint manual;
+    private volatile GnssFix gps;
+    private volatile boolean stale;
 
     public Self(String uid, String callsign, String team, String role) {
         this.uid = uid;
@@ -40,12 +42,45 @@ public final class Self {
         return role;
     }
 
+    /** Our position, from GPS while it has a fix and otherwise as set by hand. */
     public GeoPoint position() {
-        return position;
+        GnssFix g = gps;
+        return g != null ? new GeoPoint(g.latitude(), g.longitude(), g.heightHae()) : manual;
     }
 
     public Fix fix() {
-        return fix;
+        return gps != null ? Fix.GPS : manual != null ? Fix.MANUAL : Fix.NONE;
+    }
+
+    /** The latest GPS fix, or null without one. */
+    public GnssFix gps() {
+        return gps;
+    }
+
+    /** True when the GPS feed has gone quiet and the fix is old. */
+    public boolean stale() {
+        return stale;
+    }
+
+    public void setGps(GnssFix fix) {
+        gps = fix;
+        stale = false;
+        fire();
+    }
+
+    public void setGpsStale(boolean value) {
+        if (stale != value) {
+            stale = value;
+            fire();
+        }
+    }
+
+    public void clearGps() {
+        if (gps != null || stale) {
+            gps = null;
+            stale = false;
+            fire();
+        }
     }
 
     public void setIdentity(String callsign, String team, String role) {
@@ -56,14 +91,12 @@ public final class Self {
     }
 
     public void setManualPosition(GeoPoint p) {
-        position = p;
-        fix = Fix.MANUAL;
+        manual = p;
         fire();
     }
 
     public void clearPosition() {
-        position = null;
-        fix = Fix.NONE;
+        manual = null;
         fire();
     }
 

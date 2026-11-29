@@ -43,6 +43,7 @@ import sa.app.ui.Theme;
 import sa.core.coord.CoordFormat;
 import sa.core.geo.Geodesy;
 import sa.core.geo.GeoPoint;
+import sa.core.gnss.GnssFix;
 import sa.engine.Camera;
 import sa.engine.CameraState;
 import sa.engine.Frame;
@@ -404,18 +405,13 @@ public final class GlobePane extends JComponent {
         }
         GeoPoint me = self.position();
         if (me != null && Widgets.on(Widgets.Widget.SELF_LOCATION)) {
-            // Our own position as TAS shows it, a cyan dot in a white ring with a dark edge.
-            cam.project(me).ifPresent(pt -> {
-                g.setStroke(new BasicStroke(2f));
-                g.setColor(new Color(0x1B1B1C));
-                g.draw(new Ellipse2D.Double(pt.x - 10.5, pt.y - 10.5, 21, 21));
-                Ellipse2D dot = new Ellipse2D.Double(pt.x - 8, pt.y - 8, 16, 16);
-                g.setColor(new Color(0x1C97EA));
-                g.fill(dot);
-                g.setStroke(new BasicStroke(2.5f));
-                g.setColor(Color.WHITE);
-                g.draw(dot);
-            });
+            GnssFix fix = self.gps();
+            if (fix != null && fix.accuracy() >= 5) {
+                SelfMark.accuracyRing(g, cam, me, fix.accuracy());
+            }
+            cam.project(me).ifPresent(pt -> SelfMark.paint(g, pt.x, pt.y,
+                fix != null && fix.moving() ? SelfMark.screenAngle(cam, me, fix.course(), pt) : Double.NaN,
+                self.stale()));
         }
     }
 
@@ -615,14 +611,22 @@ public final class GlobePane extends JComponent {
         g.fill(outline);
     }
 
+    // Whole-number reading, or dashes when unknown.
+    private static String reading(double v) {
+        return Double.isNaN(v) ? "---" : String.format(Locale.ROOT, "%,.0f", v);
+    }
+
     // Own position box, or the NO GPS prompt.
-    private int drawPositionOverlay(Graphics2D g) {
+    private void drawPositionOverlay(Graphics2D g) {
         Palette p = Theme.palette();
         List<String> lines = new ArrayList<>();
         List<Color> colors = new ArrayList<>();
         GeoPoint me = self.position();
         if (self.fix() != Self.Fix.GPS) {
             lines.add("NO GPS");
+            colors.add(p.alert());
+        } else if (self.stale()) {
+            lines.add("GPS LOST");
             colors.add(p.alert());
         }
         if (me == null) {
@@ -633,9 +637,11 @@ public final class GlobePane extends JComponent {
         } else {
             lines.add("Callsign: " + self.callsign());
             lines.add(format.format(me));
-            lines.add((me.hasHeight() ? String.format(Locale.ROOT, "%.0f", me.heightHae() * 3.28084) : "---")
-                + " ft MSL      --- °T");
-            lines.add("--- kph        +/- ---m");
+            GnssFix fix = self.gps();
+            lines.add(reading(fix == null ? Double.NaN : fix.altitudeMsl() * 3.28084) + " ft MSL      "
+                + reading(fix != null && fix.moving() ? fix.course() : Double.NaN) + " °T");
+            lines.add(reading(fix == null ? Double.NaN : fix.speed() * 3.6) + " kph        +/- "
+                + reading(fix == null ? Double.NaN : fix.accuracy()) + "m");
             for (int i = 0; i < 4; i++) {
                 colors.add(p.cyan());
             }
@@ -659,7 +665,6 @@ public final class GlobePane extends JComponent {
             g.drawString(lines.get(i), x, ty);
             ty += lineH;
         }
-        return y;
     }
 
     // Elevation text, or an ellipsis while the tile loads.

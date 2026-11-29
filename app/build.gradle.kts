@@ -12,6 +12,7 @@ dependencies {
     implementation(libs.jsvg)
     implementation(libs.slf4j.api)
     implementation(libs.gson)
+    implementation(libs.jserialcomm)
     runtimeOnly(libs.slf4j.simple)
     testImplementation(libs.archunit)
 }

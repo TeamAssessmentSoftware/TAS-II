@@ -7,6 +7,10 @@
 - Map tiles are cached in `%LOCALAPPDATA%` on Windows and `~/Library/Caches` on macOS, out of roaming profiles and backups.
 - The globe starts on Windows and macOS. In earlier builds it failed there before drawing anything.
 - On Windows computers without OpenGL 4.1, such as virtual machines, TAS II draws with the Mesa software renderer it ships with.
+- GPS and GNSS: serial and USB receivers with their speed found automatically, gpsd, NMEA over TCP or UDP, and Windows location, set in Preferences, GPS Preferences. Our position report carries the course, speed and accuracy.
+- Our position shows as a shaded cyan ball with a pointer while moving, an accuracy ring, and gray when the GPS goes quiet.
+- The camera no longer goes into hills or under the ground, and markers, shapes, zoom, pan and the pointer position sit on the terrain instead of the ellipsoid below it.
+- Map credits moved from the map to the status bar.
 
 ## 0.1.0, 28 November 2026
 

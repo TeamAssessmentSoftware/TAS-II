@@ -31,7 +31,8 @@ public final class GpsService {
             return label;
         }
 
-        static Kind of(String name) {
+        /** The kind with a saved name, or automatic when the name is unknown. */
+        public static Kind of(String name) {
             try {
                 return valueOf(name.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException | NullPointerException e) {
@@ -62,13 +63,15 @@ public final class GpsService {
     private volatile int generation;
     private volatile String status = "Off";
     private volatile long lastFix;
+    private volatile boolean fixing;
+    private static final org.slf4j.Logger LOG = org.slf4j.LoggerFactory.getLogger(GpsService.class);
 
     public GpsService(Settings settings, Self self) {
         this.settings = settings;
         this.self = self;
     }
 
-    /** Uses a source for this run only, written as auto, off, system, serial:PORT[@BAUD], gpsd:HOST:PORT, tcp:HOST:PORT or udp:PORT. */
+    /** Uses the source named on the command line for this run only. */
     public synchronized void override(String spec) {
         String[] kv = spec.strip().split(":", 2);
         Kind kind = Kind.of(kv[0]);
@@ -125,6 +128,11 @@ public final class GpsService {
         setStatus(generation, "Off");
     }
 
+    /** Serial ports on this computer, each as its name and description. */
+    public static List<String[]> serialPorts() {
+        return SerialGps.ports();
+    }
+
     public String status() {
         return status;
     }
@@ -147,22 +155,16 @@ public final class GpsService {
 
     private void run(int gen) {
         Kind kind = Kind.of(get(SOURCE, Kind.AUTO.name()));
-        Consumer<GnssFix> fixes = f -> {
-            if (gen == generation) {
-                lastFix = System.currentTimeMillis();
-                self.setGps(f);
-                setStatus(gen, describe(f));
-            }
-        };
         while (gen == generation && !Thread.currentThread().isInterrupted()) {
             if (kind == Kind.OFF) {
                 setStatus(gen, "Off");
                 return;
             }
+            boolean auto = kind == Kind.AUTO;
+            boolean[] got = {false};
             List<GpsSource> sources = sources(kind);
-            if (sources.isEmpty()) {
-                setStatus(gen, kind == Kind.AUTO ? "No GPS receiver found; looking again every 10 seconds"
-                    : "Windows location is only on Windows");
+            if (sources.isEmpty() && !auto) {
+                setStatus(gen, "Windows location is only on Windows");
             }
             for (GpsSource s : sources) {
                 if (gen != generation) {
@@ -170,10 +172,23 @@ public final class GpsService {
                 }
                 current = s;
                 try {
-                    setStatus(gen, "Connecting to " + s.describe());
+                    // The automatic search tries each candidate quietly.
+                    if (!auto) {
+                        setStatus(gen, "Connecting to " + s.describe());
+                    }
+                    Consumer<GnssFix> fixes = f -> {
+                        if (gen == generation) {
+                            got[0] = true;
+                            lastFix = System.currentTimeMillis();
+                            self.setGps(f);
+                            setStatus(gen, s.describe() + ", " + describe(f), true);
+                        }
+                    };
                     s.run(fixes, text -> setStatus(gen, text));
                 } catch (IOException | RuntimeException e) {
-                    setStatus(gen, s.describe() + ": " + e.getMessage());
+                    if (!auto || got[0]) {
+                        setStatus(gen, s.describe() + ": " + e.getMessage());
+                    }
                 } finally {
                     s.close();
                     current = null;
@@ -181,6 +196,9 @@ public final class GpsService {
                         self.clearGps();
                     }
                 }
+            }
+            if (auto && !got[0]) {
+                setStatus(gen, "No GPS receiver found; looking again every 10 seconds");
             }
             try {
                 Thread.sleep(kind == Kind.AUTO ? 10_000 : 5_000);
@@ -242,9 +260,18 @@ public final class GpsService {
     }
 
     private void setStatus(int gen, String text) {
+        setStatus(gen, text, false);
+    }
+
+    // Logs each change except fix updates after the first.
+    private void setStatus(int gen, String text, boolean fix) {
         if (gen != generation || text.equals(status)) {
             return;
         }
+        if (!fix || !fixing) {
+            LOG.info("GPS: {}", text);
+        }
+        fixing = fix;
         status = text;
         listeners.forEach(Runnable::run);
     }

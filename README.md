@@ -20,6 +20,7 @@ native/build.sh     # once: builds Cesium Native and the shim, about an hour
 ```
 
 `--shot out.png` saves a screenshot and exits, which helps when testing under Xvfb.
+`--gps udp:4349` reads the position from one source for that run, as do `serial:/dev/ttyACM0@9600`, `gpsd:127.0.0.1:2947`, `tcp:HOST:PORT`, `system` and `off`.
 
 ## Install
 

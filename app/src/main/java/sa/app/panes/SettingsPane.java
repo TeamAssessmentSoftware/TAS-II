@@ -21,6 +21,7 @@ import javax.swing.JPasswordField;
 import javax.swing.JTextField;
 import sa.app.AppContext;
 import sa.app.Settings;
+import sa.app.gps.GpsService;
 import sa.app.model.Self;
 import sa.app.ui.Icons;
 import sa.app.ui.Palette;
@@ -54,6 +55,8 @@ public final class SettingsPane {
             new Page("Display Preferences", "Adjust settings controlling the visual look & feel and data display",
                 "desktop_windows", displayPreferences(app)),
             new Page("Network Preferences", "Adjust network parameters", "lan", networkPreferences(app)),
+            new Page("GPS Preferences", "Choose where this device gets its position", "satellite_alt",
+                gpsPreferences(app)),
             new Page("Tool Preferences", "Adjust preferences related to tools and plugins, including map service keys",
                 "build", toolPreferences(app)),
             new Page("Control Preferences", "Adjust control options", "settings", later()),
@@ -144,6 +147,83 @@ public final class SettingsPane {
         String ifaces = System.getProperty("sa.mesh.interfaces", "");
         return form(new String[] {"", "Interfaces"}, mesh,
             new JLabel(ifaces.isBlank() ? "every interface that is up" : ifaces));
+    }
+
+    // Builds the GPS Preferences page, where the position source is chosen.
+    private static JComponent gpsPreferences(AppContext app) {
+        Settings s = app.settings;
+        JComboBox<GpsService.Kind> source = new JComboBox<>(GpsService.Kind.values());
+        source.setSelectedItem(GpsService.Kind.of(s.get(GpsService.SOURCE, GpsService.Kind.AUTO.name())));
+        JComboBox<String> port = new JComboBox<>();
+        port.setEditable(true);
+        port.setPrototypeDisplayValue("/dev/ttyUSB10");
+        port.setSelectedItem(s.get(GpsService.PORT, ""));
+        JButton find = new JButton("Find Ports");
+        JComboBox<String> baud = new JComboBox<>(new String[] {"Auto", "4800", "9600", "19200", "38400", "57600",
+            "115200"});
+        String speed = s.get(GpsService.BAUD, "0");
+        baud.setSelectedItem("0".equals(speed) ? "Auto" : speed);
+        JTextField gpsd = new JTextField(s.get(GpsService.GPSD, GpsService.DEFAULT_GPSD), 16);
+        JTextField tcp = new JTextField(s.get(GpsService.TCP, ""), 16);
+        JTextField udp = new JTextField(s.get(GpsService.UDP, String.valueOf(GpsService.DEFAULT_UDP)), 6);
+        JLabel status = PaneKit.hint(escaped(app.gps.status()));
+        status.setForeground(Theme.palette().cyan());
+        JButton apply = new JButton("Apply");
+        Runnable enable = () -> {
+            GpsService.Kind k = (GpsService.Kind) source.getSelectedItem();
+            for (JComponent c : new JComponent[] {port, find, baud}) {
+                c.setEnabled(k == GpsService.Kind.SERIAL);
+            }
+            gpsd.setEnabled(k == GpsService.Kind.GPSD);
+            tcp.setEnabled(k == GpsService.Kind.TCP);
+            udp.setEnabled(k == GpsService.Kind.UDP);
+        };
+        source.addActionListener(e -> enable.run());
+        enable.run();
+        find.addActionListener(e -> {
+            find.setEnabled(false);
+            Thread.ofVirtual().start(() -> {
+                java.util.List<String[]> ports = GpsService.serialPorts();
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    Object chosen = port.getSelectedItem();
+                    port.removeAllItems();
+                    StringBuilder found = new StringBuilder();
+                    for (String[] p : ports) {
+                        port.addItem(p[0]);
+                        found.append(found.isEmpty() ? "" : ", ").append(p[0]).append(" (").append(p[1]).append(')');
+                    }
+                    boolean kept = chosen != null && !chosen.toString().isBlank();
+                    port.setSelectedItem(kept ? chosen : ports.isEmpty() ? "" : ports.get(0)[0]);
+                    status.setText("<html>" + escaped(ports.isEmpty() ? "No serial ports found." : "Found " + found + ".") + "</html>");
+                    enable.run();
+                });
+            });
+        });
+        apply.addActionListener(e -> {
+            GpsService.Kind k = (GpsService.Kind) source.getSelectedItem();
+            Object chosen = port.getSelectedItem();
+            s.set(GpsService.SOURCE, k.name());
+            s.set(GpsService.PORT, chosen == null ? "" : chosen.toString().strip());
+            s.set(GpsService.BAUD, "Auto".equals(baud.getSelectedItem()) ? "0" : String.valueOf(baud.getSelectedItem()));
+            s.set(GpsService.GPSD, gpsd.getText().strip());
+            s.set(GpsService.TCP, tcp.getText().strip());
+            s.set(GpsService.UDP, udp.getText().strip());
+            app.gps.restart();
+        });
+        app.gps.addListener(() -> javax.swing.SwingUtilities.invokeLater(() -> status.setText("<html>" + escaped(app.gps.status()) + "</html>")));
+        PaneKit.Stack page = new PaneKit.Stack();
+        page.setBorder(BorderFactory.createEmptyBorder(8, 6, 8, 6));
+        page.add(form(new String[] {"Source", "Port", "Speed", "gpsd", "TCP server", "UDP port", ""},
+            source, PaneKit.row(port, find), baud, gpsd, tcp, udp, PaneKit.row(apply)));
+        page.add(status);
+        page.add(PaneKit.hint("Automatic uses gpsd when it runs and USB receivers from u-blox, Garmin and GlobalSat."
+            + " On Linux a serial receiver needs your user in the dialout group. Windows location also uses Wi-Fi"
+            + " and network positioning, which can be off by hundreds of meters."));
+        return page.scroller();
+    }
+
+    private static String escaped(String text) {
+        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
     }
 
     // Builds the Tool Preferences page with a key field for each map provider.

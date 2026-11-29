@@ -27,6 +27,9 @@ public final class Comms implements AutoCloseable {
 
     private static final Logger LOG = LoggerFactory.getLogger(Comms.class);
     private static final long BEACON_SECONDS = 15;
+    private volatile GeoPoint lastSent;
+    private volatile long lastSentAt;
+    private volatile String lastWho = "";
 
     private final Self self;
     private final MapItemStore store;
@@ -56,7 +59,28 @@ public final class Comms implements AutoCloseable {
         timer.scheduleAtFixedRate(this::beacon, 2, BEACON_SECONDS, TimeUnit.SECONDS);
         timer.scheduleAtFixedRate(() -> SwingUtilities.invokeLater(() -> store.sweep(Instant.now())),
             60, 60, TimeUnit.SECONDS);
-        self.addListener(() -> timer.execute(this::beacon));
+        self.addListener(() -> {
+            try {
+                timer.execute(() -> {
+                    if (reportDue()) {
+                        beacon();
+                    }
+                });
+            } catch (java.util.concurrent.RejectedExecutionException e) {
+                // The app is closing.
+            }
+        });
+    }
+
+    // A GPS move goes out after 5 meters and 3 seconds, and any other change of ours at once.
+    private boolean reportDue() {
+        GeoPoint p = self.position();
+        String who = self.callsign() + "|" + self.team() + "|" + self.role();
+        if (p == null || self.fix() != Self.Fix.GPS || !who.equals(lastWho) || lastSent == null) {
+            return true;
+        }
+        return System.currentTimeMillis() - lastSentAt >= 3_000
+            && sa.core.geo.Geodesy.inverse(lastSent, p).distanceMeters() >= 5;
     }
 
     /** Adds a listener for emergencies raised or canceled by others. */
@@ -190,8 +214,13 @@ public final class Comms implements AutoCloseable {
             if (p == null) {
                 return;
             }
+            lastSent = p;
+            lastSentAt = System.currentTimeMillis();
+            lastWho = self.callsign() + "|" + self.team() + "|" + self.role();
+            sa.core.gnss.GnssFix g = self.gps();
             publish(CotBuilders.selfSa(identity(), endpoint(), p.latitude(), p.longitude(), p.heightHae(),
-                self.fix() == Self.Fix.MANUAL, Instant.now()));
+                self.fix() == Self.Fix.MANUAL, g == null ? Double.NaN : g.course(), g == null ? Double.NaN : g.speed(),
+                g == null ? Double.NaN : g.accuracy(), Instant.now()));
         } catch (RuntimeException e) {
             LOG.warn("SA beacon failed", e);
         }

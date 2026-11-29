@@ -59,7 +59,7 @@ class NmeaTest {
                     same(g.hdop(), num(v, "hdop"), s);
                     same(g.altitudeMsl(), num(v, "altitude"), s);
                     same(g.geoidSeparation(), num(v, "separation"), s);
-                    assertThat(g.time()).as(s).isEqualTo(LocalTime.parse(v.get("time").getAsString().substring(0, 15)));
+                    assertThat(g.time()).as(s).isEqualTo(LocalTime.parse(v.get("time").getAsString().replaceAll("[+-]\\d\\d:\\d\\d$", "")));
                 }
                 case Nmea.Rmc r -> {
                     same(r.latitude(), num(v, "lat"), s);

@@ -35,6 +35,7 @@ These parts keep their own licenses:
 | FlatLaf | Apache 2.0 |
 | JSVG | MIT |
 | Gson | Apache 2.0 |
+| jSerialComm | Apache 2.0, or LGPL 3.0 |
 | SLF4J | MIT |
 | Material Symbols icons, by Google | Apache 2.0 |
 | Eclipse Temurin Java runtime, in the installers | GPL 2.0 with the Classpath Exception |

@@ -117,6 +117,13 @@ public final class Main {
             frame.ribbon().select(args.get("tab"));
         }
         boolean shot = args.containsKey("shot");
+        // Screenshots stay off GPS unless a source is named for the run.
+        if (args.containsKey("gps")) {
+            app.gps.override(args.get("gps"));
+        }
+        if (!shot || args.containsKey("gps")) {
+            app.gps.start();
+        }
         boolean mesh = args.containsKey("mesh") ? "on".equals(args.get("mesh"))
             : !shot && settings.getBool(Settings.MESH_ENABLED, true);
         comms.setMeshEnabled(mesh);
