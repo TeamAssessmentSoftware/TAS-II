@@ -401,7 +401,7 @@ public final class ImageOverlays {
             int k = (i + 2) % 4;
             double cross = (mx(lon[j]) - mx(lon[i])) * (my(corners.get(k).latitude()) - my(corners.get(j).latitude()))
                 - (my(corners.get(j).latitude()) - my(corners.get(i).latitude())) * (mx(lon[k]) - mx(lon[j]));
-            // Turns sharper than a square meter's worth are treated as a straight line.
+            // Three corners in a line, or two on top of each other, leave no shape to lay the picture on.
             if (Math.abs(cross) < 1 || turn * cross < 0) {
                 return false;
             }
