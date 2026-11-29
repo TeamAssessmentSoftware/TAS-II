@@ -30,7 +30,7 @@ public final class ProjectFiles {
     };
     // True while a project is loading, so it is not saved halfway.
     private boolean switching;
-    private Consumer<String> nameShown = n -> { };
+    private final java.util.List<Consumer<String>> nameShown = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     ProjectFiles(AppContext app, Settings settings) {
         this.app = app;
@@ -51,9 +51,9 @@ public final class ProjectFiles {
         });
     }
 
-    /** Sets the callback that shows the project name. */
+    /** Adds a callback told the project name now and whenever it changes. */
     public void onName(Consumer<String> shown) {
-        nameShown = shown;
+        nameShown.add(shown);
         shown.accept(name());
     }
 
@@ -173,7 +173,7 @@ public final class ProjectFiles {
         current = file;
         settings.set(KEY, file.toString());
         setDetails(new ProjectDetails(name, d.id(), d.description(), d.start(), d.stop(), d.location(), d.notes()));
-        nameShown.accept(name());
+        nameShown.forEach(c -> c.accept(name()));
         save();
     }
 
@@ -251,7 +251,7 @@ public final class ProjectFiles {
         }
         current = file;
         settings.set(KEY, file.toString());
-        nameShown.accept(name());
+        nameShown.forEach(c -> c.accept(name()));
         saveNow();
     }
 

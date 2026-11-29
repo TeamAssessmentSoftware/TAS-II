@@ -349,13 +349,13 @@ public final class MainFrame extends JFrame {
                 + " a network", () -> app.docks.setOpen(sa.app.maps.MapSetBuilder.PANE, true))
             .button("terrain", "Terrain Discovery", "landscape_2", "See where loaded DTED covers, how fine it is, and its"
                 + " heights", () -> app.docks.toggle("terraindiscovery"))
-            .button("passwords", "Server Passwords", "key", "Keys for Google, Bing and Cesium ion",
-                () -> app.docks.setOpen("settings", true))
+            .button("passwords", "Server Passwords", "key", "Logins for map and Data Sync servers",
+                () -> sa.app.dialogs.ServerPasswordsDialog.show(this, app))
             .separator()
             .button("addfav", "Add Favorite", "star", "Save the active workspace's view to Favorites",
                 () -> sa.app.panes.FavoritesPane.addCurrent(app, this))
-            .button("managefav", "Manage Favorites", "stars", "Go to, rename or delete saved views",
-                () -> app.docks.setOpen("favorites", true));
+            .button("managefav", "Manage Favorites", "stars", "Go to, edit or delete saved views",
+                () -> sa.app.panes.FavoritesPane.manage(app, this));
 
         ribbon.tab("Data");
         for (String fmt : new String[] {"CSV", "GPX", "KML", "NMEA", "RML"}) {

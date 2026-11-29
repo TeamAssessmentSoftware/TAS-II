@@ -29,11 +29,13 @@ public final class MissionApi {
     private final TakServerConnection.Config server;
     private final int port;
     private final String clientUid;
+    private final String authorization;
 
-    public MissionApi(TakServerConnection.Config server, int port, String clientUid) {
+    public MissionApi(TakServerConnection.Config server, int port, String clientUid, String authorization) {
         this.server = server;
         this.port = port;
         this.clientUid = clientUid;
+        this.authorization = authorization;
     }
 
     /** The API port a TAK Server usually serves, 8443 over TLS and 8080 without. */
@@ -105,6 +107,9 @@ public final class MissionApi {
             }
         }
         c.setRequestMethod(method);
+        if (authorization != null) {
+            c.setRequestProperty("Authorization", authorization);
+        }
         c.setConnectTimeout(10_000);
         c.setReadTimeout(20_000);
         return c;

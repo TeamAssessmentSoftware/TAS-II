@@ -73,6 +73,9 @@ public final class AddLayerDialog {
                     throw new IllegalArgumentException("a URL is needed");
                 }
                 Map<String, String> h = parseHeaders(headers.getText());
+                if (h.keySet().stream().noneMatch(k -> k.equalsIgnoreCase("Authorization"))) {
+                    sa.app.comms.HttpLogins.header(app.settings, u).ifPresent(v -> h.put("Authorization", v));
+                }
                 int max = (Integer) maxLevel.getValue();
                 int ref = (Integer) refresh.getValue();
                 switch (kind.getSelectedIndex()) {

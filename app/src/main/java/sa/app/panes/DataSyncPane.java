@@ -216,7 +216,8 @@ public final class DataSyncPane {
     }
 
     private static MissionApi api(AppContext app, TakServerConnection c) {
-        return new MissionApi(c.config(), portOf(app, c), app.self.uid());
+        return new MissionApi(c.config(), portOf(app, c), app.self.uid(),
+            sa.app.comms.HttpLogins.header(app.settings, "https://" + c.config().host()).orElse(null));
     }
 
     private static int portOf(AppContext app, TakServerConnection c) {
