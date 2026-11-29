@@ -160,20 +160,19 @@ public final class PointDropperPane {
 
         JTextField where = new JTextField(22);
         where.putClientProperty("JTextField.placeholderText", "Enter Location Here");
-        JLabel error = new JLabel(" ");
-        error.setForeground(sa.app.ui.Theme.palette().alert());
+        JLabel parsed = new JLabel(" ");
         JButton ok = new JButton("OK");
         ok.addActionListener(e -> {
-            try {
-                Affiliation a = choice[0] != null ? choice[0] : Affiliation.UNKNOWN;
-                place.accept(a, CoordParser.parse(where.getText()));
-                where.setText("");
-                error.setText(" ");
-            } catch (IllegalArgumentException ex) {
-                error.setText("Cannot read that position.");
+            Affiliation a = choice[0] != null ? choice[0] : Affiliation.UNKNOWN;
+            place.accept(a, CoordParser.parse(where.getText()));
+            where.setText("");
+        });
+        sa.app.ui.LocationInput.bind(where, parsed, ok);
+        where.addActionListener(e -> {
+            if (ok.isEnabled()) {
+                ok.doClick();
             }
         });
-        where.addActionListener(e -> ok.doClick());
         JButton cancel = new JButton("Cancel");
         cancel.addActionListener(e -> where.setText(""));
         JPanel locBody = PaneKit.column();
