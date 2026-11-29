@@ -381,9 +381,14 @@ public final class MainFrame extends JFrame {
             .button("placereds", "Place Reds", "diamond", "Each click places a hostile point; Esc to stop", this::placeReds)
             .button("localdp", "Local DP", "public", "Type a position to point at in your own workspaces only", this::localPointer);
 
+        for (int n = 1; n <= sa.app.comms.DigitalPointers.COUNT; n++) {
+            int index = n;
+            ribbon.onRightClick("dp" + n, () -> removePointer(index));
+        }
+
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
-            "mapset", "terrain", "rangefan", "drifter", "dp1", "dp2", "dp3", "importRML", "exportNMEA",
+            "mapset", "terrain", "rangefan", "drifter", "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);
         }
