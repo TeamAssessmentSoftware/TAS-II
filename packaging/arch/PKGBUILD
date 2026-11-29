@@ -1,0 +1,29 @@
+# Arch package for TAS II, made with makepkg from the Linux release tarball.
+pkgname=tas-ii
+pkgver=@VERSION@
+pkgrel=1
+pkgdesc="TAK client with two globe workspaces, laid out like TAKX"
+arch=('x86_64')
+url="https://github.com/TeamAssessmentSoftware/TAS-II"
+license=('GPL-3.0-only')
+depends=('glibc' 'gcc-libs' 'libx11' 'libxext' 'libxrender' 'libxtst' 'libxi' 'freetype2' 'fontconfig'
+         'libglvnd' 'mesa' 'ttf-font' 'ca-certificates' 'hicolor-icon-theme')
+optdepends=('ufw: opens the TAK ports when TAS II is installed'
+            'firewalld: opens the TAK ports when TAS II is installed')
+install=tas-ii.install
+# The bundled Java runtime and native libraries ship as built.
+options=('!strip' '!debug')
+source=("tas-ii-$pkgver-linux-x86_64.tar.gz" "tas-ii.desktop")
+sha256sums=('SKIP' 'SKIP')
+
+package() {
+    install -d "$pkgdir/opt"
+    cp -a tas-ii "$pkgdir/opt/tas-ii"
+    install -d "$pkgdir/usr/bin"
+    ln -s /opt/tas-ii/bin/tas-ii "$pkgdir/usr/bin/tas-ii"
+    install -Dm644 tas-ii.desktop "$pkgdir/usr/share/applications/tas-ii.desktop"
+    install -Dm644 tas-ii/lib/tas-ii.png "$pkgdir/usr/share/icons/hicolor/256x256/apps/tas-ii.png"
+    install -Dm644 tas-ii/lib/firewalld-tas-ii.xml "$pkgdir/usr/lib/firewalld/services/tas-ii.xml"
+    install -Dm644 tas-ii/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 tas-ii/LEGAL.md "$pkgdir/usr/share/licenses/$pkgname/LEGAL.md"
+}
