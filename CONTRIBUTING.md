@@ -1,4 +1,4 @@
-**Contributing guideline developers - AI alike**
+**Contributing Guideline developers - AI alike**
 
 **Base guideline** 
 ```
