@@ -155,7 +155,7 @@ public final class SettingsPane {
     }
 
     // Builds the GPS Preferences page, where the position source is chosen.
-    private static JComponent gpsPreferences(AppContext app) {
+    static JComponent gpsPreferences(AppContext app) {
         Settings s = app.settings;
         JComboBox<GpsService.Kind> source = new JComboBox<>(GpsService.Kind.values());
         source.setSelectedItem(GpsService.Kind.of(s.get(GpsService.SOURCE, GpsService.Kind.AUTO.name())));

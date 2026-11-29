@@ -71,22 +71,6 @@ public final class LayoutPanes {
         return PaneKit.pane(controls, body);
     }
 
-    /** Devices pane listing attached devices and receivers. */
-    public static JComponent devices() {
-        JComboBox<String> show = new JComboBox<>(new String[] {"Devices"});
-        JPanel top = PaneKit.column();
-        top.add(PaneKit.row(new JLabel("Show:"), show));
-        top.add(PaneKit.toolbar(PaneKit.tool("add", null, "Add a device", null)));
-        JLabel gps = new JLabel("GPS (NMEA)", Icons.get("satellite_alt", 32), JLabel.CENTER);
-        gps.setVerticalTextPosition(JLabel.BOTTOM);
-        gps.setHorizontalTextPosition(JLabel.CENTER);
-        gps.setEnabled(false);
-        JPanel tiles = new JPanel(new FlowLayout(FlowLayout.LEFT));
-        tiles.setOpaque(false);
-        tiles.add(gps);
-        return PaneKit.pane(top, tiles);
-    }
-
     /** Sensor Feeds pane for video and sensor streams. */
     public static JComponent sensorFeeds() {
         return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Add a feed", null),

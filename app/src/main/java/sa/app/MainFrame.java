@@ -234,7 +234,7 @@ public final class MainFrame extends JFrame {
         reg("multiselector", "MultiSelector Tool", "select", Pane.Side.LEFT, true,
             () -> sa.app.panes.MultiSelectorPane.create(app));
         reg("citysearch", "City Search", "search", Pane.Side.LEFT, false, () -> CitySearchPane.create(app));
-        reg("devices", "Devices", "mobile", Pane.Side.LEFT, false, LayoutPanes::devices);
+        reg("devices", "Devices", "mobile", Pane.Side.LEFT, false, () -> sa.app.panes.DevicesPane.create(app));
         reg("files", "Files", "description", Pane.Side.LEFT, false, () -> sa.app.panes.FilesPane.files(app));
         reg("sensorfeeds", "Sensor Feeds", "sensors", Pane.Side.LEFT, false, LayoutPanes::sensorFeeds);
         reg("media", "Media", "perm_media", Pane.Side.LEFT, false, () -> sa.app.panes.FilesPane.media(app));
