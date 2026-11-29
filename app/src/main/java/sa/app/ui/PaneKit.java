@@ -318,4 +318,22 @@ public final class PaneKit {
             default -> Color.CYAN;
         };
     }
+
+    /** Moves keyboard focus to a field once the dialog holding it opens. */
+    public static void focusWhenShown(JComponent field) {
+        field.addAncestorListener(new javax.swing.event.AncestorListener() {
+            @Override
+            public void ancestorAdded(javax.swing.event.AncestorEvent e) {
+                javax.swing.SwingUtilities.invokeLater(field::requestFocusInWindow);
+            }
+
+            @Override
+            public void ancestorRemoved(javax.swing.event.AncestorEvent e) {
+            }
+
+            @Override
+            public void ancestorMoved(javax.swing.event.AncestorEvent e) {
+            }
+        });
+    }
 }

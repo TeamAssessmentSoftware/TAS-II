@@ -33,6 +33,7 @@ public final class Settings {
     public static final String MESH_ENABLED = "net.mesh";
     /** Saved TAK Servers, one per line. */
     public static final String SERVERS = "net.servers";
+    public static final String CONTACT_GROUPS = "contacts.groups";
     public static final String GOOGLE_KEY = "keys.google";
     public static final String BING_KEY = "keys.bing";
     public static final String ION_TOKEN = "keys.ion";
