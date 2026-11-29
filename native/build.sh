@@ -54,11 +54,17 @@ fi
 CACHE="$CNBUILD/CMakeCache.txt"
 TOOLCHAIN="$(sed -n 's/^CMAKE_TOOLCHAIN_FILE:FILEPATH=//p' "$CACHE" | tr -d '\r')"
 INSTALLED="$(sed -n 's/^VCPKG_INSTALLED_DIR:PATH=//p' "$CACHE" | tr -d '\r')"
-TRIPLET="$(sed -n 's/^VCPKG_TARGET_TRIPLET:STRING=//p' "$CACHE" | tr -d '\r')"
+# The triplet Cesium Native installed its dependencies under, which on macOS is not the toolchain's default.
+TRIPLET="$(sed -n 's/^VCPKG_TRIPLET:[A-Z]*=//p' "$CACHE" | tr -d '\r')"
+[ -n "$TRIPLET" ] || TRIPLET="$(sed -n 's/^VCPKG_TARGET_TRIPLET:STRING=//p' "$CACHE" | tr -d '\r')"
+if [ ! -d "$INSTALLED/$TRIPLET/lib" ]; then
+    echo "Cesium Native's dependencies are not in $INSTALLED/$TRIPLET" >&2
+    exit 1
+fi
 
 cmake -S "$HERE" -B "$BUILD/shim" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DVCPKG_INSTALLED_DIR="$INSTALLED" \
-    -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DVCPKG_MANIFEST_MODE=OFF \
+    -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DVCPKG_OVERLAY_TRIPLETS="$TRIPLETS" -DVCPKG_MANIFEST_MODE=OFF \
     -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_INSTALL_PREFIX="$BUILD/out" \
     -DCMAKE_OSX_DEPLOYMENT_TARGET="$OSX_MIN"
 cmake --build "$BUILD/shim" -j "$JOBS"
