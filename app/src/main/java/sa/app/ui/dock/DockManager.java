@@ -2,6 +2,7 @@ package sa.app.ui.dock;
 
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
+import java.awt.Color;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -33,6 +34,12 @@ import sa.app.ui.Theme;
 
 /** Left, right and bottom docks with tabs and edge flaps. */
 public final class DockManager {
+
+    // Edge flap sizes in pixels: strip thickness, icon size, padding and the gap between flaps.
+    private static final int FLAP_THICK = 28;
+    private static final int FLAP_ICON = 16;
+    private static final int FLAP_PAD = 6;
+    private static final int FLAP_GAP = 8;
 
     private final Map<String, Pane> panes = new LinkedHashMap<>();
     private final Map<String, JComponent> built = new HashMap<>();
@@ -204,7 +211,11 @@ public final class DockManager {
             flaps.removeAll();
             for (String id : pinned) {
                 flaps.add(new Flap(panes.get(id)));
-                flaps.add(side == Pane.Side.BOTTOM ? Box.createHorizontalStrut(4) : Box.createVerticalStrut(2));
+                JComponent gap = (JComponent) (side == Pane.Side.BOTTOM ? Box.createHorizontalStrut(FLAP_GAP)
+                    : Box.createVerticalStrut(FLAP_GAP));
+                gap.setAlignmentX(LEFT_ALIGNMENT);
+                gap.setAlignmentY(TOP_ALIGNMENT);
+                flaps.add(gap);
             }
             flaps.revalidate();
             flaps.repaint();
@@ -285,28 +296,43 @@ public final class DockManager {
             }
         }
 
-        // Edge flap, turned sideways on the left and right.
+        // Edge flap with its icon first and its title after, turned to read upward on the left and right.
         private final class Flap extends JComponent {
             private final Pane pane;
+            private boolean hover;
 
             Flap(Pane pane) {
                 this.pane = pane;
+                // Lined up on the strip's edge, since centered flaps beside zero-width gaps get half their width.
+                setAlignmentX(LEFT_ALIGNMENT);
+                setAlignmentY(TOP_ALIGNMENT);
                 setToolTipText(pane.title());
                 setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                setFont(new JLabel().getFont().deriveFont(12f));
+                setFont(new JLabel().getFont().deriveFont(Font.PLAIN, 13f));
                 addMouseListener(new MouseAdapter() {
                     @Override
                     public void mousePressed(MouseEvent e) {
                         setOpen(pane.id(), !pane.id().equals(shown));
+                    }
+
+                    @Override
+                    public void mouseEntered(MouseEvent e) {
+                        hover = true;
+                        repaint();
+                    }
+
+                    @Override
+                    public void mouseExited(MouseEvent e) {
+                        hover = false;
+                        repaint();
                     }
                 });
             }
 
             @Override
             public Dimension getPreferredSize() {
-                FontMetrics fm = getFontMetrics(getFont());
-                int len = 24 + fm.stringWidth(pane.title());
-                return side == Pane.Side.BOTTOM ? new Dimension(len, 20) : new Dimension(20, len);
+                int len = FLAP_PAD + FLAP_ICON + FLAP_PAD + getFontMetrics(getFont()).stringWidth(pane.title()) + FLAP_PAD;
+                return side == Pane.Side.BOTTOM ? new Dimension(len, FLAP_THICK) : new Dimension(FLAP_THICK, len);
             }
 
             @Override
@@ -317,20 +343,29 @@ public final class DockManager {
             @Override
             protected void paintComponent(Graphics g0) {
                 Graphics2D g = (Graphics2D) g0.create();
+                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 Palette p = Theme.palette();
                 boolean on = pane.id().equals(shown);
-                Icon icon = Icons.get(pane.icon(), 14, on ? p.accentBold() : p.icon());
-                g.setColor(on ? p.accentBold() : p.text());
+                if (hover) {
+                    g.setColor(p.backgroundLighter());
+                    g.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 6, 6);
+                }
+                Color color = on ? p.accentBold() : p.text();
+                Icon icon = Icons.get(pane.icon(), FLAP_ICON, color);
+                g.setColor(color);
                 g.setFont(getFont());
                 FontMetrics fm = g.getFontMetrics();
+                // Baseline that centers the letters across the strip.
+                int across = (FLAP_THICK + fm.getAscent() - fm.getDescent()) / 2;
+                int iconAcross = (FLAP_THICK - FLAP_ICON) / 2;
                 if (side == Pane.Side.BOTTOM) {
-                    icon.paintIcon(this, g, 2, 3);
-                    g.drawString(pane.title(), 20, (getHeight() + fm.getAscent()) / 2 - 2);
+                    icon.paintIcon(this, g, FLAP_PAD, iconAcross);
+                    g.drawString(pane.title(), FLAP_PAD + FLAP_ICON + FLAP_PAD, across);
                 } else {
-                    icon.paintIcon(this, g, 3, 3);
+                    icon.paintIcon(this, g, iconAcross, FLAP_PAD);
                     g.rotate(-Math.PI / 2);
-                    g.drawString(pane.title(), -(getHeight() - 2), (getWidth() + fm.getAscent()) / 2 - 2);
+                    g.drawString(pane.title(), -(getHeight() - FLAP_PAD), across);
                 }
                 g.dispose();
             }
