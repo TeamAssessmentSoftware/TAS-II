@@ -46,6 +46,27 @@ class TileCoverTest {
     }
 
     @Test
+    @org.junit.jupiter.api.Timeout(5)
+    void countsMillionsOfTilesWithoutListingThem() {
+        TileCover c = TileCover.area(List.of(GeoPoint.of(39, -78), GeoPoint.of(39, -77), GeoPoint.of(38, -77),
+            GeoPoint.of(38, -78)));
+        long rows = 0;
+        long cols = 0;
+        for (TileCover each : List.of(c)) {
+            int[] n = {0};
+            each.forEach(10, (x, y) -> ++n[0] > 0);
+            assertThat(n[0]).isEqualTo(each.count(10));
+        }
+        double size = 2 * Math.PI * 6378137.0 / (1 << 20);
+        rows = (long) Math.floor((Math.PI * 6378137.0 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(38) / 2)) * 6378137.0)
+            / size) - (long) Math.floor((Math.PI * 6378137.0 - Math.log(Math.tan(Math.PI / 4 + Math.toRadians(39) / 2))
+            * 6378137.0) / size) + 1;
+        cols = (long) Math.floor((Math.toRadians(-77) * 6378137.0 + Math.PI * 6378137.0) / size)
+            - (long) Math.floor((Math.toRadians(-78) * 6378137.0 + Math.PI * 6378137.0) / size) + 1;
+        assertThat(c.count(20)).isEqualTo(rows * cols).isGreaterThan(10_000_000);
+    }
+
+    @Test
     void aWalkCanBeStopped() {
         TileCover c = TileCover.area(List.of(GeoPoint.of(39, -78), GeoPoint.of(39, -76), GeoPoint.of(38, -76),
             GeoPoint.of(38, -78)));
