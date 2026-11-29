@@ -250,10 +250,18 @@ public final class Plugins {
         }
     }
 
-    private Set<String> disabled() {
-        Set<String> off = new LinkedHashSet<>(Arrays.asList(app.settings.get(DISABLED, "").split(",")));
-        off.removeIf(String::isBlank);
-        return off;
+    private Set<String> names(String key) {
+        Set<String> names = new LinkedHashSet<>(Arrays.asList(settings.get(key, "").split(",")));
+        names.removeIf(String::isBlank);
+        return names;
+    }
+
+    // Adds a jar's file name to a saved list or takes it out.
+    private void change(String key, String file, boolean add) {
+        Set<String> names = names(key);
+        if (add ? names.add(file) : names.remove(file)) {
+            settings.set(key, String.join(",", names));
+        }
     }
 
     private void fire() {
