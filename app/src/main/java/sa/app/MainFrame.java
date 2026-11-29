@@ -243,7 +243,8 @@ public final class MainFrame extends JFrame {
         reg("favorites", "Favorites", "stars", Pane.Side.LEFT, false, () -> sa.app.panes.FavoritesPane.create(app));
         reg("takserver", "TAK Server", "dns", Pane.Side.RIGHT, true, () -> ConnectionsPane.create(app));
         reg("contacts", "Contacts", "groups", Pane.Side.RIGHT, true, () -> ContactsPane.create(app));
-        reg("elevation", "Elevation Tools", "landscape_2", Pane.Side.RIGHT, false, LayoutPanes::elevationTools);
+        reg("elevation", "Elevation Tools", "landscape_2", Pane.Side.RIGHT, false,
+            () -> sa.app.panes.ElevationToolsPane.create(app));
         reg("alert", "ALERT", "warning", Pane.Side.RIGHT, false, () -> AlertPane.create(app));
         reg("pointdropper", "Point Dropper", "add_location", Pane.Side.RIGHT, false, () -> PointDropperPane.create(app));
         reg("routes", "Routes", "route", Pane.Side.RIGHT, false, () -> sa.app.panes.RoutesPane.create(app));

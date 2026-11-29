@@ -24,24 +24,6 @@ public final class LayoutPanes {
     private LayoutPanes() {
     }
 
-    /** Elevation Tools pane with HeatMap, Viewshed and Contours tabs. */
-    public static JComponent elevationTools() {
-        JTabbedPane tabs = new JTabbedPane();
-        JPanel heat = PaneKit.column();
-        JCheckBox show = new JCheckBox("Show HeatMap");
-        show.setEnabled(false);
-        heat.add(PaneKit.row(show));
-        for (String s : new String[] {"Intensity", "Saturation", "Value"}) {
-            JSlider slider = new JSlider();
-            slider.setEnabled(false);
-            heat.add(PaneKit.row(new JLabel(s), slider));
-        }
-        tabs.addTab("HeatMap", heat);
-        tabs.addTab("Viewshed", PaneKit.hint(PaneKit.LATER));
-        tabs.addTab("Contours", PaneKit.hint(PaneKit.LATER));
-        return PaneKit.pane(null, tabs);
-    }
-
     /** Chats pane layout. */
     public static JComponent chats() {
         JTextField search = new JTextField(10);

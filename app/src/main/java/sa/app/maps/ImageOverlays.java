@@ -67,6 +67,8 @@ public final class ImageOverlays {
         private volatile float opacity = 1f;
         private MapLayers.Layer layer;
         private String tileId;
+        // Pictures made by a tool, which are not saved between runs.
+        private boolean generated;
 
         Overlay(Path file, BufferedImage picture, List<GeoPoint> corners) {
             this.file = file;
@@ -266,6 +268,15 @@ public final class ImageOverlays {
         }
     }
 
+    /** Lays a picture a tool made over a box of corners without saving it between runs. */
+    public Overlay showGenerated(String name, BufferedImage picture, List<GeoPoint> corners, float opacity) {
+        Overlay o = new Overlay(Path.of(name), picture, corners);
+        o.generated = true;
+        o.opacity = opacity;
+        add(o);
+        return o;
+    }
+
     /** Takes a picture off the map. */
     public void remove(Overlay o) {
         overlays.remove(o);
@@ -306,6 +317,9 @@ public final class ImageOverlays {
     private void save() {
         JsonArray all = new JsonArray();
         for (Overlay o : overlays) {
+            if (o.generated) {
+                continue;
+            }
             JsonObject j = new JsonObject();
             j.addProperty("file", o.file.toString());
             JsonArray corners = new JsonArray();

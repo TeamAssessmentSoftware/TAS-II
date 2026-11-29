@@ -60,7 +60,7 @@ public final class ElevationToolsPane {
             status.setText(Double.isNaN(r[0]) ? "No heights here" : String.format(java.util.Locale.ROOT,
                 "Blue %.0f m to red %.0f m", r[0], r[1]));
         };
-        Runnable compute = () -> viewGrid(app, status, g -> {
+        Runnable compute = () -> viewGrid(app, status, GRID * 3 / 2, g -> {
             grid[0] = g;
             paint.run();
         });
@@ -148,7 +148,7 @@ public final class ElevationToolsPane {
         JSpinner interval = new JSpinner(new SpinnerNumberModel(20.0, 1.0, 1000.0, 5.0));
         JLabel status = PaneKit.hint(" ");
         ImageOverlays.Overlay[] shown = {null};
-        JButton draw = PaneKit.command("Show Contours", "landscape_2", () -> viewGrid(app, status, g -> {
+        JButton draw = PaneKit.command("Show Contours", "landscape_2", () -> viewGrid(app, status, GRID * 3, g -> {
             boolean[] lines = TerrainAnalysis.contours(g, ((Number) interval.getValue()).doubleValue());
             int[] argb = new int[lines.length];
             int n = 0;
@@ -160,8 +160,8 @@ public final class ElevationToolsPane {
             }
             remove(app, shown);
             shown[0] = lay(app, "Contours", g, argb);
-            status.setText(n == 0 ? "No contour crosses this view at that interval" : "Contours every "
-                + interval.getValue() + " m over this view");
+            status.setText(n == 0 ? "No contour crosses this view at that interval" : String.format(
+                java.util.Locale.ROOT, "Contours every %.0f m over this view", ((Number) interval.getValue()).doubleValue()));
         }));
         JButton clear = PaneKit.command("Clear", "delete", () -> {
             remove(app, shown);
@@ -175,7 +175,7 @@ public final class ElevationToolsPane {
     }
 
     // Reads the heights over the focused globe's view.
-    private static void viewGrid(AppContext app, JLabel status, Consumer<TerrainAnalysis.Grid> done) {
+    private static void viewGrid(AppContext app, JLabel status, int size, Consumer<TerrainAnalysis.Grid> done) {
         GlobePane g = app.activeGlobe();
         GlobePane.MapShot shot = g == null ? null : g.mapShot().orElse(null);
         GeoTiff.Bounds box = shot == null ? null : GeoTiff.visible(shot.camera()).orElse(null);
@@ -185,8 +185,8 @@ public final class ElevationToolsPane {
         }
         int zoom = Elevation.zoomFor(shot.camera().state().height());
         double aspect = (box.east() - box.west()) / Math.max(1e-9, box.north() - box.south());
-        int w = aspect >= 1 ? GRID * 3 / 2 : Math.max(16, (int) (GRID * 3 / 2 * aspect));
-        int h = aspect >= 1 ? Math.max(16, (int) (GRID * 3 / 2 / aspect)) : GRID * 3 / 2;
+        int w = aspect >= 1 ? size : Math.max(16, (int) (size * aspect));
+        int h = aspect >= 1 ? Math.max(16, (int) (size / aspect)) : size;
         status.setText("Reading ground heights...");
         grid(app, box, zoom, w, h, done, status);
     }
