@@ -122,6 +122,15 @@ public final class ImageOverlays {
         listeners.forEach(Runnable::run);
     }
 
+    /** Opens the Image Overlay pane, or asks for a first picture when none is on the map yet. */
+    public void open(Component parent) {
+        if (overlays.isEmpty()) {
+            load(parent);
+        } else {
+            app.docks.setOpen(PANE, true);
+        }
+    }
+
     /** Asks for a picture, lays it over the focused workspace's view, or where its GeoTIFF tags put it, and opens the pane. */
     public void load(Component parent) {
         JFileChooser fc = new JFileChooser();
