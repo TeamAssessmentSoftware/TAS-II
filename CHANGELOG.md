@@ -23,6 +23,8 @@
 - Sharper map imagery, with a Standard map detail in Display Preferences that uses about half the data.
 - Map tiles just past the edges of each workspace load too, so panning shows ground that is already sharp instead of black gaps and blurry blocks. A first visit to an area loads about half again as much data.
 - The cyan frame around the focused workspace is thinner.
+- Maps never show "Map data not yet available" tiles. Where a map server has nothing at a zoom level, TAS II shows its next coarser imagery instead (Esri and other ArcGIS servers, and Bing).
+- The side and bottom pane tabs are easier to read, with larger icons and labels that are no longer cut off.
 - The globe renders at full resolution on scaled screens, such as 150% Windows displays and Retina Macs.
 
 ## 0.1.0, 28 November 2026
