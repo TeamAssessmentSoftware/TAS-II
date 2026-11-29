@@ -34,11 +34,17 @@ final class WglContext implements GlContext {
     // Uses the bundled Mesa software renderer when the system OpenGL cannot make a 4.1 core context.
     static void chooseLibrary() {
         String dir = System.getProperty("sa.native.dir");
-        java.nio.file.Path mesa = dir == null ? null : java.nio.file.Path.of(dir, "mesa", "opengl32.dll");
-        if (mesa == null || !java.nio.file.Files.isRegularFile(mesa) || Boolean.getBoolean("sa.gl.probe")) {
+        if (dir == null || Boolean.getBoolean("sa.gl.probe")) {
+            return;
+        }
+        java.nio.file.Path mesa = java.nio.file.Path.of(dir, "mesa", "opengl32.dll");
+        java.nio.file.Path gallium = mesa.resolveSibling("libgallium_wgl.dll");
+        if (!java.nio.file.Files.isRegularFile(mesa) || !java.nio.file.Files.isRegularFile(gallium)) {
             return;
         }
         if (Boolean.getBoolean("sa.gl.software") || !systemWorks()) {
+            // Mesa's opengl32 imports libgallium_wgl, which Windows only finds by name once it is loaded.
+            System.load(gallium.toString());
             org.lwjgl.system.Configuration.OPENGL_LIBRARY_NAME.set(mesa.toString());
         }
     }
