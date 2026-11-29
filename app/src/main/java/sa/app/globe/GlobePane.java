@@ -97,6 +97,8 @@ public final class GlobePane extends JComponent {
     private boolean freehand;
     private final List<GeoPoint> drawPoints = new ArrayList<>();
     private Consumer<List<GeoPoint>> drawDone;
+    // Runs when the drawing tool is stopped rather than finished.
+    private Runnable drawStop;
 
     // Gesture state.
     private Point pressAt;
