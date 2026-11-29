@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.1, 28 November 2026
+## 0.1.1, 29 November 2026
 
 - Packages for Windows (x64) and macOS 13.3 or later (Intel, and Apple silicon through Rosetta 2), installed by the one-line commands in the README.
 - The Windows installer lists TAS II in Settings, Apps, where Uninstall removes it.
@@ -9,6 +9,7 @@
 - On Windows computers without OpenGL 4.1, such as virtual machines, TAS II draws with the Mesa software renderer it ships with.
 - GPS and GNSS: serial and USB receivers with their speed found automatically, gpsd, NMEA over TCP or UDP, and Windows location, set in Preferences, GPS Preferences. Our position report carries the course, speed and accuracy.
 - Our position shows as a shaded cyan ball with a pointer while moving, an accuracy ring, and gray when the GPS goes quiet.
+- GPS readings with values no receiver could send, such as an impossible height, are treated as unknown instead of being shared with the TAK network.
 - The camera no longer goes into hills or under the ground, and markers, shapes, zoom, pan and the pointer position sit on the terrain instead of the ellipsoid below it.
 - Map credits are no longer shown in the app; [LEGAL.md](LEGAL.md) lists the map sources.
 - Plugins: jars in the plugins folder that add buttons and panes, read and place map points and send CoT, with a Plugins pane to install, turn off and remove them. On Windows, a plugin removed while it runs is deleted when TAS II next starts.
