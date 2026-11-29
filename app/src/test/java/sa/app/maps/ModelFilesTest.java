@@ -56,6 +56,40 @@ class ModelFilesTest {
     }
 
     @Test
+    void aTiledExportBecomesOneTilePerObj(@TempDir Path dir) throws Exception {
+        Path cc = Path.of("src/test/resources/model/cc");
+        Path copy = dir.resolve("cc");
+        Files.createDirectories(copy.resolve("Data/Tile_000"));
+        Files.createDirectories(copy.resolve("Data/Tile_001"));
+        Files.copy(cc.resolve("metadata.xml"), copy.resolve("metadata.xml"));
+        for (String f : new String[] {"Tile_000.obj", "Tile_000.mtl", "walls.png"}) {
+            Files.copy(cc.resolve("Data/Tile_000").resolve(f), copy.resolve("Data/Tile_000").resolve(f));
+            String moved = f.replace("000", "001");
+            Files.copy(cc.resolve("Data/Tile_000").resolve(f), copy.resolve("Data/Tile_001").resolve(moved));
+        }
+        // The second tile sits 60 meters east of the first.
+        Path second = copy.resolve("Data/Tile_001/Tile_001.obj");
+        StringBuilder shifted = new StringBuilder();
+        for (String line : Files.readAllLines(second)) {
+            if (line.startsWith("v ")) {
+                String[] p = line.split(" ");
+                line = "v " + (Double.parseDouble(p[1]) + 60) + " " + p[2] + " " + p[3];
+            }
+            shifted.append(line.replace("Tile_000.mtl", "Tile_001.mtl")).append('\n');
+        }
+        Files.writeString(second, shifted);
+        ModelFiles.Model m = ModelFiles.open(copy, dir.resolve("cache"));
+        var root = JsonParser.parseString(new String(m.files().read("tileset.json"))).getAsJsonObject()
+            .getAsJsonObject("root");
+        assertThat(root.getAsJsonArray("children")).hasSize(2);
+        assertThat(m.files().read("tile_0.glb")).isNotEmpty();
+        assertThat(m.files().read("tile_1.glb")).isNotEmpty();
+        assertThat(m.center().latitude()).isCloseTo(38.8895, within(0.002));
+        assertThat(m.center().longitude()).isCloseTo(-77.0353, within(0.002));
+        assertThat(m.radius()).isGreaterThan(60);
+    }
+
+    @Test
     void aZippedTilesetIsServedFromInsideTheZip(@TempDir Path dir) throws Exception {
         ModelFiles.Model converted = ModelFiles.open(PIX4D.resolve("box.obj"), dir.resolve("cache"));
         Path zip = dir.resolve("site.zip");
