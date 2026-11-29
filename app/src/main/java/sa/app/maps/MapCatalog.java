@@ -56,6 +56,7 @@ public final class MapCatalog {
         naip.addProperty("layer", "USGSNAIPPlus");
         naip.addProperty("maxLevel", 18);
         naip.addProperty("credit", "USGS");
+        naip.addProperty("download", true);
         entries.add(new Entry("usgs-naip-plus", "Imagery", "USGS NAIP Plus", null, Kind.IMAGERY, false, naip));
         for (JsonElement el : root.getAsJsonArray("maps")) {
             JsonObject m = el.getAsJsonObject();

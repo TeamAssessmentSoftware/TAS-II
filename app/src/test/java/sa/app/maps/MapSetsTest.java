@@ -199,42 +199,40 @@ class MapSetsTest {
             MapSets.Choice c = new MapSets.Choice("Test Map", (z, x, y) -> base + z + "/" + x + "/" + y + ".png",
                 Map.of("X-Test", "yes"), 0, 19, "Test credit", false, null);
             long total = 0;
-            int[] first = null;
             for (int z = 12; z <= 15; z++) {
                 total += area.count(z);
             }
-            int[][] seen = new int[1][];
+            // The first tile at zoom 14 is busy once, the first at zoom 13 answers with a web page, and a third of zoom 15 is missing.
+            int[] busy = new int[2];
             area.forEach(14, (x, y) -> {
-                seen[0] = new int[] {x, y};
+                busy[0] = x;
+                busy[1] = y;
                 return false;
             });
-            first = seen[0];
-            server.busyOnce = "14/" + first[0] + "/" + first[1];
+            String busyKey = "14/" + busy[0] + "/" + busy[1];
+            server.busyOnce = busyKey;
             area.forEach(13, (x, y) -> {
                 server.broken = "13/" + x + "/" + y;
                 return false;
             });
             server.missingTop = 15;
-            long missing = 0;
-            long[] count = {0};
+            long[] missing = {0};
             area.forEach(15, (x, y) -> {
                 if ((x + y) % 3 == 0) {
-                    count[0]++;
+                    missing[0]++;
                 }
                 return true;
             });
-            missing = count[0];
 
             Path folder = dir.resolve("Test Set");
             MapSets.Result r = MapSets.build(new MapSets.Plan(area, List.of(c), 12, 15, folder), p -> { }, () -> false);
             assertThat(r.stopped()).isFalse();
-            assertThat(r.missing()).isEqualTo(missing);
+            assertThat(r.missing()).isEqualTo(missing[0]);
             assertThat(r.failed()).as("the HTML page").isEqualTo(1);
-            assertThat(r.saved()).isEqualTo(total - missing - 1);
+            assertThat(r.saved()).isEqualTo(total - missing[0] - 1);
             assertThat(r.imagery()).containsExactly(MapSets.file(folder, c));
-            assertThat(server.asked.get(server.served.keySet().stream().filter(k -> k.startsWith("14/")).filter(
-                k -> k.equals("14/" + seen[0][0] + "/" + seen[0][1])).findFirst().orElseThrow()).get())
-                .as("asked again after the busy reply").isEqualTo(2);
+            assertThat(server.asked.get(busyKey).get()).as("asked again after the busy reply").isEqualTo(2);
+            assertThat(server.served).containsKey(busyKey);
             assertThat(server.headers.get("X-Test")).isEqualTo("yes");
             assertThat(server.headers.get("User-Agent")).startsWith("TAS-II/");
 
@@ -242,6 +240,16 @@ class MapSetsTest {
             try (ImageryFiles.SqliteTiles t = new ImageryFiles.SqliteTiles(file, false)) {
                 assertThat(t.minZoom()).isEqualTo(12);
                 assertThat(t.maxZoom()).isEqualTo(15);
+                int[] gap = new int[2];
+                area.forEach(15, (x, y) -> {
+                    gap[0] = x;
+                    gap[1] = y;
+                    return (x + y) % 3 != 0;
+                });
+                assertThat(t.tile(15, gap[0], gap[1])).as("a missing tile inside the area falls back to coarser ones")
+                    .isNull();
+                assertThat(t.tile(15, gap[0] + 40, gap[1])).as("a tile away from the area lets the maps below show")
+                    .isSameAs(TileServer.CLEAR);
                 for (Map.Entry<String, byte[]> e : server.served.entrySet()) {
                     String[] k = e.getKey().split("/");
                     assertThat(t.stored(Integer.parseInt(k[0]), Integer.parseInt(k[1]), Integer.parseInt(k[2])))

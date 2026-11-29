@@ -157,7 +157,7 @@
    "maxLevel": 17,
    "credit": "Map data © OpenStreetMap contributors, SRTM · Map style © OpenTopoMap (CC-BY-SA)",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://a.tile.opentopomap.org/{z}/{x}/{y}.png"
   },
@@ -168,7 +168,7 @@
    "maxLevel": 16,
    "credit": "Powered by Esri · National Geographic, Esri, Garmin, HERE, UNEP-WCMC, USGS, NASA, ESA, METI, NRCAN, GEBCO, NOAA, increment P Corp.",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/NatGeo_World_Map/MapServer/tile/{z}/{y}/{x}"
   },
@@ -179,7 +179,7 @@
    "maxLevel": 19,
    "credit": "Powered by Esri · Sources: Esri, HERE, Garmin, Intermap, increment P Corp., GEBCO, USGS, FAO, NPS, NRCAN, GeoBase, IGN, Kadaster NL, Ordnance Survey, Esri Japan, METI, Esri China (Hong Kong), © OpenStreetMap contributors, and the GIS User Community",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}"
   },
@@ -190,7 +190,7 @@
    "maxLevel": 15,
    "credit": "Powered by Esri · © 2013 National Geographic Society, i-cubed",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/USA_Topo_Maps/MapServer/tile/{z}/{y}/{x}"
   },
@@ -201,7 +201,7 @@
    "maxLevel": 20,
    "credit": "Powered by Esri · Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}"
   },
@@ -212,7 +212,7 @@
    "maxLevel": 17,
    "credit": "© VersaTiles sources",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://tiles.versatiles.org/tiles/satellite/{z}/{x}/{y}"
   },
@@ -234,7 +234,7 @@
    "maxLevel": 19,
    "credit": "Powered by Esri · Source: Esri, Vantor, Earthstar Geographics, and the GIS User Community",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://fly.maptiles.arcgis.com/arcgis/rest/services/World_Imagery_Firefly/MapServer/tile/{z}/{y}/{x}"
   },
@@ -245,7 +245,7 @@
    "maxLevel": 13,
    "credit": "Sentinel-2 cloudless 2024 by EOX IT Services GmbH (CC BY 4.0) · contains modified Copernicus Sentinel data 2024",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless-2024_3857/default/GoogleMapsCompatible/{z}/{y}/{x}.jpg"
   },
@@ -268,7 +268,7 @@
    "maxLevel": 16,
    "credit": "Powered by Esri · Esri, Garmin, GEBCO, NOAA NGDC, and other contributors",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/Ocean/World_Ocean_Base/MapServer/tile/{z}/{y}/{x}"
   },
@@ -301,7 +301,7 @@
    "maxLevel": 19,
    "credit": "© OpenStreetMap contributors",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://a.tile.openstreetmap.org/{z}/{x}/{y}.png"
   },
@@ -312,7 +312,7 @@
    "maxLevel": 19,
    "credit": "Powered by Esri · Sources: Esri, HERE, Garmin, USGS, Intermap, INCREMENT P, NRCan, Esri Japan, METI, Esri China (Hong Kong), Esri Korea, Esri (Thailand), NGCC, © OpenStreetMap contributors, and the GIS User Community",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}"
   },
@@ -323,7 +323,7 @@
    "maxLevel": 19,
    "credit": "© OpenStreetMap contributors · Tiles style by Humanitarian OpenStreetMap Team, hosted by OpenStreetMap France",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://a.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png"
   },
@@ -334,7 +334,7 @@
    "maxLevel": 18,
    "credit": "© OpenStreetMap contributors · CyclOSM, hosted by OpenStreetMap France",
    "provider": null,
-   "download": true,
+   "download": false,
    "type": "xyz",
    "url": "https://a.tile-cyclosm.openstreetmap.fr/cyclosm/{z}/{x}/{y}.png"
   },

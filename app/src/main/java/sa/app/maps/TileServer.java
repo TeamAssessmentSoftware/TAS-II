@@ -23,9 +23,18 @@ public final class TileServer implements AutoCloseable {
     /** Makes one 256 pixel Web Mercator tile, or returns null where it has nothing to show. */
     public interface Source {
         BufferedImage tile(int z, int x, int y) throws IOException;
+
+        /** The tile's stored PNG, JPEG, GIF or WebP bytes when the source keeps them, or null to draw it instead. */
+        default byte[] stored(int z, int x, int y) throws IOException {
+            return null;
+        }
     }
 
+    /** A clear tile, for places a source knows it has nothing to draw, so the maps below show through. */
+    public static final BufferedImage CLEAR = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
+
     private static final Logger LOG = LoggerFactory.getLogger(TileServer.class);
+    private static final byte[] CLEAR_PNG = png(CLEAR);
     private static final Pattern TILE = Pattern.compile("^/tiles/([A-Za-z0-9_-]{1,64})/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png$");
 
     private final HttpServer http;
@@ -52,30 +61,65 @@ public final class TileServer implements AutoCloseable {
         try (x) {
             Matcher m = TILE.matcher(x.getRequestURI().getPath());
             Source s = m.matches() ? sources.get(m.group(1)) : null;
-            BufferedImage img = null;
+            byte[] body = null;
+            String type = null;
             if (s != null) {
                 int z = Integer.parseInt(m.group(2));
                 int tx = Integer.parseInt(m.group(3));
                 int ty = Integer.parseInt(m.group(4));
                 if (z <= 24 && tx < (1L << z) && ty < (1L << z)) {
-                    img = s.tile(z, tx, ty);
+                    body = s.stored(z, tx, ty);
+                    type = body == null ? null : imageType(body);
+                    if (type == null) {
+                        BufferedImage img = s.tile(z, tx, ty);
+                        if (img != null) {
+                            body = img == CLEAR ? CLEAR_PNG : png(img);
+                            type = "image/png";
+                        }
+                    }
                 }
             }
-            if (img == null) {
+            if (type == null) {
                 x.sendResponseHeaders(404, -1);
                 return;
             }
-            ByteArrayOutputStream png = new ByteArrayOutputStream();
-            ImageIO.write(img, "png", png);
-            x.getResponseHeaders().set("Content-Type", "image/png");
+            x.getResponseHeaders().set("Content-Type", type);
             x.getResponseHeaders().set("Cache-Control", "no-store");
-            x.sendResponseHeaders(200, png.size());
+            x.sendResponseHeaders(200, body.length);
             try (OutputStream o = x.getResponseBody()) {
-                png.writeTo(o);
+                o.write(body);
             }
         } catch (IOException | RuntimeException e) {
             LOG.warn("tile {} failed: {}", x.getRequestURI(), e.toString());
         }
+    }
+
+    private static byte[] png(BufferedImage img) {
+        try {
+            ByteArrayOutputStream out = new ByteArrayOutputStream();
+            ImageIO.write(img, "png", out);
+            return out.toByteArray();
+        } catch (IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+    }
+
+    /** The media type of PNG, JPEG, GIF or WebP bytes, or null for anything else. */
+    public static String imageType(byte[] b) {
+        if (b.length > 8 && (b[0] & 0xFF) == 0x89 && b[1] == 'P' && b[2] == 'N' && b[3] == 'G') {
+            return "image/png";
+        }
+        if (b.length > 3 && (b[0] & 0xFF) == 0xFF && (b[1] & 0xFF) == 0xD8 && (b[2] & 0xFF) == 0xFF) {
+            return "image/jpeg";
+        }
+        if (b.length > 6 && b[0] == 'G' && b[1] == 'I' && b[2] == 'F' && b[3] == '8') {
+            return "image/gif";
+        }
+        if (b.length > 12 && b[0] == 'R' && b[1] == 'I' && b[2] == 'F' && b[3] == 'F' && b[8] == 'W' && b[9] == 'E'
+            && b[10] == 'B' && b[11] == 'P') {
+            return "image/webp";
+        }
+        return null;
     }
 
     /** The latitude of a Web Mercator tile row edge in degrees. */

@@ -41,7 +41,7 @@ final class MbTilesWriter implements AutoCloseable {
             format = meta("format");
             setMeta("name", name);
             setMeta("version", "1.1");
-            setMeta("type", heights ? "baselayer" : "overlay");
+            setMeta("type", "baselayer");
             if (credit != null && !credit.isBlank()) {
                 setMeta("attribution", credit);
             }

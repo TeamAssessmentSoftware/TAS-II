@@ -75,6 +75,7 @@ public final class MapSetBuilder {
     private final JTextField folder = new JTextField();
     private final JTextField name = new JTextField("Map Set 1");
     private final JLabel where = PaneKit.hint(" ");
+    private final JLabel adds = PaneKit.hint("Adds to the map set already there");
     private final JCheckBox connect = new JCheckBox("Connect to map set when completed", true);
     private final JProgressBar bar = new JProgressBar();
     private final JLabel status = PaneKit.hint(" ");
@@ -84,15 +85,19 @@ public final class MapSetBuilder {
     private final Map<String, Integer> samples = new ConcurrentHashMap<>();
     private final AtomicLong estimates = new AtomicLong();
     private final Timer debounce;
+    private final Timer shapesLater;
     private volatile boolean running;
     private volatile boolean stopping;
-    private long planned;
+    // The last estimate of the map set's size in bytes, or zero before one finished.
+    private volatile double plannedBytes;
 
     private MapSetBuilder(AppContext app, Component parent) {
         this.app = app;
         this.parent = parent;
         this.debounce = new Timer(350, e -> estimate());
         debounce.setRepeats(false);
+        this.shapesLater = new Timer(400, e -> refreshShapes());
+        shapesLater.setRepeats(false);
         this.build = PaneKit.command("Build", "download", this::buildOrStop);
     }
 
@@ -106,16 +111,17 @@ public final class MapSetBuilder {
         JButton draw = PaneKit.command("Create New Shape", "draw", this::drawShape);
         JButton pick = PaneKit.command("...", "folder_open", this::pickFolder);
         JPanel area = PaneKit.column();
-        area.add(PaneKit.row(new JLabel("Existing Shape"), shape));
+        area.add(PaneKit.stretch(new JLabel("Existing Shape"), new JComponent[] {shape}));
         area.add(PaneKit.row(new JLabel("New Shape"), newKind, draw));
         area.add(PaneKit.row(new JLabel("Path Width (m)"), width));
         JPanel detail = PaneKit.column();
         detail.add(PaneKit.row(new JLabel("Zoom From"), from, new JLabel("To"), to));
         detail.add(PaneKit.row(estimate));
         JPanel save = PaneKit.column();
-        save.add(PaneKit.row(new JLabel("Folder"), folder, pick));
-        save.add(PaneKit.row(new JLabel("Name"), name));
+        save.add(PaneKit.stretch(new JLabel("Folder"), new JComponent[] {folder}, pick));
+        save.add(PaneKit.stretch(new JLabel("Name"), new JComponent[] {name}));
         save.add(PaneKit.row(where));
+        save.add(PaneKit.row(adds));
         save.add(PaneKit.row(connect));
         PaneKit.Stack stack = new PaneKit.Stack();
         stack.add(PaneKit.row(PaneKit.hint("Pick or draw an area on the map, choose the maps to save and how far in,"
@@ -128,7 +134,7 @@ public final class MapSetBuilder {
         bar.setString("");
         JPanel bottom = PaneKit.column();
         bottom.add(PaneKit.row(build));
-        bottom.add(PaneKit.row(bar));
+        bottom.add(PaneKit.stretch(new JComponent[] {bar}));
         bottom.add(PaneKit.row(status));
         inputs.addAll(List.of(shape, newKind, draw, width, from, to, folder, pick, name, connect));
 
@@ -158,7 +164,7 @@ public final class MapSetBuilder {
         };
         folder.getDocument().addDocumentListener(whereChanged);
         name.getDocument().addDocumentListener(whereChanged);
-        app.store.addListener((item, removed) -> SwingUtilities.invokeLater(this::refreshShapes));
+        app.store.addListener((item, removed) -> SwingUtilities.invokeLater(shapesLater::restart));
         app.layers.addListener(() -> SwingUtilities.invokeLater(this::refreshLayers));
         refreshShapes();
         refreshLayers();
@@ -316,15 +322,14 @@ public final class MapSetBuilder {
         int lo = (Integer) from.getValue();
         int hi = (Integer) to.getValue();
         long id = estimates.incrementAndGet();
+        plannedBytes = 0;
         if (c == null) {
-            planned = 0;
             if (shape.getSelectedItem() == null) {
                 estimate.setText("Pick a shape or draw a new one");
             }
             return;
         }
         if (maps.isEmpty() || lo > hi) {
-            planned = 0;
             estimate.setText(maps.isEmpty() ? "Tick at least one map to save" : "Zoom From must not be above To");
             return;
         }
@@ -350,7 +355,7 @@ public final class MapSetBuilder {
                 if (estimates.get() != id) {
                     return;
                 }
-                planned = count;
+                plannedBytes = size;
                 String text = String.format(Locale.US, "About %,d tiles, %s", count, megabytes(size));
                 if (count > MapSets.MAX_TILES) {
                     text += String.format(Locale.US, ". That is over the limit of %,d; draw a smaller shape or lower To",
@@ -442,13 +447,16 @@ public final class MapSetBuilder {
 
     private void showWhere() {
         Path t = target();
-        if (t == null) {
-            where.setText("Enter a folder and a name without \\ / : * ? \" < > |");
-        } else if (Files.isDirectory(t)) {
-            where.setText(t + " (adds to the map set already there)");
-        } else {
-            where.setText(t.toString());
-        }
+        where.setText(t == null ? "Enter a folder and a name without \\ / : * ? \" < > |" : shortPath(t));
+        where.setToolTipText(t == null ? null : t.toString());
+        adds.setVisible(t != null && Files.isDirectory(t));
+    }
+
+    // A long path cut to its last three folders so it fits the pane.
+    private static String shortPath(Path p) {
+        String full = p.toString();
+        int n = p.getNameCount();
+        return full.length() <= 44 || n <= 3 ? full : "..." + java.io.File.separator + p.subpath(n - 3, n);
     }
 
     private void buildOrStop() {
@@ -514,12 +522,7 @@ public final class MapSetBuilder {
 
     // Says why the folder's disk cannot take the map set, or null when there is room.
     private String spaceProblem(Path t, long tiles) {
-        double need = 0;
-        for (Map.Entry<JCheckBox, MapSets.Choice> e : layerChecks.entrySet()) {
-            if (e.getKey().isSelected() && e.getValue().allowed()) {
-                need += (double) tiles / Math.max(1, picked().size()) * GUESS_BYTES;
-            }
-        }
+        double need = plannedBytes > 0 ? plannedBytes : (double) tiles * GUESS_BYTES;
         Path existing = t;
         while (existing != null && !Files.exists(existing)) {
             existing = existing.getParent();

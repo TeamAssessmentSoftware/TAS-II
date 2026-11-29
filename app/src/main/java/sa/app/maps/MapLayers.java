@@ -21,14 +21,22 @@ public final class MapLayers {
         final String name;
         final LayerId id;
         final boolean imagery;
+        // Where an imagery layer's tiles come from, or null for 3D layers.
+        final ImagerySource source;
         final Map<Integer, Float> opacity = new LinkedHashMap<>();
         private volatile double[] bounds;
 
-        Layer(String key, String name, LayerId id, boolean imagery) {
+        Layer(String key, String name, LayerId id, ImagerySource source) {
             this.key = key;
             this.name = name;
             this.id = id;
-            this.imagery = imagery;
+            this.imagery = source != null;
+            this.source = source;
+        }
+
+        /** Where the layer's imagery tiles come from, or empty for a 3D layer. */
+        public java.util.Optional<ImagerySource> source() {
+            return java.util.Optional.ofNullable(source);
         }
 
         public String key() {
@@ -114,8 +122,11 @@ public final class MapLayers {
             return false;
         }
         switch (e.kind()) {
-            case IMAGERY -> add(id, e.name(), engine.addImagery(MapCatalog.imagery(id, settings)), true);
-            case MODELS -> add(id, e.name(), engine.addTileset(MapCatalog.tileset(id, settings)), false);
+            case IMAGERY -> {
+                ImagerySource src = MapCatalog.imagery(id, settings);
+                add(id, e.name(), engine.addImagery(src), src);
+            }
+            case MODELS -> add(id, e.name(), engine.addTileset(MapCatalog.tileset(id, settings)), null);
             case SURFACE -> setSurface(id);
         }
         return true;
@@ -127,7 +138,7 @@ public final class MapLayers {
             return null;
         }
         String key = "custom:" + src.name() + ":" + System.nanoTime();
-        add(key, src.name(), engine.addImagery(src), true);
+        add(key, src.name(), engine.addImagery(src), src);
         return layers.stream().filter(l -> l.key.equals(key)).findFirst().orElse(null);
     }
 
@@ -140,12 +151,12 @@ public final class MapLayers {
 
     public void addCustomTileset(TilesetSource src) {
         if (engine != null) {
-            add("custom3d:" + src.name() + ":" + System.nanoTime(), src.name(), engine.addTileset(src), false);
+            add("custom3d:" + src.name() + ":" + System.nanoTime(), src.name(), engine.addTileset(src), null);
         }
     }
 
-    private void add(String key, String name, LayerId id, boolean imagery) {
-        Layer l = new Layer(key, name, id, imagery);
+    private void add(String key, String name, LayerId id, ImagerySource source) {
+        Layer l = new Layer(key, name, id, source);
         layers.add(l);
         for (GlobePane g : globes) {
             l.opacity.put(g.view().id(), 1f);

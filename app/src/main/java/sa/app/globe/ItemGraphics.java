@@ -24,7 +24,7 @@ import sa.core.geo.Geodesy;
 import sa.engine.Camera;
 
 /** Draws items from other TAK clients as their sender styled them. */
-final class ItemGraphics {
+public final class ItemGraphics {
 
     private static final int RING_STEPS = 96;
     // Longer segments are split to follow the earth's curve.
@@ -249,7 +249,8 @@ final class ItemGraphics {
         return out;
     }
 
-    static List<List<GeoPoint>> outlines(TakGraphics.Shape s) {
+    /** The lines that outline a shape on the ground, with circles and ellipses as rings of points. */
+    public static List<List<GeoPoint>> outlines(TakGraphics.Shape s) {
         List<List<GeoPoint>> out = new ArrayList<>();
         switch (s.kind()) {
             case CIRCLE, RANGE_BEARING_CIRCLE, ELLIPSE -> s.rings().forEach(r -> out.add(ring(s.center(), r)));

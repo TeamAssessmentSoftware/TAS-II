@@ -9,6 +9,9 @@ from pathlib import Path
 CATALOG = Path(__file__).resolve().parents[2] / "app/src/main/resources/sa/app/maps/catalog.json"
 # Retired USGS services.
 DEAD = {"usgsImageryTopo"}
+# Tile servers whose own terms forbid bulk or offline downloads.
+NO_OFFLINE = re.compile(r"//([a-z0-9-]+\.)*(tile\.openstreetmap\.org|openstreetmap\.fr|arcgisonline\.com"
+                        r"|maptiles\.arcgis\.com|opentopomap\.org|versatiles\.org|maps\.eox\.at)/")
 # Minimum zooms for services that return 404 below them.
 MIN_LEVEL = {"faaSectional": 8}
 GROUPS = {"Topo": "Topographic", "Imagery": "Imagery", "Street": "Street", "Water": "Water",
@@ -37,7 +40,8 @@ def basemaps(tas):
         if url.startswith("google-tiles://") or bid in DEAD:
             continue
         e = {"id": bid, "name": literal(label), "group": GROUPS.get(cat, cat), "maxLevel": int(maxz),
-             "credit": literal(attr), "provider": provider or None, "download": offline != "false"}
+             "credit": literal(attr), "provider": provider or None,
+             "download": offline != "false" and not NO_OFFLINE.search(url)}
         if bid in MIN_LEVEL:
             e["minLevel"] = MIN_LEVEL[bid]
         if url.startswith("bing:"):

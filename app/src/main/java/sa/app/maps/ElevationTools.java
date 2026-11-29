@@ -64,8 +64,8 @@ public final class ElevationTools {
         fc.setDialogTitle("Load Elevation Files");
         fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
         fc.setMultiSelectionEnabled(true);
-        fc.setFileFilter(new FileNameExtensionFilter("DTED (.dt0, .dt1, .dt2) or a folder of them", "dt0", "dt1", "dt2",
-            "dt3"));
+        fc.setFileFilter(new FileNameExtensionFilter("DTED (.dt0, .dt1, .dt2), a folder of them, or terrain heights"
+            + " from Map Set Builder (.mbtiles)", "dt0", "dt1", "dt2", "dt3", "mbtiles"));
         if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) {
             return;
         }
@@ -90,6 +90,11 @@ public final class ElevationTools {
         }
     }
 
+    /** Loads elevation files, such as a map set's terrain heights, and remembers them for the next start. */
+    public static void connect(AppContext app, List<Path> sources) {
+        loadAll(app, sources, true);
+    }
+
     private static void loadAll(AppContext app, List<Path> sources, boolean tell) {
         Thread.ofVirtual().name("dted-load").start(() -> {
             int cells = 0;
@@ -102,12 +107,22 @@ public final class ElevationTools {
                 }
             }
             int loaded = cells;
+            long tiles = sources.stream().filter(p -> app.elevationFiles.models().stream()
+                .anyMatch(m -> m.source().equals(p) && m.isTiles())).count();
             SwingUtilities.invokeLater(() -> {
                 save(app);
                 app.layers.reloadTerrain();
                 if (tell || !failed.isEmpty()) {
-                    app.notify("Loaded " + loaded + " DTED cell" + (loaded == 1 ? "" : "s")
-                        + (failed.isEmpty() ? "" : "; could not load " + String.join(", ", failed)));
+                    List<String> parts = new ArrayList<>();
+                    if (loaded > 0) {
+                        parts.add(loaded + " DTED cell" + (loaded == 1 ? "" : "s"));
+                    }
+                    if (tiles > 0) {
+                        parts.add(tiles + " terrain height file" + (tiles == 1 ? "" : "s"));
+                    }
+                    app.notify((parts.isEmpty() ? "" : "Loaded " + String.join(" and ", parts))
+                        + (failed.isEmpty() ? "" : (parts.isEmpty() ? "" : "; ") + "could not load "
+                        + String.join(", ", failed)));
                 }
             });
         });
@@ -125,7 +140,7 @@ public final class ElevationTools {
         DefaultListModel<ElevationFiles.Model> models = new DefaultListModel<>();
         JList<ElevationFiles.Model> list = new JList<>(models);
         list.setCellRenderer((l, m, i, selected, focus) -> {
-            JLabel c = new JLabel(m.name() + " (" + m.cells().size() + " cells)");
+            JLabel c = new JLabel(m.name() + (m.isTiles() ? " (terrain heights)" : " (" + m.cells().size() + " cells)"));
             c.setOpaque(true);
             c.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
             c.setBackground(selected ? l.getSelectionBackground() : l.getBackground());

@@ -16,13 +16,17 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import sa.core.dted.Dted;
 
-/** DTED elevation cells loaded from the user's files, which take the place of downloaded heights where they cover. */
+/** DTED cells and Terrarium height tiles loaded from the user's files, used ahead of downloaded heights where they cover. */
 public final class ElevationFiles {
 
     private static final Logger LOG = LoggerFactory.getLogger(ElevationFiles.class);
 
-    /** One loaded elevation model: the files or folder it came from and its cells. */
-    public record Model(String name, Path source, List<Dted.Cell> cells) {
+    /** One loaded elevation model: the files or folder it came from, and its DTED cells or its height tiles. */
+    public record Model(String name, Path source, List<Dted.Cell> cells, ImageryFiles.SqliteTiles heights) {
+        /** Whether the model is a file of Terrarium height tiles from Map Set Builder rather than DTED. */
+        public boolean isTiles() {
+            return heights != null;
+        }
     }
 
     private final List<Model> models = new CopyOnWriteArrayList<>();
@@ -42,8 +46,13 @@ public final class ElevationFiles {
         return best.isEmpty();
     }
 
-    /** Loads every DTED file under a file or folder as one model, and returns how many cells it read. */
+    /** Loads every DTED file under a file or folder as one model, or a height tile file, and returns the DTED cells read. */
     public int load(Path source) throws IOException {
+        if (isTiles(source)) {
+            ImageryFiles.SqliteTiles heights = ImageryFiles.openHeights(source);
+            replace(new Model(source.getFileName().toString(), source, List.of(), heights));
+            return 0;
+        }
         List<Path> files = new ArrayList<>();
         if (Files.isDirectory(source)) {
             try (Stream<Path> walk = Files.walk(source, 6)) {
@@ -63,18 +72,49 @@ public final class ElevationFiles {
         if (cells.isEmpty()) {
             throw new IOException("no DTED cells in " + source);
         }
-        models.removeIf(m -> m.source().equals(source));
-        models.add(new Model(source.getFileName().toString(), source, List.copyOf(cells)));
+        replace(new Model(source.getFileName().toString(), source, List.copyOf(cells), null));
+        return cells.size();
+    }
+
+    // Puts a model in place of any loaded from the same place.
+    private void replace(Model fresh) {
+        for (Model old : models) {
+            if (old.source().equals(fresh.source())) {
+                models.remove(old);
+                if (old.isTiles()) {
+                    old.heights().close();
+                }
+            }
+        }
+        models.add(fresh);
         reindex();
         listeners.forEach(Runnable::run);
-        return cells.size();
     }
 
     /** Forgets one model. */
     public void unload(Model model) {
-        models.remove(model);
+        if (models.remove(model) && model.isTiles()) {
+            model.heights().close();
+        }
         reindex();
         listeners.forEach(Runnable::run);
+    }
+
+    /** A Terrarium height tile as stored PNG bytes from the loaded height files, or null where none holds it. */
+    public byte[] heightTile(int z, int x, int y) {
+        for (Model m : models) {
+            if (m.isTiles()) {
+                try {
+                    byte[] b = m.heights().stored(z, x, y);
+                    if (b != null) {
+                        return b;
+                    }
+                } catch (IOException e) {
+                    LOG.debug("height tile {}/{}/{} from {}: {}", z, x, y, m.name(), e.getMessage());
+                }
+            }
+        }
+        return null;
     }
 
     /** The height above sea level at a point from the most detailed loaded cell, or NaN where none covers it. */
@@ -128,6 +168,10 @@ public final class ElevationFiles {
 
     private static long key(int lat, int lon) {
         return (long) (lat + 90) * 1000 + (lon + 180);
+    }
+
+    private static boolean isTiles(Path p) {
+        return Files.isRegularFile(p) && p.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".mbtiles");
     }
 
     private static boolean isDted(Path p) {

@@ -174,7 +174,12 @@ public final class ImageryFiles {
             return new GeoTiff(file);
         }
         if (n.endsWith(".mbtiles")) {
-            return new SqliteTiles(file, false);
+            SqliteTiles t = new SqliteTiles(file, false);
+            if (!t.encoding().isEmpty()) {
+                t.close();
+                throw new IOException("it holds terrain heights; load it with Load Elevation Files");
+            }
+            return t;
         }
         if (n.endsWith(".gpkg")) {
             return new SqliteTiles(file, true);
@@ -183,6 +188,26 @@ public final class ImageryFiles {
             throw new IOException("JPEG 2000 is not supported yet; convert it to GeoTIFF");
         }
         throw new IOException("not a GeoTIFF, MBTiles or GeoPackage file");
+    }
+
+    /** Opens an MBTiles file of Terrarium terrain heights, as Map Set Builder saves them. */
+    public static SqliteTiles openHeights(Path file) throws IOException {
+        SqliteTiles t = new SqliteTiles(file, false);
+        if (!"terrarium".equals(t.encoding())) {
+            t.close();
+            throw new IOException("it does not hold Terrarium terrain heights");
+        }
+        return t;
+    }
+
+    /** Adds imagery files as map layers in place of any already loaded from them, and flies to the first when asked. */
+    public static void connect(AppContext app, List<Path> files, boolean fly) {
+        for (Map.Entry<MapLayers.Layer, Loaded> e : new ArrayList<>(LOADED.entrySet())) {
+            if (files.contains(e.getValue().file()) && app.layers.layers().contains(e.getKey())) {
+                app.layers.remove(e.getKey());
+            }
+        }
+        openAll(app, files, fly);
     }
 
     static double mercatorY(double lat) {
@@ -535,7 +560,7 @@ public final class ImageryFiles {
     }
 
     /** MBTiles or a Web Mercator GeoPackage, read straight from its SQLite tile table. */
-    static final class SqliteTiles implements Source {
+    public static final class SqliteTiles implements Source {
         private final Path file;
         private final Connection db;
         private final boolean geopackage;
@@ -543,6 +568,7 @@ public final class ImageryFiles {
         private final int minZoom;
         private final int maxZoom;
         private final double[] bounds;
+        private final String encoding;
 
         SqliteTiles(Path file, boolean geopackage) throws IOException {
             this.file = file;
@@ -573,6 +599,7 @@ public final class ImageryFiles {
                         }
                         bounds = extent(s, "SELECT min_x, min_y, max_x, max_y FROM gpkg_contents WHERE table_name = '"
                             + table.replace("'", "''") + "'", true);
+                        encoding = "";
                     } else {
                         table = "tiles";
                         Map<String, String> meta = new LinkedHashMap<>();
@@ -586,6 +613,7 @@ public final class ImageryFiles {
                             minZoom = r.getInt(1);
                             maxZoom = r.getInt(2);
                         }
+                        encoding = meta.getOrDefault("encoding", "").strip().toLowerCase(Locale.ROOT);
                         String[] b = meta.getOrDefault("bounds", "-180,-85,180,85").split(",");
                         bounds = new double[] {Double.parseDouble(b[0].trim()), Double.parseDouble(b[1].trim()),
                             Double.parseDouble(b[2].trim()), Double.parseDouble(b[3].trim())};
@@ -630,8 +658,23 @@ public final class ImageryFiles {
             return bounds.clone();
         }
 
+        // Missing tiles outside the file's area are clear, so the maps below show instead of this file's coarser tiles.
         @Override
-        public synchronized BufferedImage tile(int z, int x, int y) throws IOException {
+        public BufferedImage tile(int z, int x, int y) throws IOException {
+            byte[] b = stored(z, x, y);
+            if (b != null) {
+                return ImageIO.read(new ByteArrayInputStream(b));
+            }
+            double north = TileServer.latitude(y, z);
+            double south = TileServer.latitude(y + 1.0, z);
+            double west = TileServer.longitude(x, z);
+            double east = TileServer.longitude(x + 1.0, z);
+            boolean inside = west <= bounds[2] && east >= bounds[0] && south <= bounds[3] && north >= bounds[1];
+            return inside || z < minZoom || z > maxZoom ? null : TileServer.CLEAR;
+        }
+
+        @Override
+        public synchronized byte[] stored(int z, int x, int y) throws IOException {
             if (z < minZoom || z > maxZoom) {
                 return null;
             }
@@ -642,11 +685,16 @@ public final class ImageryFiles {
                 q.setInt(2, x);
                 q.setInt(3, row);
                 try (ResultSet r = q.executeQuery()) {
-                    return r.next() ? ImageIO.read(new ByteArrayInputStream(r.getBytes(1))) : null;
+                    return r.next() ? r.getBytes(1) : null;
                 }
             } catch (SQLException ex) {
                 throw new IOException(ex.getMessage(), ex);
             }
+        }
+
+        /** How the tiles encode terrain heights, such as terrarium, or empty for pictures. */
+        public String encoding() {
+            return encoding;
         }
 
         @Override

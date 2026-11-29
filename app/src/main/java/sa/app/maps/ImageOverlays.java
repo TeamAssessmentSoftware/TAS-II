@@ -474,6 +474,7 @@ public final class ImageOverlays {
             BufferedImage out = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
             int[] dst = ((DataBufferInt) out.getRaster().getDataBuffer()).getData();
             double step = size / 256;
+            boolean any = false;
             for (int row = 0; row < 256; row++) {
                 double ty = north - (row + 0.5) * step - oy;
                 for (int col = 0; col < 256; col++) {
@@ -489,9 +490,10 @@ public final class ImageOverlays {
                     int l = Math.max(0, Math.min(levels.size() - 1,
                         Math.getExponent(toPicture.stretch(tx, ty) * step * ROOT2)));
                     dst[row * 256 + col] = sample(levels.get(l), uv[0] / (1 << l), uv[1] / (1 << l));
+                    any = true;
                 }
             }
-            return out;
+            return any ? out : TileServer.CLEAR;
         };
     }
 

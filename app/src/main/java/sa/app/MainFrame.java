@@ -227,6 +227,8 @@ public final class MainFrame extends JFrame {
             () -> sa.app.maps.ElevationTools.discovery(app));
         reg(sa.app.maps.ImageOverlays.PANE, "Image Overlay", "image", Pane.Side.RIGHT, false,
             () -> app.imageOverlays.pane(this));
+        reg(sa.app.maps.MapSetBuilder.PANE, "Map Set Builder", "grid_on", Pane.Side.RIGHT, false,
+            () -> sa.app.maps.MapSetBuilder.pane(app, this));
         reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, () -> ChatsPane.create(app));
         reg("properties", "Properties", "settings", Pane.Side.RIGHT, false, () -> PropertiesPane.create(app));
         reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false, LayoutPanes::dataPackages);
@@ -308,7 +310,8 @@ public final class MainFrame extends JFrame {
             .button("kmlimport", "KML/KMZ Import", "upload_file", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app))
             .button("kmlexport", "KML/KMZ Export", "open_in_new", KML_EXPORT, () -> sa.app.maps.FileImport.export(this, app))
             .button("shp", "SHP", "description", "Import a shapefile as an overlay", () -> sa.app.maps.FileImport.choose(this, app, "SHP"))
-            .button("mapset", "Map Set Builder", "grid_on", LATER, () -> { })
+            .button("mapset", "Map Set Builder", "grid_on", "Save maps and terrain heights over an area for use without"
+                + " a network", () -> app.docks.setOpen(sa.app.maps.MapSetBuilder.PANE, true))
             .button("terrain", "Terrain Discovery", "landscape_2", "See where loaded DTED covers, how fine it is, and its"
                 + " heights", () -> app.docks.toggle("terraindiscovery"))
             .button("passwords", "Server Passwords", "key", "Keys for Google, Bing and Cesium ion",
@@ -414,7 +417,7 @@ public final class MainFrame extends JFrame {
 
         ribbon.select("Home");
         for (String id : List.of("modelfiles",
-            "mapset", "importRML", "exportNMEA",
+            "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);
         }

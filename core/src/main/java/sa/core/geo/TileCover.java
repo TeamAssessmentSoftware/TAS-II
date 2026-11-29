@@ -97,16 +97,37 @@ public final class TileCover {
 
     /** How many tiles the cover touches at a zoom level. */
     public long count(int z) {
-        long[] n = {0};
-        forEach(z, (x, y) -> {
-            n[0]++;
+        long[] total = {0};
+        rows(z, (row, ranges, n) -> {
+            for (long[] r : ranges) {
+                total[0] += r[1] - r[0] + 1;
+            }
             return true;
         });
-        return n[0];
+        return total[0];
     }
 
     /** Calls back with each touched tile at a zoom level, row by row from the north, and says whether it finished. */
     public boolean forEach(int z, Visitor visitor) {
+        return rows(z, (row, ranges, n) -> {
+            for (long[] r : ranges) {
+                for (long c = r[0]; c <= r[1]; c++) {
+                    if (!visitor.visit((int) Math.floorMod(c, n), (int) row)) {
+                        return false;
+                    }
+                }
+            }
+            return true;
+        });
+    }
+
+    // Hears the sorted column ranges one row touches, and returns false to stop.
+    private interface Row {
+        boolean visit(long row, List<long[]> ranges, long n);
+    }
+
+    // Walks the rows the cover reaches at a zoom level with the column ranges each one touches.
+    private boolean rows(int z, Row each) {
         if (z < 0 || z > MAX_ZOOM) {
             throw new IllegalArgumentException("zoom " + z + " is outside 0 to " + MAX_ZOOM);
         }
@@ -119,19 +140,35 @@ public final class TileCover {
         for (long row = row0; row <= row1; row++) {
             double top = HALF - row * size;
             double bottom = top - size;
-            TreeSet<Long> cols = reach == null ? areaColumns(bottom, top, size, col0, col1)
-                : pathColumns(bottom, top, size, col0, col1);
-            for (long c : cols) {
-                if (!visitor.visit((int) Math.floorMod(c, n), (int) row)) {
-                    return false;
-                }
+            List<long[]> ranges = merge(reach == null ? areaColumns(bottom, top, size, col0, col1)
+                : pathColumns(bottom, top, size, col0, col1));
+            if (!ranges.isEmpty() && !each.visit(row, ranges, n)) {
+                return false;
             }
         }
         return true;
     }
 
-    // Columns in one row band that a closed area touches, from its edges in the band and its inside along the band's middle.
-    private TreeSet<Long> areaColumns(double bottom, double top, double size, long col0, long col1) {
+    // Sorts column ranges and joins those that overlap or meet.
+    private static List<long[]> merge(List<long[]> ranges) {
+        ranges.sort((a, b) -> Long.compare(a[0], b[0]));
+        List<long[]> out = new ArrayList<>();
+        for (long[] r : ranges) {
+            if (r[0] > r[1]) {
+                continue;
+            }
+            long[] last = out.isEmpty() ? null : out.get(out.size() - 1);
+            if (last != null && r[0] <= last[1] + 1) {
+                last[1] = Math.max(last[1], r[1]);
+            } else {
+                out.add(new long[] {r[0], r[1]});
+            }
+        }
+        return out;
+    }
+
+    // Column ranges in one row band that a closed area touches, from its edges in the band and its inside along the band's middle.
+    private List<long[]> areaColumns(double bottom, double top, double size, long col0, long col1) {
         List<double[]> spans = new ArrayList<>();
         int n = xs.length;
         double middle = (bottom + top) / 2;
@@ -159,20 +196,17 @@ public final class TileCover {
                 spans.add(new double[] {start, c[0]});
             }
         }
-        TreeSet<Long> out = new TreeSet<>();
-        for (double[] s : spans) {
-            long first = Math.max(col0, (long) Math.ceil((s[0] + HALF) / size) - 1);
-            long last = Math.min(col1, (long) Math.floor((s[1] + HALF) / size));
-            for (long c = first; c <= last; c++) {
-                out.add(c);
-            }
+        List<long[]> out = new ArrayList<>();
+        for (double[] sp : spans) {
+            out.add(new long[] {Math.max(col0, (long) Math.ceil((sp[0] + HALF) / size) - 1),
+                Math.min(col1, (long) Math.floor((sp[1] + HALF) / size))});
         }
         return out;
     }
 
-    // Columns in one row band within each path segment's reach.
-    private TreeSet<Long> pathColumns(double bottom, double top, double size, long col0, long col1) {
-        TreeSet<Long> out = new TreeSet<>();
+    // Column ranges in one row band within each path segment's reach.
+    private List<long[]> pathColumns(double bottom, double top, double size, long col0, long col1) {
+        TreeSet<Long> hit = new TreeSet<>();
         for (int i = 0; i < reach.length; i++) {
             double r = reach[i];
             double[] part = clipToBand(xs[i], ys[i], xs[i + 1], ys[i + 1], bottom - r, top + r);
@@ -182,13 +216,17 @@ public final class TileCover {
             long first = Math.max(col0, (long) Math.ceil((Math.min(part[0], part[2]) - r + HALF) / size) - 1);
             long last = Math.min(col1, (long) Math.floor((Math.max(part[0], part[2]) + r + HALF) / size));
             for (long c = first; c <= last; c++) {
-                if (!out.contains(c)) {
+                if (!hit.contains(c)) {
                     double left = c * size - HALF;
                     if (distance(xs[i], ys[i], xs[i + 1], ys[i + 1], left, bottom, left + size, top) <= r) {
-                        out.add(c);
+                        hit.add(c);
                     }
                 }
             }
+        }
+        List<long[]> out = new ArrayList<>();
+        for (long c : hit) {
+            out.add(new long[] {c, c});
         }
         return out;
     }

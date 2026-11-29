@@ -18,6 +18,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.concurrent.Semaphore;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.regex.Matcher;
@@ -312,7 +313,7 @@ public final class MapSets {
     /** Fetches one tile as a sample of the layer's tile size, or returns null when it cannot. */
     public static byte[] sample(Choice c, int z, int x, int y) throws InterruptedException {
         Fetched f = fetch(HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(10))
-            .followRedirects(HttpClient.Redirect.NORMAL).build(), c, z, x, y, 2);
+            .followRedirects(HttpClient.Redirect.NORMAL).build(), c, z, x, y, 2, () -> false);
         return f.image();
     }
 
@@ -345,13 +346,13 @@ public final class MapSets {
                         failed.get()));
                 }
             };
-            IOException[] broken = {null};
+            AtomicReference<IOException> broken = new AtomicReference<>();
             try (MbTilesWriter out = new MbTilesWriter(file, c.name(), c.credit(), c.heights())) {
                 Semaphore slots = new Semaphore(PARALLEL);
                 for (int z = Math.max(plan.fromZoom(), c.minZoom()); z <= Math.min(plan.toZoom(), c.maxZoom()); z++) {
                     int zoom = z;
                     boolean finished = plan.area().forEach(z, (x, y) -> {
-                        if (stop.getAsBoolean() || broken[0] != null) {
+                        if (stop.getAsBoolean() || broken.get() != null) {
                             return false;
                         }
                         try {
@@ -362,13 +363,13 @@ public final class MapSets {
                                 return true;
                             }
                         } catch (IOException e) {
-                            broken[0] = e;
+                            broken.compareAndSet(null, e);
                             return false;
                         }
                         slots.acquireUninterruptibly();
                         Thread.ofVirtual().name("mapset-tile").start(() -> {
                             try {
-                                Fetched f = fetch(http, c, zoom, x, y, ATTEMPTS);
+                                Fetched f = fetch(http, c, zoom, x, y, ATTEMPTS, stop);
                                 if (f.image() != null) {
                                     out.put(zoom, x, y, f.image());
                                     saved.incrementAndGet();
@@ -379,7 +380,7 @@ public final class MapSets {
                                     failed.incrementAndGet();
                                 }
                             } catch (IOException e) {
-                                broken[0] = e;
+                                broken.compareAndSet(null, e);
                             } catch (InterruptedException e) {
                                 failed.incrementAndGet();
                             } finally {
@@ -397,8 +398,8 @@ public final class MapSets {
                 slots.acquireUninterruptibly(PARALLEL);
                 out.finish(plan.area().bounds());
             }
-            if (broken[0] != null) {
-                throw broken[0];
+            if (broken.get() != null) {
+                throw broken.get();
             }
             (c.heights() ? heights : imagery).add(file);
             if (stop.getAsBoolean()) {
@@ -415,7 +416,7 @@ public final class MapSets {
     }
 
     // Downloads one tile, trying again after network errors and busy replies, and waiting as long as the server asks.
-    private static Fetched fetch(HttpClient http, Choice c, int z, int x, int y, int attempts)
+    private static Fetched fetch(HttpClient http, Choice c, int z, int x, int y, int attempts, BooleanSupplier stop)
         throws InterruptedException {
         String url;
         try {
@@ -428,7 +429,13 @@ public final class MapSets {
             try {
                 HttpRequest.Builder rb = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(30))
                     .header("User-Agent", Product.userAgent()).header("Accept", "image/png,image/jpeg,image/*;q=0.8");
-                c.headers().forEach(rb::header);
+                c.headers().forEach((name, value) -> {
+                    try {
+                        rb.header(name, value);
+                    } catch (IllegalArgumentException e) {
+                        // Headers the HTTP client sets itself, such as Host, are left to it.
+                    }
+                });
                 HttpResponse<byte[]> r = http.send(rb.GET().build(), HttpResponse.BodyHandlers.ofByteArray());
                 int code = r.statusCode();
                 if (code == 200 && TileServer.imageType(r.body()) != null) {
@@ -442,13 +449,16 @@ public final class MapSets {
                 } else if (code < 500) {
                     return new Fetched(null, false);
                 }
-            } catch (IOException | IllegalArgumentException e) {
+            } catch (IOException e) {
                 // Network errors are tried again after a pause.
+            } catch (IllegalArgumentException e) {
+                return new Fetched(null, false);
             }
-            if (attempt < attempts) {
-                Thread.sleep(Math.min(wait, 120_000));
-                wait *= 2;
+            if (attempt == attempts || stop.getAsBoolean()) {
+                break;
             }
+            Thread.sleep(Math.min(wait, 120_000));
+            wait *= 2;
         }
         return new Fetched(null, false);
     }

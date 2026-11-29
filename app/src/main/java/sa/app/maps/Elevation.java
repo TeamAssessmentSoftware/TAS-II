@@ -30,7 +30,7 @@ import sa.core.geo.GeoPoint;
 public final class Elevation {
 
     private static final Logger LOG = LoggerFactory.getLogger(Elevation.class);
-    private static final String TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png";
+    static final String TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/%d/%d/%d.png";
     private static final int SIZE = 256;
     private static final int KEEP = 192;
     // Upper bound on a tile's size.
@@ -96,6 +96,8 @@ public final class Elevation {
     /** Uses the user's loaded elevation files ahead of the downloaded heights wherever they cover. */
     public void setLocal(ElevationFiles files) {
         local = files;
+        // Tiles that failed while offline may now be in a newly loaded height file.
+        files.addListener(failedAt::clear);
     }
 
     /** Returns the height at a point without waiting, fetching the tile if needed. */
@@ -220,7 +222,11 @@ public final class Elevation {
     private float[] load(int z, int x, int y, String key) {
         try {
             Path file = cache.resolve(z + "").resolve(x + "").resolve(y + ".png");
-            byte[] png = Files.isRegularFile(file) ? Files.readAllBytes(file) : download(z, x, y, file);
+            ElevationFiles own = local;
+            byte[] png = own == null ? null : own.heightTile(z, x, y);
+            if (png == null) {
+                png = Files.isRegularFile(file) ? Files.readAllBytes(file) : download(z, x, y, file);
+            }
             BufferedImage img = png.length > MAX_BYTES ? null : ImageIO.read(new ByteArrayInputStream(png));
             if (img == null || img.getWidth() != SIZE || img.getHeight() != SIZE) {
                 throw new IOException("not a terrain tile");
