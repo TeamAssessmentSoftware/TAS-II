@@ -32,11 +32,11 @@ import sa.core.geo.Geodesy;
 import sa.core.kml.Kml;
 import sa.engine.CameraState;
 
-/** KML and KMZ import and export, including files dropped on a globe. */
+/** Imports and exports map files in KML, KMZ, GPX, CSV and NMEA, including files dropped on a globe. */
 public final class FileImport {
 
     private static final Logger LOG = LoggerFactory.getLogger(FileImport.class);
-    // Size limit for KML files.
+    // Size limit for imported files.
     private static final long MAX_FILE_BYTES = 64L * 1024 * 1024;
     // Linux file managers drop files as a URI list.
     private static final DataFlavor URI_LIST = uriList();
@@ -45,12 +45,22 @@ public final class FileImport {
     private FileImport() {
     }
 
-    /** Asks for files and imports them. */
+    /** Asks for KML or KMZ files and imports them. */
     public static void choose(Component parent, AppContext app) {
+        choose(parent, app, "KML");
+    }
+
+    /** Asks for files of a format, named as on the Data tab, and imports them. */
+    public static void choose(Component parent, AppContext app, String format) {
         JFileChooser fc = new JFileChooser();
-        fc.setDialogTitle("KML/KMZ Import");
+        fc.setDialogTitle(format + " Import");
         fc.setMultiSelectionEnabled(true);
-        fc.setFileFilter(new FileNameExtensionFilter("KML and KMZ files", "kml", "kmz"));
+        fc.setFileFilter(switch (format) {
+            case "GPX" -> new FileNameExtensionFilter("GPX files", "gpx");
+            case "CSV" -> new FileNameExtensionFilter("CSV files", "csv", "txt");
+            case "NMEA" -> new FileNameExtensionFilter("NMEA logs", "nmea", "nme", "log", "txt");
+            default -> new FileNameExtensionFilter("KML and KMZ files", "kml", "kmz");
+        });
         if (fc.showOpenDialog(parent) == JFileChooser.APPROVE_OPTION) {
             List<Path> files = new ArrayList<>();
             for (File f : fc.getSelectedFiles()) {
@@ -66,13 +76,13 @@ public final class FileImport {
             for (Path file : files) {
                 String name = file.getFileName().toString();
                 try {
-                    if (!isKml(file)) {
-                        throw new IOException("only KML and KMZ files can be imported so far");
-                    }
                     if (Files.size(file) > MAX_FILE_BYTES) {
                         throw new IOException("the file is larger than 64 MB");
                     }
-                    List<Kml.Feature> features = Kml.read(file);
+                    List<Kml.Feature> features = read(file);
+                    if (features.isEmpty()) {
+                        throw new IOException("it holds no positions");
+                    }
                     SwingUtilities.invokeLater(() -> add(app, name, features));
                 } catch (IOException | RuntimeException e) {
                     LOG.warn("could not import {}", file, e);
@@ -80,7 +90,7 @@ public final class FileImport {
                     app.notify(msg);
                     if (parent != null) {
                         SwingUtilities.invokeLater(() ->
-                            JOptionPane.showMessageDialog(parent, msg, "KML/KMZ Import", JOptionPane.WARNING_MESSAGE));
+                            JOptionPane.showMessageDialog(parent, msg, "Import", JOptionPane.WARNING_MESSAGE));
                     }
                 }
             }
@@ -181,9 +191,75 @@ public final class FileImport {
         return out;
     }
 
-    private static boolean isKml(Path file) {
+    // Reads a file by its extension, telling NMEA logs from CSV text by their content.
+    private static List<Kml.Feature> read(Path file) throws IOException {
         String n = file.getFileName().toString().toLowerCase(Locale.ROOT);
-        return n.endsWith(".kml") || n.endsWith(".kmz");
+        String base = file.getFileName().toString().replaceFirst("\\.[^.]+$", "");
+        if (n.endsWith(".kml") || n.endsWith(".kmz")) {
+            return Kml.read(file);
+        }
+        if (n.endsWith(".gpx")) {
+            return sa.core.gpx.Gpx.read(Files.readAllBytes(file));
+        }
+        if (n.endsWith(".csv") || n.endsWith(".txt") || n.endsWith(".log") || n.endsWith(".nmea") || n.endsWith(".nme")) {
+            String text = decode(Files.readAllBytes(file));
+            boolean nmea = n.endsWith(".nmea") || n.endsWith(".nme") || text.lines().limit(50).anyMatch(l -> l.startsWith("$"));
+            return nmea ? sa.core.gnss.NmeaLog.read(text, base) : sa.core.csv.Csv.read(text);
+        }
+        throw new IOException("TAS II imports KML, KMZ, GPX, CSV and NMEA files");
+    }
+
+    // Text as UTF-8, or as Latin-1 when it is not valid UTF-8.
+    private static String decode(byte[] bytes) {
+        try {
+            return java.nio.charset.StandardCharsets.UTF_8.newDecoder()
+                .decode(java.nio.ByteBuffer.wrap(bytes)).toString();
+        } catch (java.nio.charset.CharacterCodingException e) {
+            return new String(bytes, java.nio.charset.StandardCharsets.ISO_8859_1);
+        }
+    }
+
+    /** Exports the map's visible items as GPX or CSV, named as on the Data tab. */
+    public static void export(Component parent, AppContext app, String format) {
+        if (!format.equals("GPX") && !format.equals("CSV")) {
+            export(parent, app);
+            return;
+        }
+        String title = format + " Export";
+        List<MapItem> items = app.store.all().stream().filter(i -> !app.store.isHidden(i.uid())).toList();
+        if (items.isEmpty()) {
+            JOptionPane.showMessageDialog(parent, "There is nothing on the map to export.", title,
+                JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        String ext = format.toLowerCase(Locale.ROOT);
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle(title);
+        fc.setFileFilter(new FileNameExtensionFilter(format + " file (." + ext + ")", ext));
+        String docName = sa.app.Product.NAME + " export " + STAMP.format(Instant.now());
+        fc.setSelectedFile(new File(docName + "." + ext));
+        if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        Path out = fc.getSelectedFile().toPath();
+        if (!out.getFileName().toString().toLowerCase(Locale.ROOT).endsWith("." + ext)) {
+            out = out.resolveSibling(out.getFileName() + "." + ext);
+        }
+        if (Files.exists(out) && JOptionPane.showConfirmDialog(parent, out.getFileName() + " exists. Replace it?",
+            title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        List<Kml.Feature> features = KmlFiles.toFeatures(items);
+        try {
+            Files.writeString(out, format.equals("GPX")
+                ? sa.core.gpx.Gpx.write(docName, features, sa.app.Product.NAME + " " + sa.app.Product.VERSION, Instant.now())
+                : sa.core.csv.Csv.write(features));
+            app.notify("Exported " + features.size() + " features to " + out);
+        } catch (IOException e) {
+            LOG.warn("could not export to {}", out, e);
+            JOptionPane.showMessageDialog(parent, "Could not write " + out + ": " + e.getMessage(), title,
+                JOptionPane.WARNING_MESSAGE);
+        }
     }
 
     // Adds one file's features to the map and flies to them.

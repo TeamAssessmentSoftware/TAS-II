@@ -43,7 +43,7 @@ public final class Kml {
 
     /** Style colors as ARGB, null where unset. */
     public record Style(Integer lineArgb, Float lineWidth, Integer fillArgb, boolean fill, Integer iconArgb) {
-        static final Style NONE = new Style(null, null, null, true, null);
+        public static final Style NONE = new Style(null, null, null, true, null);
     }
 
     /** One drawable part of a Placemark. */

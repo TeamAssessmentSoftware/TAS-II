@@ -1,0 +1,99 @@
+[
+ {
+  "kind": "POINT",
+  "name": "Monument",
+  "description": "Washington & Lincoln",
+  "points": [
+   [
+    38.8895,
+    -77.0353,
+    12.5
+   ]
+  ]
+ },
+ {
+  "kind": "POINT",
+  "name": "Opera",
+  "description": null,
+  "points": [
+   [
+    -33.8568,
+    151.2153,
+    null
+   ]
+  ]
+ },
+ {
+  "kind": "POINT",
+  "name": null,
+  "description": null,
+  "points": [
+   [
+    0.0,
+    0.0,
+    null
+   ]
+  ]
+ },
+ {
+  "kind": "LINE",
+  "name": "Mall walk",
+  "description": "east to west",
+  "points": [
+   [
+    38.8899,
+    -77.0091,
+    null
+   ],
+   [
+    38.8895,
+    -77.0353,
+    null
+   ],
+   [
+    38.8893,
+    -77.0502,
+    7.0
+   ]
+  ]
+ },
+ {
+  "kind": "LINE",
+  "name": "Morning run",
+  "description": null,
+  "points": [
+   [
+    46.8529,
+    -121.7604,
+    4392.0
+   ],
+   [
+    46.85,
+    -121.755,
+    4300.4
+   ]
+  ]
+ },
+ {
+  "kind": "LINE",
+  "name": "Morning run",
+  "description": null,
+  "points": [
+   [
+    46.84,
+    -121.74,
+    null
+   ],
+   [
+    46.839,
+    -121.735,
+    null
+   ],
+   [
+    46.838,
+    -121.73,
+    null
+   ]
+  ]
+ }
+]

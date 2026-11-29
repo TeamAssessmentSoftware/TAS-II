@@ -1,0 +1,38 @@
+[
+ {
+  "kind": "POINT",
+  "name": "Alpha, the first",
+  "description": "said \"hi\"",
+  "points": [
+   [
+    38.8895,
+    -77.0353,
+    12.5
+   ]
+  ]
+ },
+ {
+  "kind": "POINT",
+  "name": "Bravo",
+  "description": null,
+  "points": [
+   [
+    -33.8568,
+    151.2153,
+    null
+   ]
+  ]
+ },
+ {
+  "kind": "POINT",
+  "name": "Charlie",
+  "description": "two\nlines",
+  "points": [
+   [
+    0.0,
+    0.0,
+    0.0
+   ]
+  ]
+ }
+]

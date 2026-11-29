@@ -294,15 +294,18 @@ public final class MainFrame extends JFrame {
 
         ribbon.tab("Data");
         for (String fmt : new String[] {"CSV", "GPX", "KML", "NMEA", "RML"}) {
-            boolean kml = fmt.equals("KML");
-            ribbon.tab("Data").button("import" + fmt, fmt, "upload_file", kml ? KML_IMPORT : "Import " + fmt + ". " + LATER,
-                kml ? () -> sa.app.maps.FileImport.choose(this, app) : () -> { });
+            boolean ready = !fmt.equals("RML");
+            String tip = fmt.equals("KML") ? KML_IMPORT : fmt.equals("NMEA")
+                ? "Import a recorded NMEA log as a track" : "Import a " + fmt + " file as an overlay";
+            ribbon.tab("Data").button("import" + fmt, fmt, "upload_file", ready ? tip : "Import " + fmt + ". " + LATER,
+                ready ? () -> sa.app.maps.FileImport.choose(this, app, fmt) : () -> { });
         }
         ribbon.tab("Data").separator();
         for (String fmt : new String[] {"CSV", "GPX", "KML", "NMEA", "RML"}) {
-            boolean kml = fmt.equals("KML");
-            ribbon.tab("Data").button("export" + fmt, fmt, "download", kml ? KML_EXPORT : "Export " + fmt + ". " + LATER,
-                kml ? () -> sa.app.maps.FileImport.export(this, app) : () -> { });
+            boolean ready = fmt.equals("KML") || fmt.equals("GPX") || fmt.equals("CSV");
+            String tip = fmt.equals("KML") ? KML_EXPORT : "Save everything shown on the map as a " + fmt + " file";
+            ribbon.tab("Data").button("export" + fmt, fmt, "download", ready ? tip : "Export " + fmt + ". " + LATER,
+                ready ? () -> sa.app.maps.FileImport.export(this, app, fmt) : () -> { });
         }
 
         ribbon.tab("Draw")
