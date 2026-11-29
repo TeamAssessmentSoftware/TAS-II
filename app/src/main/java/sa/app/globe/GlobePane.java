@@ -777,7 +777,7 @@ public final class GlobePane extends JComponent {
         }
         Surface cam = new Surface(f.camera(), surface);
         BasicStroke near = new BasicStroke(2 * LINE_REACH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-        List<MapItem> items = store.all();
+        List<MapItem> items = new ArrayList<>(store.all());
         for (int i = items.size() - 1; i >= 0; i--) {
             MapItem item = items.get(i);
             if (item.shape().isEmpty() || store.isHidden(item.uid())) {
@@ -811,7 +811,7 @@ public final class GlobePane extends JComponent {
                 radialHandler.act("move", it, this);
             });
         } else if (item.isPresent()) {
-            openRadial(item.get());
+            openRadial(item.get(), p);
         } else {
             geoAt(p.x, p.y).ifPresent(g -> {
                 radialPoint = g;
@@ -827,12 +827,16 @@ public final class GlobePane extends JComponent {
         return radialPoint;
     }
 
-    private void openRadial(MapItem item) {
+    // Opens the item menu on a point's symbol, or where a shape's line was clicked.
+    private void openRadial(MapItem item, Point clicked) {
         Frame f = frame;
         if (f == null) {
             return;
         }
-        new Surface(f.camera(), surface).project(item.position()).ifPresent(s -> {
+        Optional<Point2D.Double> at = item.shape().isPresent() && clicked != null
+            ? Optional.of(new Point2D.Double(clicked.x, clicked.y))
+            : new Surface(f.camera(), surface).project(item.position());
+        at.ifPresent(s -> {
             radial = new RadialMenu(RadialMenu.ITEM_ACTIONS, s.x, s.y);
             radialItem = item;
             store.select(item.uid());
@@ -963,7 +967,7 @@ public final class GlobePane extends JComponent {
                 holdTimer = new Timer(HOLD_MS, ev -> {
                     if (!moved) {
                         orbiting = true;
-                        itemAt(pressAt).flatMap(store::get).ifPresent(GlobePane.this::openRadial);
+                        itemAt(pressAt).flatMap(store::get).ifPresent(it -> openRadial(it, pressAt));
                     }
                 });
                 holdTimer.setRepeats(false);
@@ -1100,7 +1104,7 @@ public final class GlobePane extends JComponent {
             }
             Optional<String> hit = itemAt(p);
             if (hit.isPresent()) {
-                store.get(hit.get()).ifPresent(GlobePane.this::openRadial);
+                store.get(hit.get()).ifPresent(it -> openRadial(it, p));
                 return;
             }
             if (e.getClickCount() == 2 && controller != null) {

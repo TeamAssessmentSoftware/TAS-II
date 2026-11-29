@@ -81,6 +81,8 @@ public final class MainFrame extends JFrame {
     private final StatusBar status;
     // Item each globe is following, keyed by globe.
     private final Map<GlobePane, String> following = new HashMap<>();
+    // The handler Dynamic Measure armed last, so a second click on its button stops it.
+    private java.util.function.Consumer<List<GeoPoint>> dynamicMeasure;
     // The click handler each follow tool armed last, keyed by tool.
     private final Map<String, java.util.function.Consumer<GeoPoint>> follows = new HashMap<>();
     // Next number for each default shape name.
@@ -104,7 +106,6 @@ public final class MainFrame extends JFrame {
         }, () -> app.docks.setOpen("notifications", true), () -> app.docks.setOpen("takserver", true));
         app.addNoteListener(() -> status.setMessageCount(app.notes().size()));
         app.comms.addTrafficListener(status::blink);
-        app.layers.onCredits(status::setCredits);
         // Shows incoming emergencies in System Messages.
         app.comms.addAlertListener(app::notify);
 
@@ -360,7 +361,7 @@ public final class MainFrame extends JFrame {
             .button("plugins", "Plugins", "extension", "Install and manage plugins", () -> app.docks.toggle("plugins"));
 
         ribbon.tab("Range & Bearing")
-            .button("dynmeasure", "Dynamic Measure", "straighten", "Measure as you move: click the start, then the end",
+            .button("dynmeasure", "Dynamic Measure", "straighten", "Measure between two clicks until you stop the tool; the line goes when it stops",
                 () -> measure(true))
             .button("measure", "Measure", "straighten", "Click two points to measure between them", () -> measure(false))
             .button("bullseye", "Bullseye", "adjust", "Click the center, then the edge", () -> draw(Drawings.Kind.RANGE_RING, false))
@@ -481,15 +482,28 @@ public final class MainFrame extends JFrame {
 
     // Starts Measure or Dynamic Measure on the focused globe.
     private void measure(boolean dynamic) {
-        globe().ifPresent(g -> g.armDraw(Drawings.Kind.MEASURE, false, "Click the start, then the end. Esc to cancel.",
-            pts -> {
-                if (dynamic) {
-                    app.drawings.clear(Drawings.Kind.MEASURE);
-                    app.drawings.add(Drawings.Kind.MEASURE, null, pts, MEASURE_COLOR);
-                } else {
-                    addDrawn(Drawings.Kind.MEASURE, false, pts, shapeName(Drawings.Kind.MEASURE, false), MEASURE_COLOR);
-                }
-            }));
+        globe().ifPresent(g -> {
+            if (!dynamic) {
+                g.armDraw(Drawings.Kind.MEASURE, false, "Click the start, then the end. Esc to cancel.", pts ->
+                    addDrawn(Drawings.Kind.MEASURE, false, pts, shapeName(Drawings.Kind.MEASURE, false), MEASURE_COLOR));
+            } else if (g.isDrawArmed(dynamicMeasure)) {
+                g.cancelInteraction();
+            } else {
+                armDynamicMeasure(g);
+            }
+        });
+    }
+
+    // Keeps Dynamic Measure running after each line, and takes its line away once the tool is stopped.
+    private void armDynamicMeasure(GlobePane g) {
+        dynamicMeasure = pts -> {
+            app.drawings.clear(Drawings.Kind.MEASURE);
+            app.drawings.add(Drawings.Kind.MEASURE, null, pts, MEASURE_COLOR);
+            armDynamicMeasure(g);
+        };
+        g.armDraw(Drawings.Kind.MEASURE, false,
+            "Click the start, then the end. Click Dynamic Measure again or press Esc to stop.", dynamicMeasure,
+            () -> app.drawings.clear(Drawings.Kind.MEASURE));
     }
 
     // Adds a finished drawing as one of our items so it lists in Overlays and can be sent.

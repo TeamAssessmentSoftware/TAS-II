@@ -10,10 +10,12 @@
 - GPS and GNSS: serial and USB receivers with their speed found automatically, gpsd, NMEA over TCP or UDP, and Windows location, set in Preferences, GPS Preferences. Our position report carries the course, speed and accuracy.
 - Our position shows as a shaded cyan ball with a pointer while moving, an accuracy ring, and gray when the GPS goes quiet.
 - The camera no longer goes into hills or under the ground, and markers, shapes, zoom, pan and the pointer position sit on the terrain instead of the ellipsoid below it.
-- Map credits moved from the map to the status bar.
+- Map credits are no longer shown in the app; [LEGAL.md](LEGAL.md) lists the map sources.
 - Plugins: jars in the plugins folder that add buttons and panes, read and place map points and send CoT, with a Plugins pane to install, turn off and remove them. On Windows, a plugin removed while it runs is deleted when TAS II next starts.
 - Digital Pointer tab: DP1, DP2 and DP3 are pointers everyone on the network sees. Click one, then click the globe to move it; click it again to lock it, and right click it to remove it. Other TAK clients get them as your callsign with .DP1 to .DP3, every 5 seconds while they are placed. Mark now follows each click until you click Mark again.
 - Draw tab: RangeFan places a range fan where you click, with rings every 100 m from 100 to 500 m all the way around. Set its direction, spread, distances, edge and orientation lines and range labels in Properties. Range fans stay on your own map, as in TAKX.
+- Arrows, measure lines and other drawn lines can be clicked anywhere along the line to open their menu, and Delete or Backspace deletes the selected item. Dynamic Measure keeps measuring until you stop it, and its line goes away when it stops, as in TAKX.
+- OpenGL Info shows the OpenGL logo.
 - Range & Bearing tab: Drifter moves a marker on a constant heading or along a route at a set speed, with an optional start delay, to estimate where something without GPS is now. Play, pause, reset, edit or delete each one, or move them all ahead by some minutes for planning. A new report from the network puts a drifting marker back where it was reported.
 - Data tab: import GPX, CSV and recorded NMEA logs, and export GPX and CSV.
 - Maps tab: import shapefiles in WGS 84, UTM or Web Mercator.
