@@ -36,7 +36,7 @@ if ($LASTEXITCODE -ne 0) { throw 'jpackage failed' }
 $image = "$work\image\tas-ii"
 New-Item -ItemType Directory -Force "$image\app\mesa" | Out-Null
 Copy-Item "$Mesa\opengl32.dll", "$Mesa\libgallium_wgl.dll" "$image\app\mesa"
-Copy-Item "$root\LICENSE", "$root\LEGAL.md" $image
+Copy-Item "$root\LICENSE", "$root\LEGAL.md", "$PSScriptRoot\install.ps1" $image
 
 $zip = "$out\tas-ii-$version-windows-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip }

@@ -1,10 +1,25 @@
-# Installs TAS II for the current user on Windows from the latest release.
+# Installs or removes TAS II for the current user on Windows.
 & {
+    param([string]$Action = 'install')
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
     $repo = 'TeamAssessmentSoftware/TAS-II'
     $base = if ($env:TAS_II_BASE_URL) { $env:TAS_II_BASE_URL } else { "https://github.com/$repo/releases/latest/download" }
+    $dest = Join-Path $env:LOCALAPPDATA 'Programs\TAS II'
+    $link = Join-Path ([Environment]::GetFolderPath('Programs')) 'TAS II.lnk'
+    $entry = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\TAS II'
 
+    if (Get-Process -Name 'tas-ii' -ErrorAction SilentlyContinue) {
+        throw 'Close TAS II first, then run this again.'
+    }
+    if ($Action -eq 'remove') {
+        foreach ($path in $dest, $link, $entry) {
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Recurse -Force }
+        }
+        Write-Host 'TAS II removed. Its settings and map cache stay in your profile.'
+        return
+    }
+    if ($Action -ne 'install') { throw "Unknown action $Action; use install or remove." }
     if (-not [Environment]::Is64BitOperatingSystem) {
         throw 'TAS II needs 64-bit Windows; Java 25 has no 32-bit builds.'
     }
@@ -17,9 +32,6 @@
     }
     $hash, $name = $line -split '\s+', 2
     $name = $name.Trim()
-    if (Get-Process -Name 'tas-ii' -ErrorAction SilentlyContinue) {
-        throw 'Close TAS II first, then run the installer again.'
-    }
 
     $zip = Join-Path $env:TEMP $name
     Write-Host "Downloading $name"
@@ -29,16 +41,29 @@
         throw 'The download does not match SHA256SUMS; nothing was installed.'
     }
 
-    $dest = Join-Path $env:LOCALAPPDATA 'Programs\TAS II'
     if (Test-Path $dest) { Remove-Item $dest -Recurse -Force }
     Expand-Archive $zip -DestinationPath $dest
     Remove-Item $zip
 
-    $exe = Join-Path $dest 'tas-ii\tas-ii.exe'
-    $shell = New-Object -ComObject WScript.Shell
-    $link = $shell.CreateShortcut((Join-Path ([Environment]::GetFolderPath('Programs')) 'TAS II.lnk'))
-    $link.TargetPath = $exe
-    $link.WorkingDirectory = Split-Path $exe
-    $link.Save()
+    $app = Join-Path $dest 'tas-ii'
+    $exe = Join-Path $app 'tas-ii.exe'
+    $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($link)
+    $shortcut.TargetPath = $exe
+    $shortcut.WorkingDirectory = $app
+    $shortcut.Save()
+
+    # Lists TAS II in Settings, Apps, where Uninstall runs this script's remove action.
+    $version = if ($name -match '^tas-ii-(.+)-windows-x64\.zip$') { $Matches[1] } else { '' }
+    New-Item -Path $entry -Force | Out-Null
+    $values = [ordered]@{
+        DisplayName = 'TAS II'
+        DisplayVersion = $version
+        Publisher = 'Team Assessment Software'
+        DisplayIcon = $exe
+        InstallLocation = $dest
+        UninstallString = "powershell.exe -NoProfile -ExecutionPolicy Bypass -File `"$app\install.ps1`" remove"
+    }
+    foreach ($k in $values.Keys) { New-ItemProperty -Path $entry -Name $k -Value $values[$k] -PropertyType String -Force | Out-Null }
+    foreach ($k in 'NoModify', 'NoRepair') { New-ItemProperty -Path $entry -Name $k -Value 1 -PropertyType DWord -Force | Out-Null }
     Write-Host 'TAS II installed. Start it from the Start menu.'
-}
+} @args
