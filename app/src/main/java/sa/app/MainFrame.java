@@ -108,6 +108,10 @@ public final class MainFrame extends JFrame {
         app.comms.addTrafficListener(status::blink);
         // Shows incoming emergencies in System Messages.
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid));
+        app.projects.onBanner((text, argb) -> {
+            GlobePane.setProjectBanner(text, argb == null ? null : new Color(argb, true));
+            app.workspace.globes().forEach(GlobePane::repaint);
+        });
 
         registerPanes();
         ribbon = new Ribbon(Ribbon.appMenuButton(this::appMenu), null);
@@ -797,12 +801,14 @@ public final class MainFrame extends JFrame {
             item.addActionListener(e -> action.run());
             m.add(item);
         }
-        for (String[] s : new String[][] {{"Package", "inventory_2"}, {"Project Cleaner", "cleaning_services"}}) {
-            JMenuItem item = new JMenuItem(s[0], Icons.get(s[1], 16));
-            item.setEnabled(false);
-            item.setToolTipText(LATER);
-            m.add(item);
-        }
+        JMenuItem pack = new JMenuItem("Package", Icons.get("inventory_2", 16));
+        pack.setToolTipText("Save your items as a TAK data package for ATAK, WinTAK or TAKX");
+        pack.addActionListener(e -> sa.app.dialogs.ProjectDialogs.exportPackage(this, app));
+        m.add(pack);
+        JMenuItem cleaner = new JMenuItem("Project Cleaner", Icons.get("cleaning_services", 16));
+        cleaner.setToolTipText("Archive or delete older projects");
+        cleaner.addActionListener(e -> sa.app.dialogs.ProjectDialogs.cleaner(this, app));
+        m.add(cleaner);
         JMenuItem clear = new JMenuItem("Clear Content", Icons.get("delete", 16));
         clear.addActionListener(e -> clearContent());
         m.add(clear);
@@ -813,12 +819,12 @@ public final class MainFrame extends JFrame {
         shot.add(globeShot);
         m.add(shot);
         m.addSeparator();
-        for (String[] s : new String[][] {{"Project Settings", "settings"}, {"Plugin Preferences", "extension"}}) {
-            JMenuItem item = new JMenuItem(s[0], Icons.get(s[1], 16));
-            item.setEnabled(false);
-            item.setToolTipText(LATER);
-            m.add(item);
-        }
+        JMenuItem projectSettings = new JMenuItem("Project Settings", Icons.get("settings", 16));
+        projectSettings.addActionListener(e -> sa.app.dialogs.ProjectDialogs.settings(this, app));
+        m.add(projectSettings);
+        JMenuItem pluginPrefs = new JMenuItem("Plugin Preferences", Icons.get("extension", 16));
+        pluginPrefs.addActionListener(e -> sa.app.dialogs.ProjectDialogs.pluginPreferences(this, app));
+        m.add(pluginPrefs);
         JMenuItem settings = new JMenuItem("Settings", Icons.get("settings", 16));
         settings.addActionListener(e -> app.docks.setOpen("settings", true));
         m.add(settings);

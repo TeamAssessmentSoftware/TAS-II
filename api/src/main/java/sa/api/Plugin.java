@@ -22,4 +22,9 @@ public interface Plugin {
     /** Called on the Swing event thread when TAS II closes or the plugin is turned off. */
     default void stop() {
     }
+
+    /** The plugin's settings page for Plugin Preferences, or null when it has none, built on the Swing event thread. */
+    default javax.swing.JComponent preferences() {
+        return null;
+    }
 }

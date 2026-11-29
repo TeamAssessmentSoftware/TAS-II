@@ -16,6 +16,8 @@
 - Draw tab: RangeFan places a range fan where you click, with rings every 100 m from 100 to 500 m all the way around. Set its direction, spread, distances, edge and orientation lines and range labels in Properties. Range fans stay on your own map, as in TAKX.
 - Arrows, measure lines and other drawn lines can be clicked anywhere along the line to open their menu, and Delete or Backspace deletes the selected item. Dynamic Measure keeps measuring until you stop it, and its line goes away when it stops, as in TAKX.
 - OpenGL Info shows the OpenGL logo.
+- Item menu: Undo puts an item back the way it was before its last change, Device Log lists the messages kept for it, Configure renames it and edits its remarks, Fine Adjust zooms in close so one click places it exactly, Clear Alarms removes its System Messages, and Deactivate turns its alarms and messages off or back on.
+- Application menu: Package saves your items as a TAK data package for ATAK, WinTAK and TAKX; Project Cleaner archives older projects as zip files or deletes them; Project Settings shows the project's details and sets a banner, such as a classification marking, across the top and bottom of every workspace; Plugin Preferences shows each plugin's settings page.
 - Range & Bearing tab: Drifter moves a marker on a constant heading or along a route at a set speed, with an optional start delay, to estimate where something without GPS is now. Play, pause, reset, edit or delete each one, or move them all ahead by some minutes for planning. A new report from the network puts a drifting marker back where it was reported.
 - Data tab: import GPX, CSV and recorded NMEA logs, and export GPX and CSV.
 - Maps tab: import shapefiles in WGS 84, UTM or Web Mercator.

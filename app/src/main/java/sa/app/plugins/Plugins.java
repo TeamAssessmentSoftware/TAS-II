@@ -153,6 +153,22 @@ public final class Plugins {
         }
     }
 
+    /** Each running plugin's settings page by plugin name, for those that have one. */
+    public Map<String, JComponent> preferences() {
+        Map<String, JComponent> out = new java.util.LinkedHashMap<>();
+        for (Plugin p : running) {
+            try {
+                JComponent page = p.preferences();
+                if (page != null) {
+                    out.put(nameOf(p, p.getClass().getSimpleName()), page);
+                }
+            } catch (RuntimeException | LinkageError e) {
+                LOG.warn("plugin {} preferences failed", p.getClass().getName(), e);
+            }
+        }
+        return out;
+    }
+
     /** Stops every running plugin and closes its jar, and is safe to call twice. */
     public void stopAll() {
         for (Plugin p : running) {

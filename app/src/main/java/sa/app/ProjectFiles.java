@@ -28,6 +28,10 @@ public final class ProjectFiles {
     private final Settings settings;
     private final Timer saveSoon;
     private Path current;
+    private String banner = "";
+    private Integer bannerArgb;
+    private java.util.function.BiConsumer<String, Integer> bannerShown = (t, c) -> {
+    };
     // True while a project is loading, so it is not saved halfway.
     private boolean switching;
     private Consumer<String> nameShown = n -> { };
@@ -78,7 +82,7 @@ public final class ProjectFiles {
     public void saveNow() {
         saveSoon.stop();
         try {
-            Project.save(current, app.store, app.files);
+            Project.save(current, app.store, app.files, banner, bannerArgb);
         } catch (IOException e) {
             LOG.warn("could not save {}", current, e);
             app.notify("Could not save the project " + current + ": " + e.getMessage());
@@ -158,6 +162,7 @@ public final class ProjectFiles {
         switching = true;
         try {
             clearMap();
+            setBanner("", null);
             if (content != null) {
                 apply(content);
             }
@@ -171,6 +176,7 @@ public final class ProjectFiles {
     }
 
     private void apply(Project.Content c) {
+        setBanner(c.banner(), c.bannerArgb());
         boolean was = switching;
         switching = true;
         try {
@@ -190,7 +196,34 @@ public final class ProjectFiles {
         return fc;
     }
 
-    private static Path folder() {
+    /** The folder that holds the projects. */
+    public static Path folder() {
         return Product.dataDir().resolve("projects");
+    }
+
+    /** The open project's file. */
+    public Path current() {
+        return current;
+    }
+
+    public String banner() {
+        return banner;
+    }
+
+    public Integer bannerArgb() {
+        return bannerArgb;
+    }
+
+    /** Sets the banner shown across the top and bottom of every workspace, or clears it when the text is blank. */
+    public void setBanner(String text, Integer argb) {
+        banner = text == null ? "" : text.strip();
+        bannerArgb = banner.isEmpty() ? null : argb;
+        bannerShown.accept(banner, bannerArgb);
+    }
+
+    /** Sets what draws the banner, and draws the current one at once. */
+    public void onBanner(java.util.function.BiConsumer<String, Integer> shown) {
+        bannerShown = shown;
+        shown.accept(banner, bannerArgb);
     }
 }

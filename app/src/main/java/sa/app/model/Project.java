@@ -24,8 +24,9 @@ public final class Project {
     private static final String MAGIC = "TASII-PROJECT 1";
     private static final Logger LOG = LoggerFactory.getLogger(Project.class);
 
-    /** Contents of a project file. */
-    public record Content(List<MapItem> items, Set<String> hidden, List<FileOverlays.Overlay> overlays) {
+    /** Contents of a project file, with its banner text and color, which are empty and null when unset. */
+    public record Content(List<MapItem> items, Set<String> hidden, List<FileOverlays.Overlay> overlays, String banner,
+                          Integer bannerArgb) {
     }
 
     private Project() {
@@ -47,7 +48,16 @@ public final class Project {
     }
 
     public static void save(Path file, MapItemStore store, FileOverlays files) throws IOException {
+        save(file, store, files, "", null);
+    }
+
+    /** Writes the project with the banner shown across the top and bottom of its workspaces. */
+    public static void save(Path file, MapItemStore store, FileOverlays files, String banner, Integer bannerArgb)
+        throws IOException {
         StringBuilder sb = new StringBuilder(MAGIC).append('\n');
+        if (banner != null && !banner.isBlank() && bannerArgb != null) {
+            sb.append("banner ").append(b64(banner)).append(' ').append(bannerArgb).append('\n');
+        }
         for (FileOverlays.Overlay o : files.all()) {
             sb.append("overlay ").append(o.id()).append(' ').append(b64(o.name())).append(' ')
                 .append(b64(String.join("\n", o.uids()))).append('\n');
@@ -79,10 +89,15 @@ public final class Project {
         List<MapItem> items = new ArrayList<>();
         Set<String> hidden = new HashSet<>();
         List<FileOverlays.Overlay> overlays = new ArrayList<>();
+        String banner = "";
+        Integer bannerArgb = null;
         for (int n = 1; n < lines.size(); n++) {
             String[] f = lines.get(n).split(" ");
             try {
-                if (f[0].equals("overlay") && f.length == 4) {
+                if (f[0].equals("banner") && f.length == 3) {
+                    banner = unb64(f[1]);
+                    bannerArgb = Integer.valueOf(f[2]);
+                } else if (f[0].equals("overlay") && f.length == 4) {
                     overlays.add(new FileOverlays.Overlay(f[1], unb64(f[2]), Arrays.asList(unb64(f[3]).split("\n"))));
                 } else if (f[0].equals("item") && f.length == 4) {
                     MapItem.Origin origin = MapItem.Origin.valueOf(f[1]);
@@ -99,7 +114,7 @@ public final class Project {
                 LOG.warn("skipped line {} of {}: {}", n + 1, file, e.getMessage());
             }
         }
-        return new Content(items, hidden, overlays);
+        return new Content(items, hidden, overlays, banner, bannerArgb);
     }
 
     // Checks the creator element or the parent link.

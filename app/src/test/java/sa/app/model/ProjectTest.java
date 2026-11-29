@@ -88,4 +88,21 @@ class ProjectTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> Project.read(file, "me"))
             .isInstanceOf(java.io.IOException.class);
     }
+
+    @Test
+    void theBannerComesBackWithItsColor(@TempDir Path dir) throws Exception {
+        Path file = dir.resolve("banner." + Project.EXTENSION);
+        SwingUtilities.invokeAndWait(() -> {
+            try {
+                Project.save(file, new MapItemStore(), new FileOverlays(), "UNCLASSIFIED // FOUO", 0xFF007A33);
+                Project.Content back = Project.read(file, ME.uid());
+                assertThat(back.banner()).isEqualTo("UNCLASSIFIED // FOUO");
+                assertThat(back.bannerArgb()).isEqualTo(0xFF007A33);
+                Project.save(file, new MapItemStore(), new FileOverlays());
+                assertThat(Project.read(file, ME.uid()).banner()).isEmpty();
+            } catch (java.io.IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+    }
 }

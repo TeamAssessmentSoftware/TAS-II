@@ -62,6 +62,9 @@ public final class GlobePane extends JComponent {
     }
 
     private static final int HOLD_MS = 600;
+    // The open project's banner text and color, shared by every workspace.
+    private static volatile String projectBanner;
+    private static volatile Color projectBannerColor;
     // Width in pixels of the cyan frame around the focused workspace.
     private static final int ACTIVE_BORDER = 2;
     // How far in pixels a click may land from a drawn line and still pick it.
@@ -249,6 +252,31 @@ public final class GlobePane extends JComponent {
         }
     }
 
+    /** Sets the project's banner for every workspace, or clears it with blank text. */
+    public static void setProjectBanner(String text, Color color) {
+        projectBanner = text == null || text.isBlank() || color == null ? null : text.strip();
+        projectBannerColor = color;
+    }
+
+    // Draws the project banner as a strip across the top and bottom, in black or white for contrast.
+    private void drawBanner(Graphics2D g) {
+        String text = projectBanner;
+        Color color = projectBannerColor;
+        if (text == null || color == null) {
+            return;
+        }
+        g.setFont(getFont().deriveFont(Font.BOLD, 12f));
+        FontMetrics fm = g.getFontMetrics();
+        int h = fm.getHeight() + 4;
+        double light = (0.299 * color.getRed() + 0.587 * color.getGreen() + 0.114 * color.getBlue()) / 255;
+        for (int y : new int[] {0, getHeight() - h}) {
+            g.setColor(color);
+            g.fillRect(0, y, getWidth(), h);
+            g.setColor(light > 0.6 ? Color.BLACK : Color.WHITE);
+            g.drawString(text, (getWidth() - fm.stringWidth(text)) / 2, y + 2 + fm.getAscent());
+        }
+    }
+
     /** Whether this exact map click handler is the one waiting for the next click. */
     public boolean isArmed(Consumer<GeoPoint> onPick) {
         return onPick != null && pick == onPick;
@@ -312,6 +340,7 @@ public final class GlobePane extends JComponent {
         if (radial != null) {
             radial.paint(g, this);
         }
+        drawBanner(g);
         if (active) {
             // Filled edges stay crisp where an antialiased stroke would blur across pixels.
             int w = getWidth();
