@@ -102,21 +102,71 @@ class PluginsTest {
 
     @Test
     void findsAndStartsAPlugin(@TempDir Path dir) throws IOException {
-        List<Plugin> found = Plugins.discover(jar(dir, Hello.class.getName() + "\n"));
-        assertThat(found).hasSize(1);
-        Recorder host = new Recorder();
-        found.get(0).start(host);
-        host.button.run();
-        assertThat(host.calls).containsExactly("button Plugins/Hello", "notify hello");
+        Path jar = jar(dir, Hello.class.getName() + "\n");
+        try (Plugins.Found found = Plugins.discover(jar)) {
+            assertThat(found.plugins()).hasSize(1);
+            Recorder host = new Recorder();
+            found.plugins().get(0).start(host);
+            host.button.run();
+            assertThat(host.calls).containsExactly("button Plugins/Hello", "notify hello");
+        }
+        Files.delete(jar);
     }
 
     @Test
     void aJarWithoutPluginsHasNone(@TempDir Path dir) throws IOException {
-        assertThat(Plugins.discover(jar(dir, null))).isEmpty();
+        try (Plugins.Found found = Plugins.discover(jar(dir, null))) {
+            assertThat(found.plugins()).isEmpty();
+        }
     }
 
     @Test
-    void aMissingClassIsReported(@TempDir Path dir) {
-        assertThatThrownBy(() -> Plugins.discover(jar(dir, "no.such.Plugin\n"))).isInstanceOf(IOException.class);
+    void aMissingClassIsReportedAndLeavesTheJarClosed(@TempDir Path dir) throws IOException {
+        Path jar = jar(dir, "no.such.Plugin\n");
+        assertThatThrownBy(() -> Plugins.discover(jar)).isInstanceOf(IOException.class);
+        Files.delete(jar);
+    }
+
+    @Test
+    void aJarWithNothingRunningCanBeRemovedAtOnce(@TempDir Path dir) throws IOException {
+        Path folder = Files.createDirectories(dir.resolve("plugins"));
+        Path jar = jar(folder, null);
+        Plugins plugins = new Plugins(null, new Settings(dir.resolve("settings.properties")), folder);
+        plugins.loadAll(null);
+        assertThat(plugins.entries()).extracting(Plugins.Entry::status).containsExactly("No plugin in this jar");
+        plugins.remove(jar);
+        assertThat(jar).doesNotExist();
+        assertThat(plugins.entries()).isEmpty();
+    }
+
+    @Test
+    void aRemovedRunningPluginIsGoneAfterARestart(@TempDir Path dir) throws IOException {
+        Path folder = Files.createDirectories(dir.resolve("plugins"));
+        Path jar = jar(folder, Hello.class.getName() + "\n");
+        Settings settings = new Settings(dir.resolve("settings.properties"));
+        Plugins first = new Plugins(null, settings, folder);
+        first.loadAll(null);
+        assertThat(first.entries()).extracting(Plugins.Entry::status).containsExactly("Running");
+        first.remove(jar);
+        first.stopAll();
+        Plugins second = new Plugins(null, settings, folder);
+        second.loadAll(null);
+        assertThat(jar).doesNotExist();
+        assertThat(second.entries()).isEmpty();
+        assertThat(settings.get(Plugins.DISABLED, "")).isEmpty();
+        assertThat(settings.get(Plugins.REMOVE, "")).isEmpty();
+    }
+
+    @Test
+    void installingATurnedOffJarTurnsItBackOn(@TempDir Path dir) throws IOException {
+        Path folder = Files.createDirectories(dir.resolve("plugins"));
+        Path source = jar(Files.createDirectories(dir.resolve("download")), Hello.class.getName() + "\n");
+        Settings settings = new Settings(dir.resolve("settings.properties"));
+        settings.set(Plugins.DISABLED, "plugin.jar");
+        Plugins plugins = new Plugins(null, settings, folder);
+        plugins.install(source);
+        assertThat(plugins.entries()).extracting(Plugins.Entry::status).containsExactly("Running");
+        assertThat(settings.get(Plugins.DISABLED, "")).isEmpty();
+        plugins.stopAll();
     }
 }
