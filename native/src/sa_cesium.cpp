@@ -546,6 +546,9 @@ struct sa_tileset {
     int32_t views = 0;
 };
 
+// Tiles a tileset may load at once, more than Cesium's default since terrain comes from our own local server.
+constexpr uint32_t TILE_LOADS = 40;
+
 struct sa_view {
     sa_tileset* ts;
     TilesetViewGroup group;
@@ -827,13 +830,9 @@ SA_API sa_tileset* sa_tileset_create(sa_runtime* rt, int32_t kind, const char* u
         TilesetExternals externals{rt->accessor, rt->resources, rt->asyncSystem, rt->credits, rt->logger};
         TilesetOptions options;
         options.enableOcclusionCulling = false;
-        // Tiles outside the view still load, coarser, so turning or panning finds ground ready; only visible ones draw.
-        options.enableFrustumCulling = false;
-        options.enforceCulledScreenSpaceError = true;
-        options.culledScreenSpaceError = 64.0;
+        // Neighbors of tiles on screen load too, so panning finds the ground past the edges ready.
         options.preloadSiblings = true;
-        // A parent stays on screen until all of its children are ready, so loading never shows holes.
-        options.forbidHoles = true;
+        options.maximumSimultaneousTileLoads = TILE_LOADS;
         options.requestHeaders = parseHeaders(headers);
         options.loadErrorCallback = [rt](const TilesetLoadFailureDetails& d) { rt->loadError("tileset: " + d.message); };
         auto ts = std::make_unique<sa_tileset>();
@@ -1032,7 +1031,7 @@ SA_API int32_t sa_view_update(sa_view* view, const double* c, float dt) {
         view->tiles.clear();
         for (const auto& tile : r.tilesToRenderThisFrame) {
             const auto* content = tile->getContent().getRenderContent();
-            if (!content || !state.isBoundingVolumeVisible(tile->getBoundingVolume())) {
+            if (!content) {
                 continue;
             }
             if (auto* res = static_cast<TileRes*>(content->getRenderResources())) {
