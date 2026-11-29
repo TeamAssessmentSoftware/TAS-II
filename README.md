@@ -1,5 +1,3 @@
-> Copyright (c) 2026 Grange Dev Group, publishing as Team Assessment Software. TAS II is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License, version 3. It comes with no warranty. See [LICENSE](LICENSE) and [LEGAL.md](LEGAL.md).
-
 # TAS II
 
 A desktop TAK client for Windows, Linux and macOS. It works like TAKX, with two map workspaces side by side, and talks to ATAK, iTAK, WinTAK, TAKX and TAK Server.
