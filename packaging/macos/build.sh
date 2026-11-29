@@ -29,8 +29,11 @@ done
 iconutil -c icns "$WORK/tas-ii.iconset" -o "$WORK/tas-ii.icns"
 
 # The runtime holds only the modules the jars use, plus extra charsets for CoT from other systems.
+shopt -s nullglob
+plugins=("$WORK"/input/plugins/*.jar)
+shopt -u nullglob
 modules=$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 "$WORK"/input/*.jar \
-    $(ls "$WORK"/input/plugins/*.jar 2>/dev/null))
+    "${plugins[@]}")
 "$JDK/bin/jlink" --add-modules "$modules,jdk.charsets" --strip-debug --no-man-pages --no-header-files \
     --compress zip-6 --output "$WORK/runtime"
 
