@@ -21,7 +21,6 @@ import sa.app.globe.Symbols;
 import sa.app.panes.PointDropperPane;
 import sa.app.ui.Icons;
 import sa.app.ui.PaneKit;
-import sa.app.ui.Theme;
 import sa.core.coord.CoordParser;
 import sa.core.cot.Affiliation;
 import sa.core.geo.GeoPoint;
@@ -37,8 +36,7 @@ public final class GoToDialog {
         d.setModalityType(java.awt.Dialog.ModalityType.MODELESS);
         JTextField field = new JTextField(30);
         field.putClientProperty("JTextField.placeholderText", "Enter Location Here");
-        JLabel error = new JLabel(" ");
-        error.setForeground(Theme.palette().alert());
+        JLabel parsed = new JLabel(" ");
 
         // Marker picked in the palette, or null for none.
         Affiliation[] marker = {null};
@@ -77,10 +75,13 @@ public final class GoToDialog {
         JPanel body = new JPanel(new BorderLayout(6, 6));
         body.setBorder(BorderFactory.createEmptyBorder(10, 12, 10, 12));
         body.add(new JLabel("Location may be formatted as decimal degrees, DM, DMS, or MGRS."), BorderLayout.NORTH);
-        body.add(field, BorderLayout.CENTER);
+        JPanel entry = new JPanel(new BorderLayout(0, 4));
+        entry.add(field, BorderLayout.NORTH);
+        entry.add(parsed, BorderLayout.SOUTH);
+        body.add(entry, BorderLayout.CENTER);
         JPanel bottom = new JPanel(new BorderLayout());
         bottom.add(palette, BorderLayout.WEST);
-        bottom.add(PaneKit.row(error, ok, cancel), BorderLayout.EAST);
+        bottom.add(PaneKit.row(ok, cancel), BorderLayout.EAST);
         body.add(bottom, BorderLayout.SOUTH);
         d.setContentPane(body);
         d.getRootPane().setDefaultButton(ok);

@@ -50,7 +50,7 @@ public final class CoordParser {
             return null;
         }
         GeoPoint p = parse(input);
-        return String.format(java.util.Locale.ROOT, "%s : Lat %9.5f° Lon %9.5f°", f.label(), p.lat(), p.lon());
+        return String.format(java.util.Locale.ROOT, "%s : Lat %9.5f° Lon %9.5f°", f.label(), p.latitude(), p.longitude());
     }
 
     public static GeoPoint parse(String input) {
