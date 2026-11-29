@@ -104,6 +104,10 @@ public final class Self {
         listeners.add(r);
     }
 
+    public void removeListener(Runnable r) {
+        listeners.remove(r);
+    }
+
     private void fire() {
         listeners.forEach(Runnable::run);
     }

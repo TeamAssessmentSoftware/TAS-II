@@ -9,7 +9,6 @@ import java.util.UUID;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JScrollPane;
 import javax.swing.JTable;
@@ -214,8 +213,5 @@ final class RouteTools {
         d.pack();
         d.setLocationRelativeTo(parent);
         d.setVisible(true);
-        if (JOptionPane.getRootFrame() == null) {
-            d.dispose();
-        }
     }
 }

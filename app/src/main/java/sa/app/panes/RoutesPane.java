@@ -116,8 +116,10 @@ public final class RoutesPane {
                 app.comms.publish(CotBuilders.delete(i.uid(), Instant.now()));
             }
         }));
-        JButton navigate = PaneKit.tool("flag", null, "Navigate along the route", null);
-        JButton edit = PaneKit.tool("edit", null, "Edit the route's points", null);
+        JButton navigate = PaneKit.tool("flag", null, "Navigate along the route", () -> chosen(table, model)
+            .ifPresent(i -> RouteTools.navigate(table, app, i)));
+        JButton edit = PaneKit.tool("edit", null, "Edit the route's points", () -> chosen(table, model)
+            .ifPresent(i -> RouteTools.edit(table, app, i)));
 
         JPanel center = new JPanel(new BorderLayout());
         center.setOpaque(false);
