@@ -67,6 +67,7 @@ engine/     the globe: renderer and Cesium Native bindings
 native/     the C++ shim over Cesium Native
 app/        the Swing application
 packaging/  Linux packages and the install script
+plugins/    Platform plugins
 tools/      test data and interop helpers
 ```
 
