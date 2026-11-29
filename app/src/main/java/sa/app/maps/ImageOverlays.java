@@ -673,7 +673,9 @@ public final class ImageOverlays {
 
                 @Override
                 public void released(List<GeoPoint> handles) {
-                    setCorners(o, handles);
+                    if (!setCorners(o, handles)) {
+                        g.setHandles(o.corners);
+                    }
                 }
             };
             editing[0] = g;
