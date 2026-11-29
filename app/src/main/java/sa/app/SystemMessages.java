@@ -124,17 +124,22 @@ public final class SystemMessages {
         @Override
         public synchronized void write(int b) {
             out.write(b);
-            if (b == '\n') {
-                flushLine();
-            } else if (pending.size() < 64 * 1024) {
-                pending.write(b);
-            }
+            collect(b);
         }
 
         @Override
         public synchronized void write(byte[] b, int off, int len) {
+            out.write(b, off, len);
             for (int i = off; i < off + len; i++) {
-                write(b[i]);
+                collect(b[i]);
+            }
+        }
+
+        private void collect(int b) {
+            if (b == '\n') {
+                flushLine();
+            } else if (pending.size() < 64 * 1024) {
+                pending.write(b);
             }
         }
 
