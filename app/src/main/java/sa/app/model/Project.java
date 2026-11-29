@@ -36,6 +36,10 @@ public final class Project {
         if (i.lastEvent() == null || i.kind() == MapItem.Kind.CONTACT) {
             return false;
         }
+        // Digital pointers are live and are never saved.
+        if (i.cotType().equals(sa.core.cot.CotBuilders.DIGITAL_POINTER) && i.uid().contains(".SPI")) {
+            return false;
+        }
         return switch (i.origin()) {
             case MINE, FILE -> true;
             case MESH, SERVER -> i.lastEvent().detailChild("archive").isPresent();
