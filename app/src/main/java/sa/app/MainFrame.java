@@ -892,9 +892,19 @@ public final class MainFrame extends JFrame {
         m.add(clear);
         m.addSeparator();
         JMenu shot = new JMenu("Screen Shot");
-        JMenuItem globeShot = new JMenuItem("Focused workspace");
-        globeShot.addActionListener(e -> screenShot());
+        JMenuItem appShot = new JMenuItem("Screen Shot Entire Application");
+        appShot.addActionListener(e -> saveShot(paintOf(getRootPane()), "png"));
+        shot.add(appShot);
+        JMenuItem globeShot = new JMenuItem("Screen Shot Globe");
+        globeShot.addActionListener(e -> {
+            if (app.activeGlobe() != null) {
+                saveShot(paintOf(app.activeGlobe()), "png");
+            }
+        });
         shot.add(globeShot);
+        JMenuItem tiffShot = new JMenuItem("Screen Shot as GeoTIFF");
+        tiffShot.addActionListener(e -> geoTiffShot());
+        shot.add(tiffShot);
         m.add(shot);
         m.addSeparator();
         JMenuItem projectSettings = new JMenuItem("Project Settings", Icons.get("settings", 16));
@@ -924,24 +934,57 @@ public final class MainFrame extends JFrame {
         app.projects.saveNow();
     }
 
-    // Saves the focused globe as an image in Pictures.
-    private void screenShot() {
+    // Paints a component into an image.
+    private static BufferedImage paintOf(java.awt.Component c) {
+        BufferedImage img = new BufferedImage(Math.max(1, c.getWidth()), Math.max(1, c.getHeight()),
+            BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = img.createGraphics();
+        c.paint(g);
+        g.dispose();
+        return img;
+    }
+
+    // Saves the focused globe as a north-up GeoTIFF of the area it shows.
+    private void geoTiffShot() {
         GlobePane g = app.activeGlobe();
-        if (g == null) {
+        GlobePane.MapShot shot = g == null ? null : g.mapShot().orElse(null);
+        if (shot == null) {
             return;
         }
-        BufferedImage img = new BufferedImage(g.getWidth(), g.getHeight(), BufferedImage.TYPE_INT_RGB);
-        g.paint(img.getGraphics());
-        String name = Product.NAME.replace(' ', '_') + "_" + DateTimeFormatter.ofPattern("yyyy_MM_dd_HH_mm_ss",
-            Locale.ROOT).withZone(ZoneOffset.UTC).format(Instant.now()) + ".png";
-        Path dir = Path.of(System.getProperty("user.home"), "Pictures");
+        java.util.Optional<sa.app.globe.GeoTiff.Bounds> b = sa.app.globe.GeoTiff.visible(shot.camera());
+        if (b.isEmpty()) {
+            app.notify("Screen shot failed: the globe is not in view");
+            return;
+        }
+        BufferedImage img = sa.app.globe.GeoTiff.resample(shot.image(), shot.camera(), b.get(), g.getWidth(),
+            g.getHeight());
+        Path file = shotFile("tif");
         try {
-            Files.createDirectories(dir);
-            ImageIO.write(img, "png", dir.resolve(name).toFile());
-            app.notify("Screen shot saved to " + dir.resolve(name));
+            Files.createDirectories(file.getParent());
+            sa.app.globe.GeoTiff.write(img, b.get(), file);
+            app.notify("Screen shot saved to " + file);
         } catch (java.io.IOException e) {
             app.notify("Screen shot failed: " + e.getMessage());
         }
+    }
+
+    // Saves an image in Pictures.
+    private void saveShot(BufferedImage img, String ext) {
+        Path file = shotFile(ext);
+        try {
+            Files.createDirectories(file.getParent());
+            ImageIO.write(img, ext, file.toFile());
+            app.notify("Screen shot saved to " + file);
+        } catch (java.io.IOException e) {
+            app.notify("Screen shot failed: " + e.getMessage());
+        }
+    }
+
+    // Time-stamped file in Pictures for a screen shot.
+    private static Path shotFile(String ext) {
+        String name = Product.NAME.replace(' ', '_') + "_" + DateTimeFormatter.ofPattern("yyyy_MM_dd_HH_mm_ss",
+            Locale.ROOT).withZone(ZoneOffset.UTC).format(Instant.now()) + "." + ext;
+        return Path.of(System.getProperty("user.home"), "Pictures").resolve(name);
     }
 
     private void about() {
