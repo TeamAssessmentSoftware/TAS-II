@@ -195,7 +195,11 @@ public final class Main {
         javax.swing.SwingUtilities.invokeLater(() -> {
             try {
                 app.plugins.stopAll();
-                app.pointers.removeAll();
+                try {
+                    app.pointers.removeAll();
+                } catch (RuntimeException e) {
+                    LOG.warn("could not take the digital pointers down", e);
+                }
                 app.projects.saveNow();
             } finally {
                 saved.countDown();
