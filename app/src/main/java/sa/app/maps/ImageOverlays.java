@@ -370,17 +370,18 @@ public final class ImageOverlays {
 
     /** Turns corners about their middle by an angle in degrees, clockwise as seen from above. */
     static List<GeoPoint> turned(List<GeoPoint> corners, double degrees) {
+        double[] lon = lons(corners);
         double cx = 0;
         double cy = 0;
-        for (GeoPoint p : corners) {
-            cx += mx(p.longitude()) / corners.size();
-            cy += my(p.latitude()) / corners.size();
+        for (int i = 0; i < corners.size(); i++) {
+            cx += mx(lon[i]) / corners.size();
+            cy += my(corners.get(i).latitude()) / corners.size();
         }
         double a = Math.toRadians(-degrees);
         List<GeoPoint> out = new ArrayList<>();
-        for (GeoPoint p : corners) {
-            double x = mx(p.longitude()) - cx;
-            double y = my(p.latitude()) - cy;
+        for (int i = 0; i < corners.size(); i++) {
+            double x = mx(lon[i]) - cx;
+            double y = my(corners.get(i).latitude()) - cy;
             double rx = x * Math.cos(a) - y * Math.sin(a) + cx;
             double ry = x * Math.sin(a) + y * Math.cos(a) + cy;
             out.add(GeoPoint.of(latOf(ry), Math.toDegrees(rx / RADIUS)));
@@ -388,10 +389,32 @@ public final class ImageOverlays {
         return out;
     }
 
-    // Draws the tiles for one overlay at its current corners.
+    /** Whether four corners go around a convex shape, so the picture laid on them neither folds nor collapses. */
+    static boolean convex(List<GeoPoint> corners) {
+        if (corners.size() != 4) {
+            return false;
+        }
+        double[] lon = lons(corners);
+        double turn = 0;
+        for (int i = 0; i < 4; i++) {
+            int j = (i + 1) % 4;
+            int k = (i + 2) % 4;
+            double cross = (mx(lon[j]) - mx(lon[i])) * (my(corners.get(k).latitude()) - my(corners.get(j).latitude()))
+                - (my(corners.get(j).latitude()) - my(corners.get(i).latitude())) * (mx(lon[k]) - mx(lon[j]));
+            // Turns sharper than a square meter's worth are treated as a straight line.
+            if (Math.abs(cross) < 1 || turn * cross < 0) {
+                return false;
+            }
+            turn = cross;
+        }
+        return true;
+    }
+
+    // Draws the tiles for one overlay at its current corners, clear where the picture does not reach.
     static TileServer.Source source(Overlay o) {
         List<GeoPoint> c = o.corners;
-        double ox = mx(c.get(0).longitude());
+        double[] lon = lons(c);
+        double ox = mx(lon[0]);
         double oy = my(c.get(0).latitude());
         double[] quad = new double[8];
         double minX = Double.MAX_VALUE;
@@ -399,31 +422,41 @@ public final class ImageOverlays {
         double maxX = -Double.MAX_VALUE;
         double maxY = -Double.MAX_VALUE;
         for (int i = 0; i < 4; i++) {
-            quad[2 * i] = mx(c.get(i).longitude()) - ox;
+            quad[2 * i] = mx(lon[i]) - ox;
             quad[2 * i + 1] = my(c.get(i).latitude()) - oy;
             minX = Math.min(minX, quad[2 * i]);
             maxX = Math.max(maxX, quad[2 * i]);
             minY = Math.min(minY, quad[2 * i + 1]);
             maxY = Math.max(maxY, quad[2 * i + 1]);
         }
-        int w = o.image.getWidth();
-        int h = o.image.getHeight();
+        int w = o.width();
+        int h = o.height();
+        List<Level> levels = o.levels;
         Homography toPicture = Homography.fromQuads(quad, new double[] {0, 0, w, 0, w, h, 0, h});
         double side = Math.signum(toPicture.scale((quad[0] + quad[2] + quad[4] + quad[6]) / 4,
             (quad[1] + quad[3] + quad[5] + quad[7]) / 4));
         double[] box = {minX + ox, minY + oy, maxX + ox, maxY + oy};
-        int[] px = o.pixels;
         return (z, x, y) -> {
             double size = WORLD / (1L << z);
-            double west = -WORLD / 2 + x * size;
             double north = WORLD / 2 - y * size;
-            if (west > box[2] || west + size < box[0] || north < box[1] || north - size > box[3]) {
+            if (north < box[1] || north - size > box[3]) {
+                return null;
+            }
+            // A picture across the date line is drawn on tiles from either side of it.
+            double west = Double.NaN;
+            for (double shift : new double[] {0, WORLD, -WORLD}) {
+                double w0 = -WORLD / 2 + x * size + shift;
+                if (w0 <= box[2] && w0 + size >= box[0]) {
+                    west = w0;
+                    break;
+                }
+            }
+            if (Double.isNaN(west)) {
                 return null;
             }
             BufferedImage out = new BufferedImage(256, 256, BufferedImage.TYPE_INT_ARGB);
             int[] dst = ((DataBufferInt) out.getRaster().getDataBuffer()).getData();
             double step = size / 256;
-            boolean any = false;
             for (int row = 0; row < 256; row++) {
                 double ty = north - (row + 0.5) * step - oy;
                 for (int col = 0; col < 256; col++) {
@@ -432,60 +465,82 @@ public final class ImageOverlays {
                         continue;
                     }
                     double[] uv = toPicture.map(tx, ty);
-                    int argb = sample(px, w, h, uv[0], uv[1]);
-                    if (argb != 0) {
-                        dst[row * 256 + col] = argb;
-                        any = true;
+                    if (uv[0] < 0 || uv[1] < 0 || uv[0] >= w || uv[1] >= h) {
+                        continue;
                     }
+                    // Reads the size whose pixels are closest to the patch of picture one tile pixel covers.
+                    int l = Math.max(0, Math.min(levels.size() - 1,
+                        Math.getExponent(toPicture.stretch(tx, ty) * step * ROOT2)));
+                    dst[row * 256 + col] = sample(levels.get(l), uv[0] / (1 << l), uv[1] / (1 << l));
                 }
             }
-            return any ? out : null;
+            return out;
         };
     }
 
-    // The picture's color at a point between pixel centers, blended from the four nearest, or clear outside it.
-    private static int sample(int[] px, int w, int h, double u, double v) {
-        if (u < 0 || v < 0 || u >= w || v >= h) {
-            return 0;
-        }
+    // The color at a point between pixel centers of one picture size, blended from the four nearest pixels.
+    private static int sample(Level l, double u, double v) {
+        int w = l.width();
+        int h = l.height();
+        int[] px = l.pixels();
         double fx = u - 0.5;
         double fy = v - 0.5;
         int x0 = (int) Math.floor(fx);
         int y0 = (int) Math.floor(fy);
         double ax = fx - x0;
         double ay = fy - y0;
-        int x1 = Math.min(w - 1, x0 + 1);
-        int y1 = Math.min(h - 1, y0 + 1);
-        x0 = Math.max(0, x0);
-        y0 = Math.max(0, y0);
+        int x1 = Math.max(0, Math.min(w - 1, x0 + 1));
+        int y1 = Math.max(0, Math.min(h - 1, y0 + 1));
+        x0 = Math.max(0, Math.min(w - 1, x0));
+        y0 = Math.max(0, Math.min(h - 1, y0));
         int p00 = px[y0 * w + x0];
         int p10 = px[y0 * w + x1];
         int p01 = px[y1 * w + x0];
         int p11 = px[y1 * w + x1];
-        int out = 0;
-        for (int shift = 0; shift <= 24; shift += 8) {
-            double top = ((p00 >>> shift) & 255) * (1 - ax) + ((p10 >>> shift) & 255) * ax;
-            double bottom = ((p01 >>> shift) & 255) * (1 - ax) + ((p11 >>> shift) & 255) * ax;
-            out |= ((int) Math.round(top * (1 - ay) + bottom * ay) & 255) << shift;
+        double alpha = blend(p00, p10, p01, p11, 24, ax, ay);
+        if (alpha < 0.5) {
+            return 0;
+        }
+        int out = (int) Math.round(alpha) << 24;
+        for (int shift = 0; shift <= 16; shift += 8) {
+            out |= (int) Math.min(255, Math.round(blend(p00, p10, p01, p11, shift, ax, ay) * 255 / alpha)) << shift;
         }
         return out;
+    }
+
+    private static double blend(int p00, int p10, int p01, int p11, int shift, double ax, double ay) {
+        double top = ((p00 >>> shift) & 255) * (1 - ax) + ((p10 >>> shift) & 255) * ax;
+        double bottom = ((p01 >>> shift) & 255) * (1 - ax) + ((p11 >>> shift) & 255) * ax;
+        return top * (1 - ay) + bottom * ay;
     }
 
     // The finest zoom worth serving, one level past the picture's own pixel size.
     private static int maxZoom(Overlay o) {
         List<GeoPoint> c = o.corners;
-        double across = Math.hypot(mx(c.get(2).longitude()) - mx(c.get(0).longitude()),
-            my(c.get(2).latitude()) - my(c.get(0).latitude()));
-        double perPixel = across / Math.hypot(o.image.getWidth(), o.image.getHeight());
+        double[] lon = lons(c);
+        double across = Math.hypot(mx(lon[2]) - mx(lon[0]), my(c.get(2).latitude()) - my(c.get(0).latitude()));
+        double perPixel = across / Math.hypot(o.width(), o.height());
         double z = Math.log(WORLD / 256 / Math.max(0.01, perPixel)) / Math.log(2);
         return (int) Math.max(1, Math.min(22, Math.ceil(z) + 1));
     }
 
+    // West, south, east and north of the corners, with east past 180 for a picture across the date line.
     private static double[] box(List<GeoPoint> c) {
-        return new double[] {c.stream().mapToDouble(GeoPoint::longitude).min().orElse(0),
+        double[] lon = lons(c);
+        return new double[] {java.util.Arrays.stream(lon).min().orElse(0),
             c.stream().mapToDouble(GeoPoint::latitude).min().orElse(0),
-            c.stream().mapToDouble(GeoPoint::longitude).max().orElse(0),
+            java.util.Arrays.stream(lon).max().orElse(0),
             c.stream().mapToDouble(GeoPoint::latitude).max().orElse(0)};
+    }
+
+    // Corner longitudes counted on from the first corner's, so a picture across the date line stays in one piece.
+    private static double[] lons(List<GeoPoint> c) {
+        double[] out = new double[c.size()];
+        double first = c.get(0).longitude();
+        for (int i = 0; i < out.length; i++) {
+            out[i] = first + GeoPoint.normalizeLongitude(c.get(i).longitude() - first);
+        }
+        return out;
     }
 
     private static double mx(double lon) {
