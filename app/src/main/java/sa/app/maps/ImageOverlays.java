@@ -85,11 +85,11 @@ public final class ImageOverlays {
         }
 
         public int width() {
-            return image.getWidth();
+            return levels.get(0).width();
         }
 
         public int height() {
-            return image.getHeight();
+            return levels.get(0).height();
         }
 
         @Override
