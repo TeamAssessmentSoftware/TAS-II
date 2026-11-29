@@ -146,11 +146,4 @@ public final class LayoutPanes {
         top.add(PaneKit.row(new JLabel("Search"), search, new JLabel("Shape Filter"), shape));
         return PaneKit.pane(top, new JScrollPane(tree));
     }
-
-    /** MultiSelector pane for selecting many items at once. */
-    public static JComponent multiSelector() {
-        JLabel title = new JLabel("Select items with Home ▸ Select");
-        title.setFont(title.getFont().deriveFont(Font.BOLD));
-        return PaneKit.pane(PaneKit.row(title), PaneKit.table("Name", "Type"));
-    }
 }

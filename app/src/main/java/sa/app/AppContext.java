@@ -45,6 +45,8 @@ public final class AppContext {
     public final sa.app.model.Drawings drawings;
     // Imported KML and KMZ files.
     public final sa.app.model.FileOverlays files = new sa.app.model.FileOverlays();
+    /** Items picked together with the MultiSelector. */
+    public final sa.app.model.MultiSelection multi = new sa.app.model.MultiSelection();
     // Saves and loads the map's items between runs.
     public final ProjectFiles projects;
     // Ground height lookups for the Elev readout.

@@ -231,7 +231,8 @@ public final class MainFrame extends JFrame {
     private void registerPanes() {
         reg("overlays", "Overlays", "layers", Pane.Side.LEFT, true, () -> OverlaysPane.create(app));
         reg("maps", "Maps", "map", Pane.Side.LEFT, true, () -> MapsPane.create(app));
-        reg("multiselector", "MultiSelector Tool", "select", Pane.Side.LEFT, true, LayoutPanes::multiSelector);
+        reg("multiselector", "MultiSelector Tool", "select", Pane.Side.LEFT, true,
+            () -> sa.app.panes.MultiSelectorPane.create(app));
         reg("citysearch", "City Search", "search", Pane.Side.LEFT, false, () -> CitySearchPane.create(app));
         reg("devices", "Devices", "mobile", Pane.Side.LEFT, false, LayoutPanes::devices);
         reg("files", "Files", "description", Pane.Side.LEFT, false, LayoutPanes::files);
@@ -285,7 +286,7 @@ public final class MainFrame extends JFrame {
                 () -> app.docks.toggle("maps"), this::mapsMenu)
             .toggle("elevation", "Elevation Tools", "landscape_2", "Elevation Tools", on -> app.docks.setOpen("elevation", on))
             .split("select", "Select", "select", "Select a group of map features to operate on",
-                () -> app.docks.setOpen("multiselector", true), this::selectMenu)
+                () -> selectArea(Drawings.Kind.RECTANGLE, false), this::selectMenu)
             .separator()
             .toggle("alert", "ALERT", "warning", "Broadcast an emergency alert", on -> app.docks.setOpen("alert", on))
             .separator()
@@ -831,13 +832,39 @@ public final class MainFrame extends JFrame {
 
     private JPopupMenu selectMenu() {
         JPopupMenu m = new JPopupMenu();
-        for (String[] s : new String[][] {{"Rectangle", "rectangle"}, {"Polygon", "pentagon"}, {"Lasso", "gesture"}}) {
-            JMenuItem item = new JMenuItem(s[0], Icons.get(s[1], 16));
-            item.setEnabled(false);
-            item.setToolTipText(LATER);
-            m.add(item);
-        }
+        JMenuItem rect = new JMenuItem("Rectangle", Icons.get("rectangle", 16));
+        rect.addActionListener(e -> selectArea(Drawings.Kind.RECTANGLE, false));
+        m.add(rect);
+        JMenuItem poly = new JMenuItem("Polygon", Icons.get("pentagon", 16));
+        poly.addActionListener(e -> selectArea(Drawings.Kind.POLYGON, false));
+        m.add(poly);
+        JMenuItem lasso = new JMenuItem("Lasso", Icons.get("gesture", 16));
+        lasso.addActionListener(e -> selectArea(Drawings.Kind.POLYLINE, true));
+        m.add(lasso);
         return m;
+    }
+
+    // Opens the MultiSelector and selects every item inside an outline drawn on the focused globe.
+    private void selectArea(Drawings.Kind kind, boolean freehand) {
+        app.docks.setOpen("multiselector", true);
+        String prompt = kind == Drawings.Kind.RECTANGLE ? "Drag a box around the items to select. Esc to cancel."
+            : freehand ? "Drag around the items to select. Release to finish."
+            : "Click around the items to select. Double click or Enter to finish. Esc to cancel.";
+        globe().ifPresent(g -> g.armDraw(kind, freehand, prompt, pts -> {
+            List<GeoPoint> outline = pts;
+            if (kind == Drawings.Kind.RECTANGLE && pts.size() >= 2) {
+                GeoPoint a = pts.get(0);
+                GeoPoint b = pts.get(pts.size() - 1);
+                outline = List.of(a, GeoPoint.of(a.latitude(), b.longitude()), b, GeoPoint.of(b.latitude(), a.longitude()));
+            }
+            if (outline.size() < 3) {
+                return;
+            }
+            List<MapItem> visible = app.store.all().stream().filter(i -> !app.store.isHidden(i.uid())).toList();
+            app.multi.selectInside(outline, visible);
+            int n = app.multi.uids().size();
+            app.notify(n == 0 ? "No items inside" : "Selected " + n + (n == 1 ? " item" : " items"));
+        }));
     }
 
     // Places a range fan sized to the view where the globe is clicked and opens its properties.
