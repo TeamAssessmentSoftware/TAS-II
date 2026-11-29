@@ -18,8 +18,9 @@ import org.junit.jupiter.api.io.TempDir;
 import sa.api.Host;
 import sa.api.MapPoint;
 import sa.api.Plugin;
+import sa.app.Settings;
 
-/** Tests finding plugins in jars through the service loader. */
+/** Tests finding, starting and removing plugins in jars. */
 class PluginsTest {
 
     /** A plugin that adds one button and says hello through the host. */
