@@ -126,9 +126,12 @@ public final class GlobePane extends JComponent {
             addComponentListener(new ComponentAdapter() {
                 @Override
                 public void componentResized(ComponentEvent e) {
+                    view.setPixelScale(pixelScale());
                     view.resize(Math.max(1, getWidth()), Math.max(1, getHeight()));
                 }
             });
+            // A move to a screen with another scale changes how many pixels the globe needs.
+            addPropertyChangeListener("graphicsConfiguration", e -> view.setPixelScale(pixelScale()));
         }
         store.addListener((item, removed) -> repaint());
         drawings.addListener(this::repaint);
@@ -139,6 +142,12 @@ public final class GlobePane extends JComponent {
         addMouseMotionListener(m);
         addMouseWheelListener(m);
         bindKeys();
+    }
+
+    // Device pixels per logical pixel on the screen showing this pane.
+    private double pixelScale() {
+        java.awt.GraphicsConfiguration gc = getGraphicsConfiguration();
+        return gc == null ? 1 : Math.max(1, gc.getDefaultTransform().getScaleX());
     }
 
     /** Sets the ground height source that puts map items on the terrain. */
@@ -238,7 +247,7 @@ public final class GlobePane extends JComponent {
         if (f != null) {
             view.beginPaint(f);
             try {
-                g.drawImage(f.image(), 0, 0, null);
+                g.drawImage(f.image(), 0, 0, getWidth(), getHeight(), null);
             } finally {
                 view.endPaint();
             }

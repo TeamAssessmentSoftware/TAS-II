@@ -17,6 +17,9 @@ public final class GlobeView implements AutoCloseable {
     private final int id;
     private final AtomicReference<CameraState> camera;
     private volatile double ground;
+    private volatile double scale = 1;
+    // Logical camera for the frame being rendered, kept by the render thread until it publishes.
+    private Camera rendering;
     private final List<Consumer<Frame>> listeners = new CopyOnWriteArrayList<>();
     private volatile int width = 640;
     private volatile int height = 480;
@@ -60,6 +63,14 @@ public final class GlobeView implements AutoCloseable {
     public void setCamera(CameraState state) {
         camera.set(state);
         requestFrame();
+    }
+
+    /** Sets how many device pixels make one logical pixel, so scaled screens get a sharp globe. */
+    public void setPixelScale(double s) {
+        if (s > 0 && s != scale) {
+            scale = s;
+            requestFrame();
+        }
     }
 
     public void resize(int w, int h) {
@@ -141,8 +152,14 @@ public final class GlobeView implements AutoCloseable {
         return d;
     }
 
+    // Camera in device pixels for drawing, while published frames carry one in logical pixels.
     Camera frameCamera() {
-        return new Camera(camera.get(), width, height, ground);
+        CameraState s = camera.get();
+        int w = width;
+        int h = height;
+        double g = ground;
+        rendering = new Camera(s, w, h, g);
+        return new Camera(s, Math.max(1, (int) Math.round(w * scale)), Math.max(1, (int) Math.round(h * scale)), g);
     }
 
     int[] backBuffer(int w, int h) {
@@ -163,7 +180,7 @@ public final class GlobeView implements AutoCloseable {
     }
 
     void publish(Camera cam, boolean loading) {
-        Frame f = new Frame(images[next], cam, loading, ++frames);
+        Frame f = new Frame(images[next], rendering != null ? rendering : cam, loading, ++frames);
         next = (next + 1) % images.length;
         lastFrame = f;
         for (Consumer<Frame> l : listeners) {
