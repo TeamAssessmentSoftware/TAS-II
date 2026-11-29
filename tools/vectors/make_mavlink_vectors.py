@@ -14,15 +14,24 @@ def messages(m):
     return [
         ("HEARTBEAT", m.MAVLink_heartbeat_message(type=2, autopilot=3, base_mode=0x81 | 0x10, custom_mode=5,
                                                   system_status=4, mavlink_version=3)),
-        ("SYS_STATUS", m.MAVLink_sys_status_message(1, 2, 3, 250, 15872, 1234, 0, 0, 0, 0, 0, 0, 87)),
-        ("GPS_RAW_INT", m.MAVLink_gps_raw_int_message(1234567890, 3, 388895000, -770353000, 25400, 120, 180, 1550,
-                                                      27000, 14)),
-        ("ATTITUDE", m.MAVLink_attitude_message(5000, 0.1, -0.2, 3.0, 0.0, 0.0, 0.01)),
-        ("GLOBAL_POSITION_INT", m.MAVLink_global_position_int_message(60000, 388895123, -770352987, 120450,
-                                                                      95200, -310, 450, -25, 27315)),
-        ("GLOBAL_POSITION_INT", m.MAVLink_global_position_int_message(61000, -338568000, 1512153000, -5000, 0, 0,
-                                                                      0, 0, 65535)),
-        ("VFR_HUD", m.MAVLink_vfr_hud_message(12.5, 11.75, 120.45, -0.5, 273, 55)),
+        ("SYS_STATUS", m.MAVLink_sys_status_message(onboard_control_sensors_present=1, onboard_control_sensors_enabled=2,
+                                                    onboard_control_sensors_health=3, load=250, voltage_battery=15872,
+                                                    current_battery=1234, battery_remaining=87, drop_rate_comm=0,
+                                                    errors_comm=0, errors_count1=0, errors_count2=0, errors_count3=0,
+                                                    errors_count4=0)),
+        ("GPS_RAW_INT", m.MAVLink_gps_raw_int_message(time_usec=1234567890, fix_type=3, lat=388895000, lon=-770353000,
+                                                      alt=25400, eph=120, epv=180, vel=1550, cog=27000,
+                                                      satellites_visible=14)),
+        ("ATTITUDE", m.MAVLink_attitude_message(time_boot_ms=5000, roll=0.1, pitch=-0.2, yaw=3.0, rollspeed=0.0,
+                                                pitchspeed=0.0, yawspeed=0.01)),
+        ("GLOBAL_POSITION_INT", m.MAVLink_global_position_int_message(time_boot_ms=60000, lat=388895123,
+                                                                      lon=-770352987, alt=120450, relative_alt=95200,
+                                                                      vx=-310, vy=450, vz=-25, hdg=27315)),
+        ("GLOBAL_POSITION_INT", m.MAVLink_global_position_int_message(time_boot_ms=61000, lat=-338568000,
+                                                                      lon=1512153000, alt=-5000, relative_alt=0, vx=0,
+                                                                      vy=0, vz=0, hdg=65535)),
+        ("VFR_HUD", m.MAVLink_vfr_hud_message(airspeed=12.5, groundspeed=11.75, heading=273, throttle=55, alt=120.45,
+                                              climb=-0.5)),
     ]
 
 
@@ -42,7 +51,8 @@ def frames():
                         "hex": data.hex(), "fields": fields(name, msg)})
     # GPS_RAW_INT with the v2 extension that carries the height above the ellipsoid.
     mav = v2.MAVLink(None, srcSystem=7, srcComponent=1)
-    ext = v2.MAVLink_gps_raw_int_message(1234567890, 3, 388895000, -770353000, 25400, 120, 180, 1550, 27000, 14,
+    ext = v2.MAVLink_gps_raw_int_message(time_usec=1234567890, fix_type=3, lat=388895000, lon=-770353000, alt=25400,
+                                         eph=120, epv=180, vel=1550, cog=27000, satellites_visible=14,
                                          alt_ellipsoid=-7400, h_acc=900, v_acc=1500, vel_acc=200, hdg_acc=50000,
                                          yaw=0)
     data = ext.pack(mav)

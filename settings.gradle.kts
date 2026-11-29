@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("api", "core", "net", "engine", "app")
+include("api", "core", "net", "engine", "app", "plugins:uas")

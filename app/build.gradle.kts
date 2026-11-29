@@ -43,6 +43,23 @@ tasks.withType<Test>().configureEach {
     systemProperty("sa.native.dir", nativeDir.asFile.absolutePath)
 }
 
+// Plugins that ship with TAS II, kept off the class path in their own folder.
+val bundledPlugins: Configuration by configurations.creating {
+    isTransitive = false
+}
+dependencies {
+    bundledPlugins(project(":plugins:uas"))
+}
+distributions {
+    main {
+        contents {
+            into("lib/plugins") {
+                from(bundledPlugins)
+            }
+        }
+    }
+}
+
 // Builds all the Linux packages.
 tasks.register<Exec>("packageLinux") {
     dependsOn(tasks.named("installDist"))

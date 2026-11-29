@@ -44,6 +44,7 @@ public final class Project {
         return switch (i.origin()) {
             case MINE, FILE -> true;
             case MESH, SERVER -> i.lastEvent().detailChild("archive").isPresent();
+            case PLUGIN -> false;
         };
     }
 

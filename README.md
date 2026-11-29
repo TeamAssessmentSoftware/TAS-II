@@ -55,6 +55,8 @@ Settings are in `~/.config/tas2` on Linux, `%APPDATA%\Team Assessment Software\T
 
 A plugin is a jar with a class that implements `sa.api.Plugin`, named in `META-INF/services/sa.api.Plugin`. Build it against the `api` module (`./gradlew :api:jar` writes `api/build/libs/api-<version>.jar`). Through `sa.api.Host` it can add ribbon buttons and panes, read and place map points, send CoT and post System Messages. Install it from Plugins, Plugins, or copy it into the `plugins` folder next to the settings (see above) and restart. Plugins run with the same access as TAS II, so install only ones you trust.
 
+TAS II ships with one plugin, UAS. It listens for MAVLink on UDP port 14550 and can also connect over TCP or a USB telemetry radio, then shows each drone on the map with its flight mode, battery, height, speed and GPS, and shares it with the TAK network as a friendly air track. Change its port or turn sharing off in Plugin Preferences, or turn the plugin off in the Plugins pane. To try it without a drone, run `tools/uas/mav_sim.py` (it needs `pip install pymavlink`).
+
 ## Layout
 
 ```

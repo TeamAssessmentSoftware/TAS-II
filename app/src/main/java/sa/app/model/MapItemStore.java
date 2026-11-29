@@ -156,7 +156,8 @@ public final class MapItemStore {
     public void sweep(Instant now) {
         List<String> drop = new ArrayList<>();
         for (MapItem i : items.values()) {
-            boolean received = i.origin() == MapItem.Origin.MESH || i.origin() == MapItem.Origin.SERVER;
+            boolean received = i.origin() == MapItem.Origin.MESH || i.origin() == MapItem.Origin.SERVER
+                || i.origin() == MapItem.Origin.PLUGIN;
             boolean archived = i.lastEvent() != null && i.lastEvent().detailChild("archive").isPresent();
             if (received && !archived && i.stale() != null && now.isAfter(i.stale().plusSeconds(3600))) {
                 drop.add(i.uid());

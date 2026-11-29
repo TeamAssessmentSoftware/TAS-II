@@ -2,9 +2,12 @@
 """Flies a pretend ArduPilot quadcopter in a circle and sends its MAVLink telemetry over UDP, for testing the UAS plugin."""
 import argparse
 import math
+import os
 import time
 
-from pymavlink import mavutil
+# MAVLink 2, which carries the GPS height above the ellipsoid; pymavlink reads this before loading its dialect.
+os.environ.setdefault("MAVLINK20", "1")
+from pymavlink import mavutil  # noqa: E402
 
 
 def main():
@@ -38,7 +41,7 @@ def main():
                                       int(speed * 100), int(heading * 100), 16, alt_ellipsoid=87_200)
         link.mav.global_position_int_send(int(t * 1000), int(lat * 1e7), int(lon * 1e7), 120_000, 100_000,
                                           int(vn * 100), int(ve * 100), 0, int(heading * 100))
-        link.mav.vfr_hud_send(speed, speed, 120.0, 0.0, int(heading), 45)
+        link.mav.vfr_hud_send(airspeed=speed, groundspeed=speed, heading=int(heading), throttle=45, alt=120.0, climb=0.0)
         tick += 1
         time.sleep(0.2)
 

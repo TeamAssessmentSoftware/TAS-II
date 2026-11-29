@@ -26,9 +26,12 @@ if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 New-Item -ItemType Directory -Force "$work\input", $out | Out-Null
 Copy-Item "$jars\*.jar" "$work\input"
 Copy-Item $shim "$work\input"
+# Plugins that ship with TAS II, which the runtime must also serve.
+New-Item -ItemType Directory -Force "$work\input\plugins" | Out-Null
+if (Test-Path "$jars\plugins") { Copy-Item "$jars\plugins\*.jar" "$work\input\plugins" }
 
 # The runtime holds only the modules the jars use, plus extra charsets for CoT from other systems.
-$modules = Invoke-Tool 'jdeps' { & "$jdk\bin\jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 (Get-ChildItem "$work\input\*.jar").FullName }
+$modules = Invoke-Tool 'jdeps' { & "$jdk\bin\jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 (Get-ChildItem "$work\input\*.jar", "$work\input\plugins\*.jar").FullName }
 $modules = ($modules | Select-Object -Last 1).Trim()
 Invoke-Tool 'jlink' { & "$jdk\bin\jlink" --add-modules "$modules,jdk.charsets" --strip-debug --no-man-pages `
     --no-header-files --compress zip-6 --output "$work\runtime" }

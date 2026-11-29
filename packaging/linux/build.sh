@@ -56,7 +56,11 @@ JDK="$WORK/jdk"
 # Runtime with only the modules the jars use, plus extra charsets.
 cp "$JARS"/*.jar "$WORK/input/"
 cp "$SHIM" "$WORK/input/"
-modules=$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 "$WORK"/input/*.jar)
+# Plugins that ship with TAS II, which the runtime must also serve.
+mkdir -p "$WORK/input/plugins"
+cp "$JARS"/plugins/*.jar "$WORK/input/plugins/" 2>/dev/null || true
+modules=$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 "$WORK"/input/*.jar \
+    $(ls "$WORK"/input/plugins/*.jar 2>/dev/null))
 "$JDK/bin/jlink" --add-modules "$modules,jdk.charsets" --strip-debug --no-man-pages --no-header-files \
     --compress zip-6 --output "$WORK/runtime"
 

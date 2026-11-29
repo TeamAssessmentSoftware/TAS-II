@@ -18,6 +18,7 @@
 - OpenGL Info shows the OpenGL logo.
 - Item menu: Undo puts an item back the way it was before its last change, Device Log lists the messages kept for it, Configure renames it and edits its remarks, Fine Adjust zooms in close so one click places it exactly, Clear Alarms removes its System Messages, and Deactivate turns its alarms and messages off or back on.
 - Application menu: Package saves your items as a TAK data package for ATAK, WinTAK and TAKX; Project Cleaner archives older projects as zip files or deletes them; Project Settings shows the project's details and sets a banner, such as a classification marking, across the top and bottom of every workspace; Plugin Preferences shows each plugin's settings page.
+- UAS plugin, shipped with TAS II: shows MAVLink drones (ArduPilot, PX4 and others) from UDP, TCP or a USB telemetry radio as friendly air tracks with their mode, battery, height, speed and GPS, shares them with the TAK network, and goes to them on the map. Turn it off or set it up from Plugins and Plugin Preferences.
 - Range & Bearing tab: Drifter moves a marker on a constant heading or along a route at a set speed, with an optional start delay, to estimate where something without GPS is now. Play, pause, reset, edit or delete each one, or move them all ahead by some minutes for planning. A new report from the network puts a drifting marker back where it was reported.
 - Data tab: import GPX, CSV and recorded NMEA logs, and export GPX and CSV.
 - Maps tab: import shapefiles in WGS 84, UTM or Web Mercator.

@@ -77,7 +77,7 @@ final class Vehicle {
                 }
                 return false;
             }
-            case Mavlink.Attitude a -> {
+            case Mavlink.Attitude _ -> {
                 return false;
             }
             case Mavlink.GlobalPosition p -> {
@@ -176,8 +176,8 @@ final class Vehicle {
             + "<detail><contact callsign=\"" + xml(name) + "\"/>"
             + String.format(Locale.ROOT, "<track course=\"%.1f\" speed=\"%.2f\"/>",
                 Double.isNaN(heading) ? 0 : heading, Double.isNaN(groundSpeed) ? 0 : groundSpeed)
-            + "<link uid=\"" + xml(parentUid) + "\" type=\"a-f-G-U-C\" parent_callsign=\"" + xml(parentCallsign)
-            + "\" relation=\"p-p\"/>"
+            + "<link uid=\"" + xml(parentUid) + "\" type=\"a-f-G-U-C\""
+            + (parentCallsign.isEmpty() ? "" : " parent_callsign=\"" + xml(parentCallsign) + "\"") + " relation=\"p-p\"/>"
             + "<precisionlocation geopointsrc=\"GPS\" altsrc=\"" + (hae.startsWith("9999999") ? "???" : "GPS") + "\"/>"
             + "<remarks>" + xml(remarks.toString()) + "</remarks></detail></event>";
     }

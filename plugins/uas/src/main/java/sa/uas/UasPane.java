@@ -114,6 +114,12 @@ final class UasPane {
         });
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
+        // Columns keep their width and the table scrolls sideways in a narrow pane.
+        table.setAutoResizeMode(JTable.AUTO_RESIZE_OFF);
+        int[] widths = {80, 90, 70, 70, 90, 60, 70, 60, 60, 60};
+        for (int c = 0; c < widths.length; c++) {
+            table.getColumnModel().getColumn(c).setPreferredWidth(widths[c]);
+        }
         plugin.addListener(() -> {
             int selected = table.getSelectedRow();
             ((AbstractTableModel) table.getModel()).fireTableDataChanged();
@@ -151,10 +157,16 @@ final class UasPane {
         bottom.setOpaque(false);
         bottom.add(row(goTo, rename, forget));
         bottom.add(row(share));
-        JLabel hint = new JLabel("<html>Works with MAVLink autopilots such as ArduPilot and PX4, directly or through a"
-            + " ground station that forwards MAVLink. Drones show as friendly air tracks.</html>");
-        hint.setForeground(hint.getForeground().darker());
-        bottom.add(row(hint));
+        javax.swing.JTextArea hint = new javax.swing.JTextArea("Works with MAVLink autopilots such as ArduPilot and PX4,"
+            + " directly or through a ground station that forwards MAVLink. Drones show as friendly air tracks.");
+        hint.setEditable(false);
+        hint.setFocusable(false);
+        hint.setLineWrap(true);
+        hint.setWrapStyleWord(true);
+        hint.setOpaque(false);
+        hint.setForeground(new JLabel().getForeground().darker());
+        hint.setBorder(BorderFactory.createEmptyBorder(2, 4, 2, 4));
+        bottom.add(hint);
 
         page.add(top, BorderLayout.NORTH);
         page.add(new JScrollPane(table), BorderLayout.CENTER);

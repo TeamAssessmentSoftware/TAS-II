@@ -59,6 +59,7 @@ public final class Plugins {
     private final AppContext app;
     private final Settings settings;
     private final Path dir;
+    private final Path bundled;
     private final List<Entry> entries = new CopyOnWriteArrayList<>();
     private final List<Plugin> running = new CopyOnWriteArrayList<>();
     private final Map<Path, URLClassLoader> loaders = new ConcurrentHashMap<>();
@@ -66,13 +67,34 @@ public final class Plugins {
     private Ribbon ribbon;
 
     public Plugins(AppContext app, Path dir) {
-        this(app, app.settings, dir);
+        this(app, app.settings, dir, bundledFolder());
     }
 
     Plugins(AppContext app, Settings settings, Path dir) {
+        this(app, settings, dir, null);
+    }
+
+    Plugins(AppContext app, Settings settings, Path dir, Path bundled) {
         this.app = app;
         this.settings = settings;
         this.dir = dir;
+        this.bundled = bundled;
+    }
+
+    /** The folder of plugins that ship with TAS II, beside its own jars, or null when running from classes. */
+    static Path bundledFolder() {
+        try {
+            Path jar = Path.of(Plugins.class.getProtectionDomain().getCodeSource().getLocation().toURI());
+            Path folder = Files.isRegularFile(jar) ? jar.getParent().resolve("plugins") : null;
+            return folder != null && Files.isDirectory(folder) ? folder : null;
+        } catch (java.net.URISyntaxException | RuntimeException e) {
+            return null;
+        }
+    }
+
+    // Whether a jar is one that ships with TAS II, which can be turned off but not deleted.
+    private boolean isBundled(Path jar) {
+        return bundled != null && jar.getParent() != null && jar.getParent().equals(bundled);
     }
 
     public Path folder() {
@@ -97,11 +119,28 @@ public final class Plugins {
         try (DirectoryStream<Path> found = Files.newDirectoryStream(dir, "*.jar")) {
             found.forEach(jars::add);
         } catch (NoSuchFileException e) {
-            return;
+            // No plugins of the user's own yet.
         } catch (IOException e) {
             LOG.warn("could not list plugins in {}", dir, e);
         }
         jars.sort(null);
+        // Plugins that ship with TAS II come after, unless the user installed a jar of the same name.
+        if (bundled != null) {
+            Set<String> own = new java.util.HashSet<>();
+            jars.forEach(j -> own.add(j.getFileName().toString()));
+            List<Path> shipped = new ArrayList<>();
+            try (DirectoryStream<Path> found = Files.newDirectoryStream(bundled, "*.jar")) {
+                found.forEach(j -> {
+                    if (!own.contains(j.getFileName().toString())) {
+                        shipped.add(j);
+                    }
+                });
+            } catch (IOException e) {
+                LOG.warn("could not list the plugins in {}", bundled, e);
+            }
+            shipped.sort(null);
+            jars.addAll(shipped);
+        }
         for (Path jar : jars) {
             String file = jar.getFileName().toString();
             if (gone.contains(file)) {
@@ -140,6 +179,11 @@ public final class Plugins {
     /** Turns a plugin off and deletes its jar now, or when TAS II next starts if the jar is still open. */
     public void remove(Path jar) {
         String file = jar.getFileName().toString();
+        if (isBundled(jar)) {
+            change(DISABLED, file, true);
+            status(jar, "Ships with TAS II; turned off when TAS II next starts", false);
+            return;
+        }
         change(DISABLED, file, true);
         try {
             Files.deleteIfExists(jar);
@@ -372,6 +416,28 @@ public final class Plugins {
         @Override
         public void sendCot(String xml) {
             app.comms.publish(CotXml.parse(xml));
+        }
+
+        @Override
+        public String selfUid() {
+            return app.self.uid();
+        }
+
+        @Override
+        public void putCot(String xml) {
+            app.store.put(MapItem.from(CotXml.parse(xml), MapItem.Origin.PLUGIN));
+        }
+
+        @Override
+        public void goTo(String uid) {
+            app.store.get(uid).filter(i -> i.position() != null).ifPresent(i -> {
+                var g = app.activeGlobe();
+                if (g != null && g.controller() != null) {
+                    var c = g.controller();
+                    c.flyTo(new sa.engine.CameraState(i.position().latitude(), i.position().longitude(),
+                        Math.min(c.state().height(), 3000), 0, -90, c.state().fovY()), 1000);
+                }
+            });
         }
     }
 }

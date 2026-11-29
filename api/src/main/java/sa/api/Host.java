@@ -35,4 +35,13 @@ public interface Host {
 
     /** Sends a CoT event, written as XML, to the mesh and connected servers. */
     void sendCot(String xml);
+
+    /** Our own uid, the one our position reports carry. */
+    String selfUid();
+
+    /** Adds or updates an item from a CoT event, written as XML, on our own map only; it is live and never saved. */
+    void putCot(String xml);
+
+    /** Centers the active workspace on an item. */
+    void goTo(String uid);
 }

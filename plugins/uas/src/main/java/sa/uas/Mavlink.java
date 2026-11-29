@@ -49,7 +49,7 @@ final class Mavlink {
     record SysStatus(int voltageMv, int currentCa, int remainingPercent) implements Message {
     }
 
-    /** GPS fix type, satellites, position in 1e-7 degrees, height above sea level and above the ellipsoid in mm. */
+    /** GPS fix, satellites, position in 1e-7 degrees, heights above sea level and the ellipsoid in mm, the latter null when not sent. */
     record GpsRaw(int fixType, int satellites, int lat, int lon, int altMm, Integer altEllipsoidMm) implements Message {
     }
 
@@ -71,6 +71,10 @@ final class Mavlink {
         private byte[] buf = new byte[0];
 
         void feed(byte[] data, int length, Consumer<Frame> out) {
+            // A run of bytes with no frame end in sight is noise, not a frame worth waiting for.
+            if (buf.length > 65_536) {
+                buf = new byte[0];
+            }
             byte[] all = Arrays.copyOf(buf, buf.length + length);
             System.arraycopy(data, 0, all, buf.length, length);
             int at = 0;
@@ -131,7 +135,7 @@ final class Mavlink {
                 p.getInt(0) & 0xFFFFFFFFL, p.get(7) & 0xFF);
             case SYS_STATUS -> new SysStatus(p.getShort(14) & 0xFFFF, p.getShort(16), p.get(30));
             case GPS_RAW_INT -> new GpsRaw(p.get(28) & 0xFF, p.get(29) & 0xFF, p.getInt(8), p.getInt(12), p.getInt(16),
-                f.version() == 2 && f.payload().length >= 34 && hasExtension(f) ? p.getInt(30) : null);
+                p.getInt(30) == 0 ? null : p.getInt(30));
             case ATTITUDE -> new Attitude(p.getFloat(4), p.getFloat(8), p.getFloat(12));
             case GLOBAL_POSITION_INT -> new GlobalPosition(p.getInt(4), p.getInt(8), p.getInt(12), p.getInt(16),
                 p.getShort(20), p.getShort(22), p.getShort(24), p.getShort(26) & 0xFFFF);
@@ -139,12 +143,6 @@ final class Mavlink {
                 p.getFloat(8), p.getFloat(12));
             default -> null;
         });
-    }
-
-    // MAVLink 2 senders that fill alt_ellipsoid send its bytes, and a zero height above the ellipsoid is not real.
-    private static boolean hasExtension(Frame f) {
-        ByteBuffer p = ByteBuffer.wrap(f.payload()).order(ByteOrder.LITTLE_ENDIAN);
-        return p.getInt(30) != 0;
     }
 
     /** A MAVLink 2 heartbeat from a ground station, which asks many autopilots to stream their telemetry. */

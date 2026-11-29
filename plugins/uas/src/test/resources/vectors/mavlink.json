@@ -1,0 +1,300 @@
+{
+ "source": "pymavlink common dialect",
+ "frames": [
+  {
+   "version": "v1",
+   "name": "HEARTBEAT",
+   "id": 0,
+   "system": 7,
+   "component": 1,
+   "hex": "fe0900070100050000000203910403f167",
+   "fields": {
+    "type": 2,
+    "autopilot": 3,
+    "base_mode": 145,
+    "custom_mode": 5,
+    "system_status": 4,
+    "mavlink_version": 3
+   }
+  },
+  {
+   "version": "v1",
+   "name": "SYS_STATUS",
+   "id": 1,
+   "system": 7,
+   "component": 1,
+   "hex": "fe1f01070101010000000200000003000000fa00003ed2040000000000000000000000005705b5",
+   "fields": {
+    "onboard_control_sensors_present": 1,
+    "onboard_control_sensors_enabled": 2,
+    "onboard_control_sensors_health": 3,
+    "load": 250,
+    "voltage_battery": 15872,
+    "current_battery": 1234,
+    "battery_remaining": 87,
+    "drop_rate_comm": 0,
+    "errors_comm": 0,
+    "errors_count1": 0,
+    "errors_count2": 0,
+    "errors_count3": 0,
+    "errors_count4": 0
+   }
+  },
+  {
+   "version": "v1",
+   "name": "GPS_RAW_INT",
+   "id": 24,
+   "system": 7,
+   "component": 1,
+   "hex": "fe1e02070118d20296490000000018112e17985815d2386300007800b4000e067869030e7c99",
+   "fields": {
+    "time_usec": 1234567890,
+    "fix_type": 3,
+    "lat": 388895000,
+    "lon": -770353000,
+    "alt": 25400,
+    "eph": 120,
+    "epv": 180,
+    "vel": 1550,
+    "cog": 27000,
+    "satellites_visible": 14
+   }
+  },
+  {
+   "version": "v1",
+   "name": "ATTITUDE",
+   "id": 30,
+   "system": 7,
+   "component": 1,
+   "hex": "fe1c0307011e88130000cdcccc3dcdcc4cbe0000404000000000000000000ad7233c6394",
+   "fields": {
+    "time_boot_ms": 5000,
+    "roll": 0.1,
+    "pitch": -0.2,
+    "yaw": 3.0,
+    "rollspeed": 0.0,
+    "pitchspeed": 0.0,
+    "yawspeed": 0.01
+   }
+  },
+  {
+   "version": "v1",
+   "name": "GLOBAL_POSITION_INT",
+   "id": 33,
+   "system": 7,
+   "component": 1,
+   "hex": "fe1c0407012160ea000093112e17a55815d282d60100e0730100cafec201e7ffb36a9406",
+   "fields": {
+    "time_boot_ms": 60000,
+    "lat": 388895123,
+    "lon": -770352987,
+    "alt": 120450,
+    "relative_alt": 95200,
+    "vx": -310,
+    "vy": 450,
+    "vz": -25,
+    "hdg": 27315
+   }
+  },
+  {
+   "version": "v1",
+   "name": "GLOBAL_POSITION_INT",
+   "id": 33,
+   "system": 7,
+   "component": 1,
+   "hex": "fe1c0507012148ee0000c0dcd1eba89f215a78ecffff00000000000000000000ffffaa02",
+   "fields": {
+    "time_boot_ms": 61000,
+    "lat": -338568000,
+    "lon": 1512153000,
+    "alt": -5000,
+    "relative_alt": 0,
+    "vx": 0,
+    "vy": 0,
+    "vz": 0,
+    "hdg": 65535
+   }
+  },
+  {
+   "version": "v1",
+   "name": "VFR_HUD",
+   "id": 74,
+   "system": 7,
+   "component": 1,
+   "hex": "fe140607014a0000484100003c4166e6f042000000bf11013700aecf",
+   "fields": {
+    "airspeed": 12.5,
+    "groundspeed": 11.75,
+    "heading": 273,
+    "throttle": 55,
+    "alt": 120.45,
+    "climb": -0.5
+   }
+  },
+  {
+   "version": "v2",
+   "name": "HEARTBEAT",
+   "id": 0,
+   "system": 7,
+   "component": 1,
+   "hex": "fd0900000007010000000500000002039104036801",
+   "fields": {
+    "type": 2,
+    "autopilot": 3,
+    "base_mode": 145,
+    "custom_mode": 5,
+    "system_status": 4,
+    "mavlink_version": 3
+   }
+  },
+  {
+   "version": "v2",
+   "name": "SYS_STATUS",
+   "id": 1,
+   "system": 7,
+   "component": 1,
+   "hex": "fd1f0000010701010000010000000200000003000000fa00003ed2040000000000000000000000005735b5",
+   "fields": {
+    "onboard_control_sensors_present": 1,
+    "onboard_control_sensors_enabled": 2,
+    "onboard_control_sensors_health": 3,
+    "load": 250,
+    "voltage_battery": 15872,
+    "current_battery": 1234,
+    "battery_remaining": 87,
+    "drop_rate_comm": 0,
+    "errors_comm": 0,
+    "errors_count1": 0,
+    "errors_count2": 0,
+    "errors_count3": 0,
+    "errors_count4": 0,
+    "onboard_control_sensors_present_extended": 0,
+    "onboard_control_sensors_enabled_extended": 0,
+    "onboard_control_sensors_health_extended": 0
+   }
+  },
+  {
+   "version": "v2",
+   "name": "GPS_RAW_INT",
+   "id": 24,
+   "system": 7,
+   "component": 1,
+   "hex": "fd1e0000020701180000d20296490000000018112e17985815d2386300007800b4000e067869030e36ba",
+   "fields": {
+    "time_usec": 1234567890,
+    "fix_type": 3,
+    "lat": 388895000,
+    "lon": -770353000,
+    "alt": 25400,
+    "eph": 120,
+    "epv": 180,
+    "vel": 1550,
+    "cog": 27000,
+    "satellites_visible": 14,
+    "alt_ellipsoid": 0,
+    "h_acc": 0,
+    "v_acc": 0,
+    "vel_acc": 0,
+    "hdg_acc": 0,
+    "yaw": 0
+   }
+  },
+  {
+   "version": "v2",
+   "name": "ATTITUDE",
+   "id": 30,
+   "system": 7,
+   "component": 1,
+   "hex": "fd1c00000307011e000088130000cdcccc3dcdcc4cbe0000404000000000000000000ad7233c8f09",
+   "fields": {
+    "time_boot_ms": 5000,
+    "roll": 0.1,
+    "pitch": -0.2,
+    "yaw": 3.0,
+    "rollspeed": 0.0,
+    "pitchspeed": 0.0,
+    "yawspeed": 0.01
+   }
+  },
+  {
+   "version": "v2",
+   "name": "GLOBAL_POSITION_INT",
+   "id": 33,
+   "system": 7,
+   "component": 1,
+   "hex": "fd1c000004070121000060ea000093112e17a55815d282d60100e0730100cafec201e7ffb36a6c80",
+   "fields": {
+    "time_boot_ms": 60000,
+    "lat": 388895123,
+    "lon": -770352987,
+    "alt": 120450,
+    "relative_alt": 95200,
+    "vx": -310,
+    "vy": 450,
+    "vz": -25,
+    "hdg": 27315
+   }
+  },
+  {
+   "version": "v2",
+   "name": "GLOBAL_POSITION_INT",
+   "id": 33,
+   "system": 7,
+   "component": 1,
+   "hex": "fd1c000005070121000048ee0000c0dcd1eba89f215a78ecffff00000000000000000000ffff08c9",
+   "fields": {
+    "time_boot_ms": 61000,
+    "lat": -338568000,
+    "lon": 1512153000,
+    "alt": -5000,
+    "relative_alt": 0,
+    "vx": 0,
+    "vy": 0,
+    "vz": 0,
+    "hdg": 65535
+   }
+  },
+  {
+   "version": "v2",
+   "name": "VFR_HUD",
+   "id": 74,
+   "system": 7,
+   "component": 1,
+   "hex": "fd1300000607014a00000000484100003c4166e6f042000000bf11013778b2",
+   "fields": {
+    "airspeed": 12.5,
+    "groundspeed": 11.75,
+    "heading": 273,
+    "throttle": 55,
+    "alt": 120.45,
+    "climb": -0.5
+   }
+  },
+  {
+   "version": "v2",
+   "name": "GPS_RAW_INT",
+   "id": 24,
+   "system": 7,
+   "component": 1,
+   "hex": "fd300000000701180000d20296490000000018112e17985815d2386300007800b4000e067869030e18e3ffff84030000dc050000c800000050c3a7a5",
+   "fields": {
+    "time_usec": 1234567890,
+    "fix_type": 3,
+    "lat": 388895000,
+    "lon": -770353000,
+    "alt": 25400,
+    "eph": 120,
+    "epv": 180,
+    "vel": 1550,
+    "cog": 27000,
+    "satellites_visible": 14,
+    "alt_ellipsoid": -7400,
+    "h_acc": 900,
+    "v_acc": 1500,
+    "vel_acc": 200,
+    "hdg_acc": 50000,
+    "yaw": 0
+   }
+  }
+ ]
+}

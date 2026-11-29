@@ -25,8 +25,8 @@ public record MapItem(
 
     public enum Kind { CONTACT, MARKER, SPOT }
 
-    /** Where an item came from. */
-    public enum Origin { MINE, MESH, SERVER, FILE }
+    /** Where an item came from; PLUGIN items are live data a plugin puts on our map. */
+    public enum Origin { MINE, MESH, SERVER, FILE, PLUGIN }
 
     /** The item's shape, empty for points. */
     public Optional<TakGraphics.Shape> shape() {

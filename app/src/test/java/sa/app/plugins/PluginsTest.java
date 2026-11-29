@@ -87,6 +87,19 @@ class PluginsTest {
         @Override
         public void sendCot(String xml) {
         }
+
+        @Override
+        public String selfUid() {
+            return "test";
+        }
+
+        @Override
+        public void putCot(String xml) {
+        }
+
+        @Override
+        public void goTo(String uid) {
+        }
     }
 
     private static Path jar(Path dir, String services) throws IOException {
@@ -169,5 +182,39 @@ class PluginsTest {
         assertThat(plugins.entries()).extracting(Plugins.Entry::status).containsExactly("Running");
         assertThat(settings.get(Plugins.DISABLED, "")).isEmpty();
         plugins.stopAll();
+    }
+
+    @Test
+    void aBundledPluginRunsUnlessTheUsersOwnCopyReplacesIt(@TempDir Path dir) throws IOException {
+        Path own = Files.createDirectories(dir.resolve("plugins"));
+        Path shipped = Files.createDirectories(dir.resolve("app/plugins"));
+        Path bundledJar = jar(shipped, Hello.class.getName() + "\n");
+        Settings settings = new Settings(dir.resolve("settings.properties"));
+        Plugins plugins = new Plugins(null, settings, own, shipped);
+        plugins.loadAll(null);
+        assertThat(plugins.entries()).extracting(Plugins.Entry::jar).containsExactly(bundledJar);
+        plugins.stopAll();
+
+        Path ownJar = jar(own, null);
+        Plugins again = new Plugins(null, settings, own, shipped);
+        again.loadAll(null);
+        assertThat(again.entries()).extracting(Plugins.Entry::jar).containsExactly(ownJar);
+        again.stopAll();
+    }
+
+    @Test
+    void removingABundledPluginTurnsItOffInsteadOfDeletingIt(@TempDir Path dir) throws IOException {
+        Path own = Files.createDirectories(dir.resolve("plugins"));
+        Path shipped = Files.createDirectories(dir.resolve("app/plugins"));
+        Path bundledJar = jar(shipped, Hello.class.getName() + "\n");
+        Settings settings = new Settings(dir.resolve("settings.properties"));
+        Plugins plugins = new Plugins(null, settings, own, shipped);
+        plugins.loadAll(null);
+        plugins.remove(bundledJar);
+        plugins.stopAll();
+        assertThat(bundledJar).exists();
+        Plugins again = new Plugins(null, settings, own, shipped);
+        again.loadAll(null);
+        assertThat(again.entries()).extracting(Plugins.Entry::status).containsExactly("Turned off");
     }
 }
