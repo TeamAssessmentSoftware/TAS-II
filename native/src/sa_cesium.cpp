@@ -673,7 +673,7 @@ public:
 private:
     // Size and FNV-1a hash of Esri's 256 pixel "Map data not yet available" tile.
     static constexpr size_t ESRI_PLACEHOLDER_SIZE = 2521;
-    static constexpr uint64_t ESRI_PLACEHOLDER_HASH = 0x0ULL;
+    static constexpr uint64_t ESRI_PLACEHOLDER_HASH = 0x484ab5da02f7864fULL;
 
     static uint64_t fnv1a(std::span<const std::byte> data) {
         uint64_t h = 0xcbf29ce484222325ULL;
@@ -833,6 +833,7 @@ SA_API sa_runtime* sa_runtime_create(const char* cachePath, const char* userAgen
         std::shared_ptr<IAssetAccessor> accessor = std::make_shared<CesiumCurl::CurlAssetAccessor>(curlOptions);
         accessor = std::make_shared<CountingAccessor>(accessor, rt->stats, true);
         accessor = std::make_shared<GunzipAssetAccessor>(accessor);
+        accessor = std::make_shared<MissingTileAccessor>(accessor);
         if (cachePath && *cachePath) {
             std::shared_ptr<IAssetAccessor> direct = accessor;
             accessor = std::make_shared<FreshTilesAccessor>(accessor);
