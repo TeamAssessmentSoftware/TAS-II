@@ -20,7 +20,8 @@ public final class Rhumb {
             return null;
         }
         double phi2 = fromRectifying(mu2);
-        double dmu = mu2 - mu1;
+        // Both differences come from the same two latitudes, so small series errors cancel in their ratio.
+        double dmu = rectifying(phi2) - mu1;
         // Change in isometric latitude per unit of rectifying latitude along the line.
         double q;
         if (Math.abs(dmu) > 1e-9) {
