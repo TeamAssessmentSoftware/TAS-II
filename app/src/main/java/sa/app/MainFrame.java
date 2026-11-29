@@ -71,6 +71,8 @@ public final class MainFrame extends JFrame {
     private boolean fullscreen;
     private static final String KML_IMPORT = "Import a KML or KMZ file as an overlay; you can also drop one on a globe";
     private static final String KML_EXPORT = "Save everything shown on the map as a KML or KMZ file";
+    private static final String DP_TIP = "Pointer everyone on the network sees: click the globe to move it, click again"
+        + " to lock it, right click to remove it";
     private static final Color SHAPE_COLOR = new Color(0xFFE35E);
     private static final Color MEASURE_COLOR = new Color(0x2F7DFF);
 
