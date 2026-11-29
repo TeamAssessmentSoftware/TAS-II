@@ -71,13 +71,6 @@ public final class LayoutPanes {
         return PaneKit.pane(controls, body);
     }
 
-    /** Sensor Feeds pane for video and sensor streams. */
-    public static JComponent sensorFeeds() {
-        return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Add a feed", null),
-            PaneKit.tool("open_in_new", null, "Export feeds", null), PaneKit.tool("upload_file", null, "Import feeds", null)),
-            PaneKit.table("Name", "State"));
-    }
-
     /** Data Sync pane for TAK Server missions. */
     public static JComponent dataSync() {
         JTextField search = new JTextField(8);

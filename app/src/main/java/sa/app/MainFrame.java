@@ -236,7 +236,7 @@ public final class MainFrame extends JFrame {
         reg("citysearch", "City Search", "search", Pane.Side.LEFT, false, () -> CitySearchPane.create(app));
         reg("devices", "Devices", "mobile", Pane.Side.LEFT, false, () -> sa.app.panes.DevicesPane.create(app));
         reg("files", "Files", "description", Pane.Side.LEFT, false, () -> sa.app.panes.FilesPane.files(app));
-        reg("sensorfeeds", "Sensor Feeds", "sensors", Pane.Side.LEFT, false, LayoutPanes::sensorFeeds);
+        reg("sensorfeeds", "Sensor Feeds", "sensors", Pane.Side.LEFT, false, () -> sa.app.panes.SensorFeedsPane.create(app));
         reg("media", "Media", "perm_media", Pane.Side.LEFT, false, () -> sa.app.panes.FilesPane.media(app));
         reg("settings", "Settings", "settings", Pane.Side.LEFT, false, () -> SettingsPane.create(app));
         reg("plugins", "Plugins", "extension", Pane.Side.LEFT, false, () -> sa.app.plugins.PluginsPane.create(app));
