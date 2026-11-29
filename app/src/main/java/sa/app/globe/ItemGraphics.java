@@ -467,11 +467,9 @@ public final class ItemGraphics {
         g.drawString(text, x, (int) baseline);
     }
 
-    /** Range in meters or kilometers and true bearing with one decimal, as TAKX writes them on lines. */
+    /** Range and true bearing with one decimal, as written along lines. */
     static String rangeBearing(double meters, double bearing) {
-        String range = meters < 1000 ? String.format(Locale.ROOT, "%.0f m", meters)
-            : String.format(Locale.ROOT, "%.1f km", meters / 1000);
-        return range + "  " + String.format(Locale.ROOT, "%.1f°T", (bearing % 360 + 360) % 360);
+        return sa.core.geo.Units.distance(meters) + "  " + sa.core.geo.Units.bearing(bearing, true);
     }
 
     // Outlined text laid along a line between two screen points and kept upright.

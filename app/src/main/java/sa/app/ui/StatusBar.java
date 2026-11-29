@@ -145,11 +145,7 @@ public final class StatusBar extends JPanel {
     }
 
     static String distance(double m) {
-        double miles = m / 1609.344;
-        if (miles < 0.1) {
-            return String.format(Locale.ROOT, "%.0f ft", m * 3.28084);
-        }
-        return String.format(Locale.ROOT, miles < 10 ? "%.2f mi" : "%.1f mi", miles);
+        return sa.core.geo.Units.distance(m);
     }
 
     // Gray light that flashes green.

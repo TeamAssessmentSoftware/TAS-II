@@ -45,6 +45,8 @@ public final class Settings {
     public static final String REPORT_ON = "sa.report";
     public static final String REPORT_SECONDS = "sa.reportSeconds";
     public static final String REPORT_DYNAMIC = "sa.reportDynamic";
+    public static final String RANGE_UNITS = "ui.rangeUnits";
+    public static final String BEARING_UNITS = "ui.bearingUnits";
     public static final String TRACK_COLOR = "tracks.color";
     public static final String TRACK_WIDTH = "tracks.width";
     public static final String TRACK_STEP = "tracks.minStep";

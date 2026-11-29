@@ -53,10 +53,7 @@ public final class Shapes {
 
     /** Formats a distance for display. */
     public static String distance(double m) {
-        if (m < 1000) {
-            return String.format(Locale.ROOT, "%.0f m", m);
-        }
-        return String.format(Locale.ROOT, m < 100_000 ? "%.2f km" : "%.0f km", m / 1000);
+        return sa.core.geo.Units.distance(m);
     }
 
     private static double dist(GeoPoint a, GeoPoint b) {

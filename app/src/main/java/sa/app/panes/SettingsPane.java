@@ -248,8 +248,34 @@ public final class SettingsPane {
             (int) Math.max(1, s.getLong(Settings.NOTIFY_MILLIS, 4000) / 1000), 1, 60, 1));
         seconds.addChangeListener(e -> s.set(Settings.NOTIFY_MILLIS, Long.toString(((Number) seconds.getValue())
             .longValue() * 1000)));
-        return form(new String[] {"Coordinate display", "Map detail", "", "", "", "", "Popup seconds"}, format, detail,
-            note, center, labels, popups, seconds);
+        JComboBox<String> range = new JComboBox<>(new String[] {"Metric (m, km)", "Imperial (ft, mi)", "Nautical (nm)"});
+        range.setSelectedIndex(sa.core.geo.Units.range().ordinal());
+        JComboBox<String> bearing = new JComboBox<>(new String[] {"Degrees", "Mils"});
+        bearing.setSelectedIndex(sa.core.geo.Units.bearing().ordinal());
+        Runnable units = () -> {
+            s.set(Settings.RANGE_UNITS, sa.core.geo.Units.Range.values()[range.getSelectedIndex()].name());
+            s.set(Settings.BEARING_UNITS, sa.core.geo.Units.Bearing.values()[bearing.getSelectedIndex()].name());
+            applyUnits(app);
+        };
+        range.addActionListener(e -> units.run());
+        bearing.addActionListener(e -> units.run());
+        return form(new String[] {"Coordinate display", "Map detail", "", "Range units", "Bearing units", "", "", "",
+            "Popup seconds"}, format, detail, note, range, bearing, center, labels, popups, seconds);
+    }
+
+    /** Applies the saved range and bearing units. */
+    public static void applyUnits(AppContext app) {
+        sa.core.geo.Units.Range r;
+        sa.core.geo.Units.Bearing b;
+        try {
+            r = sa.core.geo.Units.Range.valueOf(app.settings.get(Settings.RANGE_UNITS, "METRIC"));
+            b = sa.core.geo.Units.Bearing.valueOf(app.settings.get(Settings.BEARING_UNITS, "DEGREES"));
+        } catch (IllegalArgumentException e) {
+            r = sa.core.geo.Units.Range.METRIC;
+            b = sa.core.geo.Units.Bearing.DEGREES;
+        }
+        sa.core.geo.Units.set(r, b);
+        app.workspace.globes().forEach(java.awt.Component::repaint);
     }
 
     private static JComponent networkPreferences(AppContext app) {

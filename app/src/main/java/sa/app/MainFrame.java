@@ -119,6 +119,7 @@ public final class MainFrame extends JFrame {
         GlobePane.setCenterOnClick(app.settings.getBool(Settings.RADIAL_CENTER, true));
         sa.app.panes.SettingsPane.applyReporting(app);
         sa.app.panes.SettingsPane.applyTracks(app);
+        sa.app.panes.SettingsPane.applyUnits(app);
         app.comms.addTrafficListener(status::blink);
         // Shows incoming emergencies as red notifications.
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid, AppContext.NoteType.ERROR));
