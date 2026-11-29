@@ -48,7 +48,8 @@ public final class TakGraphics {
         }
 
         public boolean closed() {
-            return kind != ShapeKind.POLYLINE && kind != ShapeKind.FREEHAND && kind != ShapeKind.RANGE_BEARING_LINE;
+            return kind != ShapeKind.POLYLINE && kind != ShapeKind.FREEHAND && kind != ShapeKind.RANGE_BEARING_LINE
+                && kind != ShapeKind.RANGE_FAN;
         }
     }
 
