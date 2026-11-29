@@ -4,6 +4,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":api"))
     implementation(project(":core"))
     implementation(project(":net"))
     implementation(project(":engine"))

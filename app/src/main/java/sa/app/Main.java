@@ -147,6 +147,7 @@ public final class Main {
             sa.app.ui.WindowPlacement.apply(frame, settings);
         }
         frame.setVisible(true);
+        javax.swing.SwingUtilities.invokeLater(() -> app.plugins.loadAll(frame.ribbon()));
         if (!shot) {
             sa.app.comms.FirewallSetup.onStart(settings, app::notify);
         }
@@ -193,6 +194,7 @@ public final class Main {
         java.util.concurrent.CountDownLatch saved = new java.util.concurrent.CountDownLatch(1);
         javax.swing.SwingUtilities.invokeLater(() -> {
             try {
+                app.plugins.stopAll();
                 app.projects.saveNow();
             } finally {
                 saved.countDown();

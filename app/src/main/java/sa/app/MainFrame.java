@@ -200,6 +200,7 @@ public final class MainFrame extends JFrame {
         reg("sensorfeeds", "Sensor Feeds", "sensors", Pane.Side.LEFT, false, LayoutPanes::sensorFeeds);
         reg("media", "Media", "perm_media", Pane.Side.LEFT, false, LayoutPanes::media);
         reg("settings", "Settings", "settings", Pane.Side.LEFT, false, () -> SettingsPane.create(app));
+        reg("plugins", "Plugins", "extension", Pane.Side.LEFT, false, () -> sa.app.plugins.PluginsPane.create(app));
         reg("takserver", "TAK Server", "dns", Pane.Side.RIGHT, false, () -> ConnectionsPane.create(app));
         reg("contacts", "Contacts", "groups", Pane.Side.RIGHT, false, () -> ContactsPane.create(app));
         reg("elevation", "Elevation Tools", "landscape_2", Pane.Side.RIGHT, false, LayoutPanes::elevationTools);
@@ -345,7 +346,7 @@ public final class MainFrame extends JFrame {
                 () -> app.store.selected().ifPresent(i -> globe().ifPresent(g -> following.put(g, i.uid()))));
 
         ribbon.tab("Plugins")
-            .button("plugins", "Plugins", "extension", LATER, () -> { });
+            .button("plugins", "Plugins", "extension", "Install and manage plugins", () -> app.docks.toggle("plugins"));
 
         ribbon.tab("Range & Bearing")
             .button("dynmeasure", "Dynamic Measure", "straighten", "Measure as you move: click the start, then the end",
@@ -376,9 +377,8 @@ public final class MainFrame extends JFrame {
 
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
-            "shp", "mapset", "terrain", "addfav", "managefav", "rangefan", "plugins", "drifter", "help",
-            "report", "dp1", "dp2", "dp3", "importCSV", "importGPX", "importNMEA", "importRML",
-            "exportCSV", "exportGPX", "exportNMEA", "exportRML")) {
+            "shp", "mapset", "terrain", "addfav", "managefav", "rangefan", "drifter", "help",
+            "report", "dp1", "dp2", "dp3", "importRML", "exportNMEA", "exportRML")) {
             ribbon.setEnabled(id, false);
         }
         app.docks.addListener((id, open) -> {

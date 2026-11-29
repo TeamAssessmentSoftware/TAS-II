@@ -23,6 +23,7 @@ public final class AppContext {
     public final Settings settings;
     public final Self self;
     public final sa.app.gps.GpsService gps;
+    public final sa.app.plugins.Plugins plugins;
     public final MapItemStore store;
     public final Comms comms;
     public final GlobeEngine engine;
@@ -55,6 +56,7 @@ public final class AppContext {
         this.docks = docks;
         this.drawings = drawings;
         this.projects = new ProjectFiles(this, settings);
+        this.plugins = new sa.app.plugins.Plugins(this, Product.dataDir().resolve("plugins"));
     }
 
     private static sa.app.maps.TerrainServer startTerrain(sa.app.maps.Elevation e) {

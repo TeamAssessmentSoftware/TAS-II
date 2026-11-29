@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     }
 }
 
-include("core", "net", "engine", "app")
+include("api", "core", "net", "engine", "app")

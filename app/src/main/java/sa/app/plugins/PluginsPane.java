@@ -29,11 +29,12 @@ public final class PluginsPane {
 
     public static JComponent create(AppContext app) {
         Plugins plugins = app.plugins;
-        List<Plugins.Entry>[] rows = new List[] {plugins.entries()};
+        java.util.concurrent.atomic.AtomicReference<List<Plugins.Entry>> rows =
+            new java.util.concurrent.atomic.AtomicReference<>(plugins.entries());
         AbstractTableModel model = new AbstractTableModel() {
             @Override
             public int getRowCount() {
-                return rows[0].size();
+                return rows.get().size();
             }
 
             @Override
@@ -48,7 +49,7 @@ public final class PluginsPane {
 
             @Override
             public Object getValueAt(int r, int c) {
-                Plugins.Entry e = rows[0].get(r);
+                Plugins.Entry e = rows.get().get(r);
                 return switch (c) {
                     case 0 -> e.name();
                     case 1 -> e.version();
@@ -60,10 +61,10 @@ public final class PluginsPane {
             @Override
             public String getToolTipText(java.awt.event.MouseEvent ev) {
                 int r = rowAtPoint(ev.getPoint());
-                if (r < 0 || r >= rows[0].size()) {
+                if (r < 0 || r >= rows.get().size()) {
                     return null;
                 }
-                Plugins.Entry e = rows[0].get(r);
+                Plugins.Entry e = rows.get().get(r);
                 return e.description().isBlank() ? e.jar().getFileName().toString()
                     : e.description() + " (" + e.jar().getFileName() + ")";
             }
@@ -71,7 +72,7 @@ public final class PluginsPane {
         table.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
         table.setFillsViewportHeight(true);
         plugins.addListener(() -> SwingUtilities.invokeLater(() -> {
-            rows[0] = plugins.entries();
+            rows.set(plugins.entries());
             model.fireTableDataChanged();
         }));
 
@@ -91,11 +92,11 @@ public final class PluginsPane {
             }
         });
         JButton toggle = new JButton("Turn Off");
-        toggle.addActionListener(e -> selected(table, rows[0]).ifPresent(p -> plugins.setEnabled(p.jar(), !p.enabled())));
+        toggle.addActionListener(e -> selected(table, rows.get()).ifPresent(p -> plugins.setEnabled(p.jar(), !p.enabled())));
         table.getSelectionModel().addListSelectionListener(e ->
-            toggle.setText(selected(table, rows[0]).map(p -> p.enabled() ? "Turn Off" : "Turn On").orElse("Turn Off")));
+            toggle.setText(selected(table, rows.get()).map(p -> p.enabled() ? "Turn Off" : "Turn On").orElse("Turn Off")));
         JButton remove = new JButton("Remove");
-        remove.addActionListener(e -> selected(table, rows[0]).ifPresent(p -> {
+        remove.addActionListener(e -> selected(table, rows.get()).ifPresent(p -> {
             if (JOptionPane.showConfirmDialog(table, "Remove " + p.name() + "?", "Plugins",
                 JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
                 try {

@@ -56,4 +56,11 @@ class ArchitectureTest {
             .should().callMethod(sa.engine.GlobeView.class, "setCamera", sa.engine.CameraState.class)
             .check(classes);
     }
+
+    @Test
+    void pluginApiStandsAlone() {
+        noClasses().that().resideInAPackage("sa.api..")
+            .should().dependOnClassesThat().resideInAnyPackage("sa.core..", "sa.net..", "sa.engine..", "sa.app..")
+            .check(classes);
+    }
 }
