@@ -30,6 +30,9 @@ final class ItemGraphics {
     // Longer segments are split to follow the earth's curve.
     private static final double SEGMENT_METERS = 20_000;
     private static final Color OUTLINE = new Color(0, 0, 0, 150);
+    // Range fan ring colors, in TAKX's order.
+    private static final List<Color> FAN_COLORS = List.of(Color.RED, Color.BLUE, Color.GREEN.darker(),
+        Color.ORANGE.darker(), Color.MAGENTA);
 
     private ItemGraphics() {
     }
