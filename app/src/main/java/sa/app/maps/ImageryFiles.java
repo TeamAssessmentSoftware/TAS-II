@@ -433,6 +433,16 @@ public final class ImageryFiles {
             return levels.size();
         }
 
+        /** The picture's corners on the map from the top left going clockwise. */
+        List<sa.core.geo.GeoPoint> corners() {
+            List<sa.core.geo.GeoPoint> out = new ArrayList<>();
+            for (int[] p : new int[][] {{0, 0}, {width, 0}, {width, height}, {0, height}}) {
+                double[] ll = toLatLon(a * p[0] + b * p[1] + c, d * p[0] + e * p[1] + f);
+                out.add(sa.core.geo.GeoPoint.of(ll[0], ll[1]));
+            }
+            return out;
+        }
+
         /** The color the file has at a point, or null outside it, for tests. */
         Integer rgbAt(double lat, double lon) throws IOException {
             double[] px = toPixel(lat, lon);

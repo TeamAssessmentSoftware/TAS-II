@@ -224,6 +224,29 @@ public final class MapLayers {
         fire();
     }
 
+    /** Sets a layer's opacity on every globe. */
+    public void setOpacityEverywhere(Layer l, float a) {
+        for (GlobePane g : globes) {
+            if (g.view() != null) {
+                l.opacity.put(g.view().id(), a);
+                g.view().setLayerOpacity(l.id, a);
+            }
+        }
+        fire();
+    }
+
+    /** Puts a newly added imagery layer where an old one sits in the stack, then removes the old one. */
+    public void replace(Layer old, Layer fresh) {
+        int i = layers.indexOf(old);
+        if (i < 0 || !layers.remove(fresh)) {
+            return;
+        }
+        layers.add(i, fresh);
+        remove(old);
+        engine.orderImagery(layers.stream().filter(x -> x.imagery).map(x -> x.id).toList());
+        fire();
+    }
+
     public String surface() {
         return surface;
     }

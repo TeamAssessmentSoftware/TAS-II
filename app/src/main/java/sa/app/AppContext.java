@@ -47,6 +47,8 @@ public final class AppContext {
     public final sa.app.maps.ElevationFiles elevationFiles = new sa.app.maps.ElevationFiles();
     // Serves the map tiles TAS II makes itself, or null if it failed to start.
     public final sa.app.maps.TileServer tiles = startTiles();
+    // Pictures the user laid on the map with Maps ▸ Image.
+    public final sa.app.maps.ImageOverlays imageOverlays = new sa.app.maps.ImageOverlays(this);
     // Local terrain server for the globes, or null if it failed to start.
     public final sa.app.maps.TerrainServer terrain = startTerrain(elevation);
     private final List<Note> notes = new ArrayList<>();

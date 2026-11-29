@@ -56,6 +56,13 @@ public final class GlobePane extends JComponent {
         void pointer(Optional<GeoPoint> where);
     }
 
+    /** Hears corner handles being dragged on the map, all at once when the whole shape is moved. */
+    public interface HandleEditor {
+        void moved(List<GeoPoint> handles);
+
+        void released(List<GeoPoint> handles);
+    }
+
     /** Receives radial menu choices. */
     public interface RadialHandler {
         void act(String action, MapItem item, GlobePane globe);
@@ -102,6 +109,14 @@ public final class GlobePane extends JComponent {
     private Consumer<List<GeoPoint>> drawDone;
     // Runs when the active tool is stopped rather than finished.
     private Runnable drawStop;
+    // Corner handles being edited, the editor told about them, and the handle held, or MOVE_ALL for the whole shape.
+    private List<GeoPoint> handles;
+    private HandleEditor handleEditor;
+    private int heldHandle = NO_HANDLE;
+    private GeoPoint heldFrom;
+    private static final int NO_HANDLE = -1;
+    private static final int MOVE_ALL = -2;
+    private static final int HANDLE_REACH = 12;
 
     // Gesture state.
     private Point pressAt;
@@ -244,6 +259,35 @@ public final class GlobePane extends JComponent {
         repaint();
     }
 
+    /** Shows draggable corner handles joined in order, which also move together when dragged inside. */
+    public void editHandles(String prompt, List<GeoPoint> points, HandleEditor editor, Runnable onStop) {
+        cancelInteraction();
+        handles = new ArrayList<>(points);
+        handleEditor = editor;
+        drawStop = onStop;
+        banner = prompt;
+        requestFocusInWindow();
+        repaint();
+    }
+
+    /** Moves the handles being edited, such as after the shape was changed from a pane. */
+    public void setHandles(List<GeoPoint> points) {
+        if (handles != null) {
+            handles = new ArrayList<>(points);
+            repaint();
+        }
+    }
+
+    /** The ground under a point on this globe's screen. */
+    public Optional<GeoPoint> groundAt(int x, int y) {
+        return geoAt(x, y);
+    }
+
+    /** Whether this exact editor's handles are showing. */
+    public boolean isEditing(HandleEditor editor) {
+        return editor != null && handleEditor == editor;
+    }
+
     public void cancelPick() {
         cancelInteraction();
     }
@@ -256,6 +300,10 @@ public final class GlobePane extends JComponent {
         drawKind = null;
         drawDone = null;
         drawPoints.clear();
+        handles = null;
+        handleEditor = null;
+        heldHandle = NO_HANDLE;
+        heldFrom = null;
         banner = null;
         radial = null;
         repaint();
@@ -328,6 +376,7 @@ public final class GlobePane extends JComponent {
             Atmosphere.draw(g, f.camera());
             drawShapes(g, new Surface(f.camera(), surface));
             drawItems(g, new Surface(f.camera(), surface));
+            drawHandles(g, new Surface(f.camera(), surface));
             if (Widgets.on(Widgets.Widget.MAP_SCALE)) {
                 drawScale(g, f.camera());
             }
@@ -364,6 +413,72 @@ public final class GlobePane extends JComponent {
             g.fillRect(w - ACTIVE_BORDER, 0, ACTIVE_BORDER, h);
         }
         g.dispose();
+    }
+
+    // Draws the edited shape's outline and a square at each corner.
+    private void drawHandles(Graphics2D g, Surface cam) {
+        List<GeoPoint> h = handles;
+        if (h == null || h.isEmpty()) {
+            return;
+        }
+        List<Point2D.Double> at = new ArrayList<>();
+        for (GeoPoint p : h) {
+            cam.project(p).ifPresent(at::add);
+        }
+        if (at.size() != h.size()) {
+            return;
+        }
+        Path2D.Double outline = new Path2D.Double();
+        outline.moveTo(at.get(0).x, at.get(0).y);
+        for (int i = 1; i < at.size(); i++) {
+            outline.lineTo(at.get(i).x, at.get(i).y);
+        }
+        outline.closePath();
+        g.setStroke(new BasicStroke(3f));
+        g.setColor(new Color(0, 0, 0, 140));
+        g.draw(outline);
+        g.setStroke(new BasicStroke(1.5f, BasicStroke.CAP_BUTT, BasicStroke.JOIN_MITER, 10f, new float[] {6f, 4f}, 0f));
+        g.setColor(new Color(0x00E5FF));
+        g.draw(outline);
+        g.setStroke(new BasicStroke(1.5f));
+        for (int i = 0; i < at.size(); i++) {
+            Point2D.Double p = at.get(i);
+            g.setColor(i == heldHandle ? new Color(0x00E5FF) : Color.WHITE);
+            g.fillRect((int) p.x - 5, (int) p.y - 5, 10, 10);
+            g.setColor(Color.BLACK);
+            g.drawRect((int) p.x - 5, (int) p.y - 5, 10, 10);
+        }
+    }
+
+    // The handle near a screen point, MOVE_ALL inside the edited shape, or NO_HANDLE.
+    private int handleAt(Point p) {
+        Frame f = frame;
+        List<GeoPoint> h = handles;
+        if (f == null || h == null) {
+            return NO_HANDLE;
+        }
+        Surface cam = new Surface(f.camera(), surface);
+        Path2D.Double outline = new Path2D.Double();
+        int best = NO_HANDLE;
+        double bestDistance = HANDLE_REACH;
+        for (int i = 0; i < h.size(); i++) {
+            Optional<Point2D.Double> s = cam.project(h.get(i));
+            if (s.isEmpty()) {
+                return NO_HANDLE;
+            }
+            if (i == 0) {
+                outline.moveTo(s.get().x, s.get().y);
+            } else {
+                outline.lineTo(s.get().x, s.get().y);
+            }
+            double d = s.get().distance(p);
+            if (d <= bestDistance) {
+                best = i;
+                bestDistance = d;
+            }
+        }
+        outline.closePath();
+        return best != NO_HANDLE ? best : outline.contains(p) ? MOVE_ALL : NO_HANDLE;
     }
 
     private void drawShapes(Graphics2D g, Surface cam) {
@@ -996,6 +1111,31 @@ public final class GlobePane extends JComponent {
         }
     }
 
+    // Moves the held corner, or every corner by the same change in latitude and longitude, to follow the pointer.
+    private void dragHandles(MouseEvent e) {
+        Optional<GeoPoint> to = geoAt(e.getX(), e.getY());
+        if (to.isEmpty()) {
+            return;
+        }
+        if (heldHandle == MOVE_ALL) {
+            double dLat = to.get().latitude() - heldFrom.latitude();
+            double dLon = to.get().longitude() - heldFrom.longitude();
+            List<GeoPoint> shifted = new ArrayList<>();
+            for (GeoPoint p : handles) {
+                shifted.add(GeoPoint.of(Math.max(-85, Math.min(85, p.latitude() + dLat)),
+                    GeoPoint.normalizeLongitude(p.longitude() + dLon)));
+            }
+            handles = shifted;
+            heldFrom = to.get();
+        } else {
+            handles.set(heldHandle, to.get());
+        }
+        if (handleEditor != null) {
+            handleEditor.moved(List.copyOf(handles));
+        }
+        repaint();
+    }
+
     private final class Mouse extends MouseAdapter {
         @Override
         public void mousePressed(MouseEvent e) {
@@ -1007,6 +1147,18 @@ public final class GlobePane extends JComponent {
             orbiting = SwingUtilities.isRightMouseButton(e) || SwingUtilities.isMiddleMouseButton(e);
             if (drawKind != null && freehand && SwingUtilities.isLeftMouseButton(e)) {
                 geoAt(e.getX(), e.getY()).ifPresent(drawPoints::add);
+            }
+            if (handles != null && SwingUtilities.isLeftMouseButton(e)) {
+                heldHandle = handleAt(e.getPoint());
+                heldFrom = heldHandle == MOVE_ALL ? geoAt(e.getX(), e.getY()).orElse(null) : null;
+                if (heldHandle == MOVE_ALL && heldFrom == null) {
+                    heldHandle = NO_HANDLE;
+                }
+                if (heldHandle != NO_HANDLE) {
+                    stopHold();
+                    repaint();
+                    return;
+                }
             }
             // Press and hold acts as a right button.
             stopHold();
@@ -1025,6 +1177,14 @@ public final class GlobePane extends JComponent {
         @Override
         public void mouseReleased(MouseEvent e) {
             stopHold();
+            if (heldHandle != NO_HANDLE) {
+                heldHandle = NO_HANDLE;
+                heldFrom = null;
+                if (handleEditor != null && moved) {
+                    handleEditor.released(List.copyOf(handles));
+                }
+                repaint();
+            }
             if (drawKind != null && freehand && drawPoints.size() > 1) {
                 finishDrawing();
             }
@@ -1045,6 +1205,12 @@ public final class GlobePane extends JComponent {
                 }
             }
             if (!moved) {
+                return;
+            }
+            if (heldHandle != NO_HANDLE && handles != null) {
+                dragHandles(e);
+                lastDrag = e.getPoint();
+                pointerMoved(e);
                 return;
             }
             if (tiltDrag) {
