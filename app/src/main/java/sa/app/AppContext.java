@@ -52,6 +52,7 @@ public final class AppContext {
         this.gps = new sa.app.gps.GpsService(settings, self);
         this.store = store;
         this.comms = comms;
+        this.pointers = new sa.app.comms.DigitalPointers(comms::identity, comms::publish, store);
         this.engine = engine;
         this.layers = layers;
         this.workspace = workspace;
