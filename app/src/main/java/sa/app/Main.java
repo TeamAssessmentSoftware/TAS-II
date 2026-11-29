@@ -195,6 +195,7 @@ public final class Main {
         javax.swing.SwingUtilities.invokeLater(() -> {
             try {
                 app.plugins.stopAll();
+                app.pointers.removeAll();
                 app.projects.saveNow();
             } finally {
                 saved.countDown();
