@@ -53,13 +53,20 @@ public final class PropertiesPane {
         rawSection.setOpen(false);
         RangeFanEditor fan = new RangeFanEditor(app);
         PaneKit.Section fanSection = new PaneKit.Section("Range Fan", fan.component());
-        stack.add(details).add(fanSection).add(rawSection);
+        ShapeEditor shape = new ShapeEditor(app);
+        PaneKit.Section shapeSection = new PaneKit.Section("Shape", shape.component());
+        stack.add(details).add(shapeSection).add(fanSection).add(rawSection);
 
         Runnable update = () -> {
             grid.removeAll();
             MapItem item = app.store.selected().orElse(null);
             boolean isFan = item != null && sa.core.cot.RangeFans.isFan(item.lastEvent());
             fanSection.setVisible(isFan);
+            boolean isShape = ShapeEditor.handles(item);
+            shapeSection.setVisible(isShape);
+            if (isShape) {
+                shape.show(item);
+            }
             if (isFan) {
                 fan.show(item);
             }

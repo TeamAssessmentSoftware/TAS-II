@@ -51,7 +51,7 @@ public final class DrawnShapes {
             }
             case CIRCLE -> pts.size() < 2 ? null : shape(TakGraphics.ShapeKind.CIRCLE, first, List.of(),
                 List.of(new TakGraphics.Ring(meters(first, pts.get(1)), meters(first, pts.get(1)), 0)), stroke, fill);
-            case RANGE_RING -> pts.size() < 2 ? null : shape(TakGraphics.ShapeKind.RANGE_BEARING_CIRCLE, first,
+            case RANGE_RING, BULLSEYE -> pts.size() < 2 ? null : shape(TakGraphics.ShapeKind.RANGE_BEARING_CIRCLE, first,
                 List.of(), List.of(new TakGraphics.Ring(meters(first, pts.get(1)), meters(first, pts.get(1)), 0)),
                 stroke, null);
             case ELLIPSE -> {
@@ -71,7 +71,12 @@ public final class DrawnShapes {
         if (kind == Drawings.Kind.LABEL) {
             return Optional.of(CotBuilders.spot(uid, title, first.latitude(), first.longitude(), stroke, true, me, now));
         }
-        return Optional.ofNullable(shape).map(s -> CotBuilders.shape(uid, s, title, me, now));
+        Optional<CotEvent> event = Optional.ofNullable(shape).map(s -> CotBuilders.shape(uid, s, title, me, now));
+        if (kind == Drawings.Kind.BULLSEYE) {
+            event = event.map(e -> e.withDetail(e.detail().withChild(
+                sa.core.cot.XmlElement.of(ItemGraphics.BULLSEYE_TAG, java.util.Map.of()))));
+        }
+        return event;
     }
 
     private static TakGraphics.Shape shape(TakGraphics.ShapeKind kind, GeoPoint center, List<List<GeoPoint>> lines,

@@ -87,7 +87,7 @@ final class ShapeEditor {
             }
             color.setBackground(new Color(s.strokeArgb(), true));
             width.setValue((double) s.strokeWeight());
-            boolean fillable = s.closed();
+            boolean fillable = s.closed() && s.fillArgb() != null;
             opacity.setVisible(fillable);
             opacityLabel.setVisible(fillable);
             if (s.fillArgb() != null) {
@@ -110,9 +110,8 @@ final class ShapeEditor {
         TakGraphics.Shape s = item.shape().get();
         int stroke = color.getBackground().getRGB() | 0xFF000000;
         Integer fill = null;
-        if (s.closed()) {
-            int base = s.fillArgb() == null ? stroke : s.fillArgb();
-            fill = (Math.round(opacity.getValue() * 255 / 100f) << 24) | (base & 0xFFFFFF);
+        if (s.closed() && s.fillArgb() != null) {
+            fill = (Math.round(opacity.getValue() * 255 / 100f) << 24) | (s.fillArgb() & 0xFFFFFF);
         }
         TakGraphics.Shape next = new TakGraphics.Shape(s.kind(), s.center(), s.lines(), s.rings(), stroke,
             ((Number) width.getValue()).floatValue(), s.strokeStyle(), fill, s.labelsOn());

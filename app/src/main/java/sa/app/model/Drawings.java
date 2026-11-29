@@ -13,7 +13,7 @@ import sa.core.geo.GeoPoint;
 /** Shapes and measure lines shared by every globe. */
 public final class Drawings {
 
-    public enum Kind { POLYLINE, POLYGON, RECTANGLE, SQUARE, CIRCLE, ELLIPSE, ARROW, LABEL, MEASURE, RANGE_RING }
+    public enum Kind { POLYLINE, POLYGON, RECTANGLE, SQUARE, CIRCLE, ELLIPSE, ARROW, LABEL, MEASURE, RANGE_RING, BULLSEYE }
 
     /** One drawing and its defining points. */
     public record Shape(String uid, Kind kind, String title, List<GeoPoint> points, Color color, boolean mine) {

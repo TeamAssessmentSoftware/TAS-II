@@ -87,6 +87,8 @@ public final class MainFrame extends JFrame {
     private AppContext.Note lastPopped;
     // Item each globe is following, keyed by globe.
     private final Map<GlobePane, String> following = new HashMap<>();
+    // Items marked Keep In View from their menus, in the order marked.
+    private final java.util.Set<String> keepMarked = new java.util.LinkedHashSet<>();
     // The handler Dynamic Measure armed last, so a second click on its button stops it.
     private java.util.function.Consumer<List<GeoPoint>> dynamicMeasure;
     // The click handler each follow tool armed last, keyed by tool.
@@ -392,9 +394,8 @@ public final class MainFrame extends JFrame {
                 this::rangeFan);
 
         ribbon.tab("View")
-            .button("gotoarea", "Go to Area", "location_searching", "Click the globe to center it there",
-                () -> globe().ifPresent(g -> g.armPick("Click the globe to go there",
-                    p -> g.controller().lookAt(p, g.controller().state().height()))))
+            .button("gotoarea", "Go to Area", "location_searching", "Drag a box on the globe to zoom to it",
+                this::goToArea)
             .button("globeview", "Globe View", "public", "Zoom out to see the whole globe",
                 () -> controller().ifPresent(c -> c.flyTo(CameraState.lookingDown(c.state().latitude(),
                     c.state().longitude(), 15_000_000), 1200)))
@@ -402,8 +403,8 @@ public final class MainFrame extends JFrame {
             .button("deftilt", "Default Tilt", "refresh", "Look straight down", () -> controller().ifPresent(CameraController::resetTilt))
             .button("defboth", "Default Heading and Tilt", "sync", "North up, looking straight down",
                 () -> controller().ifPresent(CameraController::resetHeadingAndTilt))
-            .button("keepinview", "Keep in View", "center_focus_strong", "Keep the selected item in the middle of the globe",
-                () -> app.store.selected().ifPresent(i -> globe().ifPresent(g -> following.put(g, i.uid()))));
+            .button("keepinview", "Keep in View", "center_focus_strong", "Choose an item to keep in the middle of a globe",
+                this::keepInViewDialog);
 
         ribbon.tab("Plugins")
             .button("plugins", "Plugins", "extension", "Install and manage plugins", () -> app.docks.toggle("plugins"));
@@ -412,7 +413,7 @@ public final class MainFrame extends JFrame {
             .button("dynmeasure", "Dynamic Measure", "straighten", "Measure between two clicks until you stop the tool; the line goes when it stops",
                 () -> measure(true))
             .button("measure", "Measure", "straighten", "Click two points to measure between them", () -> measure(false))
-            .button("bullseye", "Bullseye", "adjust", "Click the center, then the edge", () -> draw(Drawings.Kind.RANGE_RING, false))
+            .button("bullseye", "Bullseye", "adjust", "Press the center and drag to the edge", () -> draw(Drawings.Kind.BULLSEYE, false))
             .button("rbcircle", "R&B Circle", "trip_origin", "Click the center, then the edge",
                 () -> draw(Drawings.Kind.RANGE_RING, false))
             .button("drifter", "Drifter", "sailing", "Move markers on a heading or along a route at a set speed",
@@ -517,9 +518,81 @@ public final class MainFrame extends JFrame {
                 } else {
                     title = shapeName(kind, freehand);
                 }
-                addDrawn(kind, freehand, pts, title, SHAPE_COLOR, SHAPE_FILL);
+                addDrawn(kind, freehand, pts, title, SHAPE_COLOR, SHAPE_FILL).ifPresent(uid -> {
+                    app.store.select(uid);
+                    app.docks.setOpen("properties", true);
+                });
             });
         });
+    }
+
+    // Lists items marked Keep In View and keeps the chosen one in the middle of the chosen globe.
+    private void keepInViewDialog() {
+        keepMarked.removeIf(uid -> app.store.get(uid).isEmpty());
+        javax.swing.DefaultListModel<MapItem> model = new javax.swing.DefaultListModel<>();
+        keepMarked.forEach(uid -> app.store.get(uid).ifPresent(model::addElement));
+        javax.swing.JList<MapItem> list = new javax.swing.JList<>(model);
+        list.setCellRenderer(new javax.swing.DefaultListCellRenderer() {
+            @Override
+            public java.awt.Component getListCellRendererComponent(javax.swing.JList<?> l, Object v, int i,
+                                                                   boolean sel, boolean focus) {
+                return super.getListCellRendererComponent(l, v instanceof MapItem m ? m.title() : v, i, sel, focus);
+            }
+        });
+        List<GlobePane> globes = app.workspace.globes();
+        String[] names = new String[globes.size()];
+        for (int i = 0; i < names.length; i++) {
+            names[i] = "Workspace " + (i + 1);
+        }
+        javax.swing.JComboBox<String> globe = new javax.swing.JComboBox<>(names);
+        globe.setSelectedIndex(Math.max(0, globes.indexOf(app.activeGlobe())));
+        JPanel body = new JPanel(new java.awt.BorderLayout(0, 6));
+        body.add(sa.app.ui.PaneKit.stretch(new javax.swing.JLabel("Globe"), new javax.swing.JComponent[] {globe}),
+            java.awt.BorderLayout.NORTH);
+        if (model.isEmpty()) {
+            body.add(new javax.swing.JLabel("No items yet. Choose Keep In View from an item's menu to add it."),
+                java.awt.BorderLayout.CENTER);
+        } else {
+            javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(list);
+            scroll.setPreferredSize(new java.awt.Dimension(280, 180));
+            body.add(scroll, java.awt.BorderLayout.CENTER);
+            list.setSelectedIndex(0);
+        }
+        Object[] options = {"Keep in View", "Stop", "Close"};
+        int choice = JOptionPane.showOptionDialog(this, body, "Keep in View", JOptionPane.DEFAULT_OPTION,
+            JOptionPane.PLAIN_MESSAGE, null, options, options[model.isEmpty() ? 1 : 0]);
+        GlobePane g = globes.isEmpty() ? null : globes.get(Math.max(0, globe.getSelectedIndex()));
+        if (g == null) {
+            return;
+        }
+        if (choice == 0 && list.getSelectedValue() != null) {
+            following.put(g, list.getSelectedValue().uid());
+            app.notify("Following " + list.getSelectedValue().title() + " on " + names[globes.indexOf(g)]);
+        } else if (choice == 1) {
+            following.remove(g);
+        }
+    }
+
+    // Zooms the focused globe to a box dragged on it.
+    private void goToArea() {
+        globe().ifPresent(g -> g.armDraw(Drawings.Kind.RECTANGLE, false,
+            "Press and drag a box to zoom to it. Esc to cancel.", pts -> {
+                if (pts.size() < 2 || g.controller() == null) {
+                    return;
+                }
+                GeoPoint a = pts.get(0);
+                GeoPoint b = pts.get(pts.size() - 1);
+                GeoPoint mid = GeoPoint.of((a.latitude() + b.latitude()) / 2, (a.longitude() + b.longitude()) / 2);
+                double wide = sa.core.geo.Geodesy.inverse(GeoPoint.of(mid.latitude(), a.longitude()),
+                    GeoPoint.of(mid.latitude(), b.longitude())).distanceMeters();
+                double tall = sa.core.geo.Geodesy.inverse(GeoPoint.of(a.latitude(), mid.longitude()),
+                    GeoPoint.of(b.latitude(), mid.longitude())).distanceMeters();
+                double aspect = Math.max(0.1, g.getWidth() / (double) Math.max(1, g.getHeight()));
+                double half = Math.tan(Math.toRadians(g.controller().state().fovY()) / 2);
+                double height = Math.max(tall, wide / aspect) / 2 / half;
+                g.controller().flyTo(new CameraState(mid.latitude(), mid.longitude(), Math.max(200, height), 0, -90,
+                    g.controller().state().fovY()), 1000);
+            }));
     }
 
     // Starts Bloodhound to a clicked item.
@@ -581,11 +654,12 @@ public final class MainFrame extends JFrame {
     }
 
     // Adds a finished drawing with its own fill color.
-    private void addDrawn(Drawings.Kind kind, boolean freehand, List<GeoPoint> pts, String title, Color color,
-                          Color fill) {
-        DrawnShapes.toCot(java.util.UUID.randomUUID().toString(), kind, freehand, pts, title, color, fill,
-                app.comms.identity(), Instant.now())
-            .ifPresent(e -> app.store.put(MapItem.from(e, MapItem.Origin.MINE)));
+    private java.util.Optional<String> addDrawn(Drawings.Kind kind, boolean freehand, List<GeoPoint> pts, String title,
+                                                Color color, Color fill) {
+        java.util.Optional<sa.core.cot.CotEvent> e = DrawnShapes.toCot(java.util.UUID.randomUUID().toString(), kind,
+            freehand, pts, title, color, fill, app.comms.identity(), Instant.now());
+        e.ifPresent(ev -> app.store.put(MapItem.from(ev, MapItem.Origin.MINE)));
+        return e.map(sa.core.cot.CotEvent::uid);
     }
 
     // Default shape name, numbered per tool.
@@ -596,6 +670,7 @@ public final class MainFrame extends JFrame {
             case SQUARE -> "Square";
             case ELLIPSE -> "Ellipse";
             case RANGE_RING -> "R&B Circle";
+            case BULLSEYE -> "Bullseye";
             case ARROW -> "Arrow";
             case MEASURE -> "R&B Arrow";
             case POLYGON -> "Polygon";
@@ -616,6 +691,9 @@ public final class MainFrame extends JFrame {
                 }
             }
             case "keepinview", "centeron" -> {
+                if (action.equals("keepinview")) {
+                    keepMarked.add(item.uid());
+                }
                 following.put(g, item.uid());
                 app.notify("Following " + item.title() + " on " + (app.workspace.globes().indexOf(g) == 0
                     ? "Workspace 1" : "Workspace 2"));

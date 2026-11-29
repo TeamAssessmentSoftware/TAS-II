@@ -67,6 +67,16 @@ public final class ItemGraphics {
             g.setColor(stroke);
             g.draw(path);
         }
+        if (isBullseye(item) && !s.rings().isEmpty()) {
+            g.setStroke(new BasicStroke(Math.max(1f, width / 2)));
+            g.setColor(stroke);
+            for (List<GeoPoint> line : bullseyeLines(s.center(), s.rings().get(0).alongMeters())) {
+                Path2D.Double path = project(cam, line);
+                if (path != null) {
+                    g.draw(path);
+                }
+            }
+        }
         if (s.kind() == TakGraphics.ShapeKind.RANGE_BEARING_LINE) {
             List<GeoPoint> l = s.lines().get(0);
             arrowHead(g, cam, l.get(0), l.get(1), stroke);
@@ -240,6 +250,27 @@ public final class ItemGraphics {
         g.draw(path);
     }
 
+    /** Detail element that marks a range and bearing circle as a bullseye. */
+    public static final String BULLSEYE_TAG = "__bullseye";
+
+    /** Whether an item is a range and bearing circle drawn as a bullseye. */
+    public static boolean isBullseye(MapItem item) {
+        return item.lastEvent() != null && item.lastEvent().detailChild(BULLSEYE_TAG).isPresent();
+    }
+
+    /** Spokes every 30 degrees and a north arrow for a bullseye of the given radius. */
+    public static List<List<GeoPoint>> bullseyeLines(GeoPoint center, double radius) {
+        List<List<GeoPoint>> out = new ArrayList<>();
+        for (int bearing = 30; bearing < 360; bearing += 30) {
+            out.add(List.of(center, sa.core.geo.Geodesy.direct(center, bearing, radius)));
+        }
+        GeoPoint tip = sa.core.geo.Geodesy.direct(center, 0, radius * 1.15);
+        out.add(List.of(center, tip));
+        out.add(List.of(sa.core.geo.Geodesy.direct(tip, 150, radius * 0.08), tip,
+            sa.core.geo.Geodesy.direct(tip, 210, radius * 0.08)));
+        return out;
+    }
+
     /** The lines a shape draws, projected to the screen, for finding what a click landed on. */
     static List<Path2D.Double> screenLines(Surface cam, MapItem item, TakGraphics.Shape s) {
         List<List<GeoPoint>> lines = s.kind() == TakGraphics.ShapeKind.RANGE_FAN
@@ -303,7 +334,7 @@ public final class ItemGraphics {
         return out;
     }
 
-    private static Path2D.Double project(Surface cam, List<GeoPoint> pts) {
+    static Path2D.Double project(Surface cam, List<GeoPoint> pts) {
         Path2D.Double path = new Path2D.Double();
         boolean penDown = false;
         boolean any = false;

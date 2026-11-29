@@ -19,7 +19,7 @@ public final class Shapes {
 
     static List<GeoPoint> outline(Drawings.Kind kind, List<GeoPoint> pts) {
         return switch (kind) {
-            case CIRCLE, RANGE_RING -> pts.size() < 2 ? pts : circle(pts.get(0), dist(pts.get(0), pts.get(1)));
+            case CIRCLE, RANGE_RING, BULLSEYE -> pts.size() < 2 ? pts : circle(pts.get(0), dist(pts.get(0), pts.get(1)));
             case ELLIPSE -> ellipse(pts);
             case RECTANGLE -> pts.size() < 2 ? pts : densify(box(pts.get(0), pts.get(1), false), true);
             case SQUARE -> pts.size() < 2 ? pts : densify(box(pts.get(0), pts.get(1), true), true);
@@ -35,7 +35,8 @@ public final class Shapes {
             Geodesy.Inverse r = Geodesy.inverse(pts.get(0), pts.get(pts.size() - 1));
             return distance(r.distanceMeters()) + "  " + String.format(Locale.ROOT, "%.1f°T", r.initialBearing());
         }
-        if ((kind == Drawings.Kind.CIRCLE || kind == Drawings.Kind.RANGE_RING) && pts.size() >= 2) {
+        if ((kind == Drawings.Kind.CIRCLE || kind == Drawings.Kind.RANGE_RING
+            || kind == Drawings.Kind.BULLSEYE) && pts.size() >= 2) {
             String r = distance(dist(pts.get(0), pts.get(1)));
             return title == null ? r : title + "  " + r;
         }

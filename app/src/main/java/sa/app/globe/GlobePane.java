@@ -584,13 +584,28 @@ public final class GlobePane extends JComponent {
         g.setStroke(new BasicStroke(width, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 10, dash, 0));
         g.setColor(color);
         g.draw(path);
-        if (kind == Drawings.Kind.ARROW && pts.size() >= 2) {
+        if ((kind == Drawings.Kind.ARROW || kind == Drawings.Kind.MEASURE) && pts.size() >= 2) {
             arrowHead(g, cam, pts.get(pts.size() - 2), pts.get(pts.size() - 1), color);
+        }
+        if (kind == Drawings.Kind.BULLSEYE && pts.size() >= 2) {
+            drawBullseye(g, cam, pts.get(0), Geodesy.inverse(pts.get(0), pts.get(1)).distanceMeters(), color, width);
         }
         String label = Shapes.label(kind, pts, title);
         if (label != null) {
             GeoPoint at = Shapes.labelAnchor(kind, pts);
             cam.project(at).ifPresent(s -> tag(g, label, s.x, s.y - 10));
+        }
+    }
+
+    // Draws a bullseye's spokes and north arrow while it is being drawn.
+    private void drawBullseye(Graphics2D g, Surface cam, GeoPoint center, double radius, Color color, float width) {
+        g.setStroke(new BasicStroke(width / 2));
+        g.setColor(color);
+        for (List<GeoPoint> line : ItemGraphics.bullseyeLines(center, radius)) {
+            Path2D.Double path = ItemGraphics.project(cam, line);
+            if (path != null) {
+                g.draw(path);
+            }
         }
     }
 
@@ -1115,7 +1130,8 @@ public final class GlobePane extends JComponent {
     // Shapes that a press and drag draws, as TAKX does.
     private static boolean rubberKind(Drawings.Kind k) {
         return k == Drawings.Kind.ARROW || k == Drawings.Kind.RECTANGLE || k == Drawings.Kind.SQUARE
-            || k == Drawings.Kind.CIRCLE || k == Drawings.Kind.ELLIPSE || k == Drawings.Kind.RANGE_RING;
+            || k == Drawings.Kind.CIRCLE || k == Drawings.Kind.ELLIPSE || k == Drawings.Kind.RANGE_RING
+            || k == Drawings.Kind.BULLSEYE;
     }
 
     // Defining points for a shape dragged from one point to another, with an ellipse's radii east and north.
@@ -1136,7 +1152,7 @@ public final class GlobePane extends JComponent {
     private void addDrawPoint(GeoPoint p) {
         drawPoints.add(p);
         int needed = switch (drawKind) {
-            case ARROW, RECTANGLE, SQUARE, CIRCLE, RANGE_RING, MEASURE -> 2;
+            case ARROW, RECTANGLE, SQUARE, CIRCLE, RANGE_RING, BULLSEYE, MEASURE -> 2;
             case ELLIPSE -> 3;
             case LABEL -> 1;
             default -> Integer.MAX_VALUE;
