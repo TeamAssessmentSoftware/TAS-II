@@ -66,7 +66,7 @@ net/          mesh, direct and TAK Server connections
 engine/       the globe: OpenGL renderer and Cesium Native bindings
 native/       the C++ shim over Cesium Native, with its build scripts
 app/          the Swing application: workspaces, ribbon, panes, map tools, comms and GPS
-plugins/      platform plugins that ship with TAS II, now uas/ for MAVLink drones
+plugins/      platform plugins that ship with TAS II: uas/ for MAVLink drones
 packaging/    Linux, macOS and Windows packages and the install scripts
 tools/        reference test data generators, the map catalog importer, interop helpers and a MAVLink simulator
 buildSrc/     shared Gradle build settings
