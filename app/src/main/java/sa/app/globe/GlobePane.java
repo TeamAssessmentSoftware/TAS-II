@@ -97,7 +97,7 @@ public final class GlobePane extends JComponent {
     private boolean freehand;
     private final List<GeoPoint> drawPoints = new ArrayList<>();
     private Consumer<List<GeoPoint>> drawDone;
-    // Runs when the drawing tool is stopped rather than finished.
+    // Runs when the active tool is stopped rather than finished.
     private Runnable drawStop;
 
     // Gesture state.
@@ -189,7 +189,13 @@ public final class GlobePane extends JComponent {
 
     /** Arms a one-shot map click with a prompt banner. */
     public void armPick(String prompt, Consumer<GeoPoint> onPick) {
+        armPick(prompt, onPick, null);
+    }
+
+    /** Arms a one-shot map click, and runs onStop if the tool is stopped before the click. */
+    public void armPick(String prompt, Consumer<GeoPoint> onPick, Runnable onStop) {
         cancelInteraction();
+        drawStop = onStop;
         pick = onPick;
         banner = prompt;
         requestFocusInWindow();
@@ -1093,6 +1099,7 @@ public final class GlobePane extends JComponent {
                 Optional<GeoPoint> g = geoAt(p.x, p.y);
                 if (g.isPresent()) {
                     Consumer<GeoPoint> done = pick;
+                    drawStop = null;
                     cancelInteraction();
                     done.accept(g.get());
                 }

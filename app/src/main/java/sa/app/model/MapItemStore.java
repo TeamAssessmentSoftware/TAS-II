@@ -19,6 +19,9 @@ public final class MapItemStore {
     }
 
     private final Map<String, MapItem> items = new LinkedHashMap<>();
+    // Earlier versions of each item, for Undo and the Device Log.
+    private final Map<String, java.util.Deque<MapItem>> history = new java.util.HashMap<>();
+    private static final int HISTORY = 50;
     private final List<Listener> listeners = new CopyOnWriteArrayList<>();
     private String selected;
     private final java.util.Set<String> hidden = new java.util.HashSet<>();
@@ -38,8 +41,39 @@ public final class MapItemStore {
         if (old != null && old.updated() != null && item.updated() != null && item.updated().isBefore(old.updated())) {
             return;
         }
+        if (old != null) {
+            java.util.Deque<MapItem> past = history.computeIfAbsent(item.uid(), k -> new java.util.ArrayDeque<>());
+            past.push(old);
+            while (past.size() > HISTORY) {
+                past.removeLast();
+            }
+        }
         items.put(item.uid(), item);
         listeners.forEach(l -> l.changed(item, false));
+    }
+
+    /** An item's earlier versions, newest first, as they were before each update. */
+    public List<MapItem> history(String uid) {
+        assertEdt();
+        return List.copyOf(history.getOrDefault(uid, new java.util.ArrayDeque<>()));
+    }
+
+    /** Puts an item back the way it was before its last update, and says whether there was one. */
+    public boolean undo(String uid, Instant now) {
+        assertEdt();
+        java.util.Deque<MapItem> past = history.get(uid);
+        MapItem current = items.get(uid);
+        if (past == null || past.isEmpty() || current == null) {
+            return false;
+        }
+        MapItem before = past.pop();
+        // Our own items are stamped again so the restored version goes out as the newest.
+        if (before.origin() == MapItem.Origin.MINE && before.lastEvent() != null) {
+            before = before.movedTo(before.position(), now);
+        }
+        items.put(uid, before);
+        listeners.forEach(l -> l.changed(items.get(uid), false));
+        return true;
     }
 
     /** Adds many items with one change notice. */
@@ -56,6 +90,7 @@ public final class MapItemStore {
         for (String uid : uids) {
             any |= items.remove(uid) != null;
             hidden.remove(uid);
+            history.remove(uid);
         }
         if (selected != null && !items.containsKey(selected)) {
             selected = null;
@@ -68,6 +103,7 @@ public final class MapItemStore {
     public void remove(String uid) {
         assertEdt();
         MapItem old = items.remove(uid);
+        history.remove(uid);
         if (old != null) {
             if (uid.equals(selected)) {
                 selected = null;

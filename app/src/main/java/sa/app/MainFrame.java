@@ -107,7 +107,7 @@ public final class MainFrame extends JFrame {
         app.addNoteListener(() -> status.setMessageCount(app.notes().size()));
         app.comms.addTrafficListener(status::blink);
         // Shows incoming emergencies in System Messages.
-        app.comms.addAlertListener(app::notify);
+        app.comms.addAlertListener((uid, text) -> app.notify(text, uid));
 
         registerPanes();
         ribbon = new Ribbon(Ribbon.appMenuButton(this::appMenu), null);
@@ -582,8 +582,50 @@ public final class MainFrame extends JFrame {
                     app.store.put(item.movedTo(to, Instant.now()));
                 }
             }
+            case "undo" -> {
+                if (!app.store.undo(item.uid(), Instant.now())) {
+                    app.notify("Nothing to undo for " + item.title());
+                }
+            }
+            case "devicelog" -> sa.app.dialogs.ItemDialogs.deviceLog(this, app, item);
+            case "configure" -> {
+                if (sa.core.cot.RangeFans.isFan(item.lastEvent())) {
+                    app.store.select(item.uid());
+                    app.docks.setOpen("properties", true);
+                } else {
+                    MapItem changed = sa.app.dialogs.ItemDialogs.configure(this, item, Instant.now());
+                    if (changed != null) {
+                        app.store.put(changed);
+                    }
+                }
+            }
+            case "fineadjust" -> fineAdjust(item, g);
+            case "clearalarms" -> {
+                int n = app.clearNotes(item.uid());
+                app.notify(n == 0 ? "No alarms for " + item.title() : "Cleared " + n + " alarm"
+                    + (n == 1 ? "" : "s") + " for " + item.title());
+            }
+            case "deactivate" -> app.notify(app.toggleQuiet(item.uid())
+                ? item.title() + " deactivated: its alarms and messages are off until you deactivate it again"
+                : item.title() + " active again: its alarms and messages are back on");
             default -> app.notify(action + ": " + LATER);
         }
+    }
+
+    // Zooms in close on an item so one click can place it exactly, then goes back to the earlier view.
+    private void fineAdjust(MapItem item, GlobePane g) {
+        if (item.shape().isPresent() || item.position() == null) {
+            app.notify("Fine Adjust moves points; use the shape's own tools to change " + item.title());
+            return;
+        }
+        CameraState before = g.controller().state();
+        Runnable back = () -> g.controller().flyTo(before, 600);
+        g.controller().flyTo(new CameraState(item.position().latitude(), item.position().longitude(), 250, 0, -90,
+            before.fovY()), 600);
+        g.armPick("Fine Adjust " + item.title() + ": click its exact spot. Esc to cancel.", p -> {
+            app.store.get(item.uid()).ifPresent(now -> app.store.put(now.movedTo(p, Instant.now())));
+            back.run();
+        }, back);
     }
 
     // Recenters each following globe on its item.

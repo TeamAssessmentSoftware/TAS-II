@@ -34,7 +34,8 @@ public final class Comms implements AutoCloseable {
     private final Self self;
     private final MapItemStore store;
     private final ChatLog chat = new ChatLog();
-    private final List<java.util.function.Consumer<String>> alertListeners = new CopyOnWriteArrayList<>();
+    // Listeners told the alert item's uid and a line about it.
+    private final List<java.util.function.BiConsumer<String, String>> alertListeners = new CopyOnWriteArrayList<>();
     // Callsign behind each live emergency, since cancels carry none.
     private final Map<String, String> alertsSeen = new ConcurrentHashMap<>();
     // Receives chat and alerts sent directly to our endpoint.
@@ -83,8 +84,8 @@ public final class Comms implements AutoCloseable {
             && sa.core.geo.Geodesy.inverse(lastSent, p).distanceMeters() >= 5;
     }
 
-    /** Adds a listener for emergencies raised or canceled by others. */
-    public void addAlertListener(java.util.function.Consumer<String> l) {
+    /** Adds a listener told the uid and a line about each emergency raised or canceled by others. */
+    public void addAlertListener(java.util.function.BiConsumer<String, String> l) {
         alertListeners.add(l);
     }
 
@@ -247,7 +248,7 @@ public final class Comms implements AutoCloseable {
             if (who != null) {
                 SwingUtilities.invokeLater(() -> {
                     store.remove(e.uid());
-                    alertListeners.forEach(l -> l.accept("Alert canceled: " + who));
+                    alertListeners.forEach(l -> l.accept(e.uid(), "Alert canceled: " + who));
                 });
             }
             return;
@@ -258,7 +259,7 @@ public final class Comms implements AutoCloseable {
             String who = e.detailChild("emergency").map(x -> x.text()).filter(s -> !s.isBlank())
                 .orElse(e.callsign().orElse(e.uid()));
             alertsSeen.put(e.uid(), who);
-            SwingUtilities.invokeLater(() -> alertListeners.forEach(l -> l.accept(kind + ": " + who)));
+            SwingUtilities.invokeLater(() -> alertListeners.forEach(l -> l.accept(e.uid(), kind + ": " + who)));
         }
         // Chat goes to the Chats pane, not the map.
         if (sa.core.cot.GeoChat.isChatTraffic(e)) {

@@ -22,16 +22,16 @@ final class RadialMenu {
         new Action("keepinview", "visibility_lock", "Keep in View", true),
         new Action("centeron", "my_location", "Center On", true),
         new Action("goto", "public", "Go To", true),
-        new Action("undo", "undo", "Undo", false),
-        new Action("devicelog", "description", "Device Log", false),
-        new Action("configure", "settings", "Configure", false),
+        new Action("undo", "undo", "Undo", true),
+        new Action("devicelog", "description", "Device Log", true),
+        new Action("configure", "settings", "Configure", true),
         new Action("open", "folder_open", "Open", true),
-        new Action("fineadjust", "open_with", "Fine Adjust", false),
+        new Action("fineadjust", "open_with", "Fine Adjust", true),
         new Action("measureto", "straighten", "Measure To", true),
-        new Action("clearalarms", "alarm_off", "Clear Alarms", false),
+        new Action("clearalarms", "alarm_off", "Clear Alarms", true),
         new Action("hide", "visibility_off", "Hide", true),
         new Action("delete", "delete", "Delete", true),
-        new Action("deactivate", "cancel", "Deactivate", false));
+        new Action("deactivate", "cancel", "Deactivate", true));
 
     static final int INNER = 58;
     static final int OUTER = 118;

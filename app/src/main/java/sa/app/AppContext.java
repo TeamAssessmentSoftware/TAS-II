@@ -17,7 +17,8 @@ import sa.engine.GlobeEngine;
 /** The application's shared parts, handed to panes and dialogs. */
 public final class AppContext {
 
-    public record Note(Instant at, String text) {
+    /** A System Message, with the uid of the map item it is about or null. */
+    public record Note(Instant at, String text, String uid) {
     }
 
     public final Settings settings;
@@ -46,6 +47,8 @@ public final class AppContext {
     public final sa.app.maps.TerrainServer terrain = startTerrain(elevation);
     private final List<Note> notes = new ArrayList<>();
     private final List<Runnable> noteListeners = new CopyOnWriteArrayList<>();
+    // Map items whose notifications are turned off with Deactivate.
+    private final java.util.Set<String> quiet = java.util.concurrent.ConcurrentHashMap.newKeySet();
 
     public AppContext(Settings settings, Self self, MapItemStore store, Comms comms, GlobeEngine engine,
                       MapLayers layers, Workspace workspace, DockManager docks, sa.app.model.Drawings drawings) {
@@ -80,8 +83,16 @@ public final class AppContext {
 
     /** Adds a notification from any thread. */
     public void notify(String text) {
+        notify(text, null);
+    }
+
+    /** Adds a notification about one map item from any thread, unless that item has been made quiet. */
+    public void notify(String text, String uid) {
         SwingUtilities.invokeLater(() -> {
-            notes.add(0, new Note(Instant.now(), text));
+            if (uid != null && quiet.contains(uid)) {
+                return;
+            }
+            notes.add(0, new Note(Instant.now(), text, uid));
             if (notes.size() > 500) {
                 notes.remove(notes.size() - 1);
             }
@@ -96,6 +107,20 @@ public final class AppContext {
     public void clearNotes() {
         notes.clear();
         noteListeners.forEach(Runnable::run);
+    }
+
+    /** Removes the notifications about one map item, and says how many went. */
+    public int clearNotes(String uid) {
+        int before = notes.size();
+        notes.removeIf(n -> uid.equals(n.uid()));
+        noteListeners.forEach(Runnable::run);
+        return before - notes.size();
+    }
+
+    /** Stops or restarts notifications about one map item, and says whether it is now quiet. */
+    public boolean toggleQuiet(String uid) {
+        boolean nowQuiet = quiet.add(uid) || !quiet.remove(uid);
+        return nowQuiet;
     }
 
     public void addNoteListener(Runnable r) {
