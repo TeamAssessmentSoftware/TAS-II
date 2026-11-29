@@ -64,6 +64,8 @@ public final class GlobePane extends JComponent {
     private static final int HOLD_MS = 600;
     // Width in pixels of the cyan frame around the focused workspace.
     private static final int ACTIVE_BORDER = 2;
+    // How far in pixels a click may land from a drawn line and still pick it.
+    private static final int LINE_REACH = 8;
     private static final int TOUCH_SLOP = 8;
 
     private final GlobeView view;
