@@ -745,6 +745,29 @@ public final class GlobePane extends JComponent {
                 return Optional.of(hits.get(i).uid());
             }
         }
+        return shapeAt(p);
+    }
+
+    // The topmost shape whose drawn lines pass within a few pixels of a point, so lines and arrows can be clicked.
+    private Optional<String> shapeAt(Point p) {
+        Frame f = frame;
+        if (f == null) {
+            return Optional.empty();
+        }
+        Surface cam = new Surface(f.camera(), surface);
+        BasicStroke near = new BasicStroke(2 * LINE_REACH, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
+        List<MapItem> items = store.all();
+        for (int i = items.size() - 1; i >= 0; i--) {
+            MapItem item = items.get(i);
+            if (item.shape().isEmpty() || store.isHidden(item.uid())) {
+                continue;
+            }
+            for (Path2D.Double line : ItemGraphics.screenLines(cam, item, item.shape().get())) {
+                if (near.createStrokedShape(line).contains(p)) {
+                    return Optional.of(item.uid());
+                }
+            }
+        }
         return Optional.empty();
     }
 
