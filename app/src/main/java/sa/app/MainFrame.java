@@ -257,7 +257,8 @@ public final class MainFrame extends JFrame {
             () -> sa.app.maps.MapSetBuilder.pane(app, this));
         reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, () -> ChatsPane.create(app));
         reg("properties", "Properties", "settings", Pane.Side.RIGHT, true, () -> PropertiesPane.create(app));
-        reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false, LayoutPanes::dataPackages);
+        reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false,
+            () -> sa.app.panes.DataPackagesPane.create(app));
         reg("datasync", "Data Sync", "sync", Pane.Side.RIGHT, false, LayoutPanes::dataSync);
         reg("2525", "2525", "military_tech", Pane.Side.RIGHT, false, LayoutPanes::tacGraphics);
         reg("tracks", "Tracks", "conversion_path", Pane.Side.RIGHT, false, () -> sa.app.panes.TracksPane.create(app));

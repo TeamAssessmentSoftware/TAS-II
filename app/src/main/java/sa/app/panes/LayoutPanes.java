@@ -94,14 +94,6 @@ public final class LayoutPanes {
             PaneKit.table("Name", "State"));
     }
 
-    /** Data Packages pane. */
-    public static JComponent dataPackages() {
-        return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "New data package", null),
-            PaneKit.tool("cloud_download", null, "Download from TAK Server", null),
-            PaneKit.tool("table_rows", null, "Transfer log", null), PaneKit.tool("folder_open", null, "Import", null)),
-            PaneKit.table("Name", "Modified By", "Size"));
-    }
-
     /** Data Sync pane for TAK Server missions. */
     public static JComponent dataSync() {
         JTextField search = new JTextField(8);
