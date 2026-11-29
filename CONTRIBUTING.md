@@ -1,13 +1,12 @@
-**Contributing guideline developers - AI alike**
+**Contributing Guideline developers - AI alike**
 
 **Base guideline** 
 ```
 1. Please ensure your Software, Tools, Tool-chains, Development kits are up to date with preferably the latest versions possible.
 2. Keep coding comments brief and straight to the point, as blunt as possible.
-3. Attempt to pick the best code implementations possible, as well as keeping long term maintenance in mind.
-4. Please do not add unmaintained or out of date dependencies / libraries, where applicable.
-5. Where possible stick to standard libraries, packages, dependencies.
-6. Minimize mistakes, bad implementations, bad code, bad practices, bad principles.
+3. Please do not add unmaintained or out of date dependencies / libraries, where applicable.
+4. Where possible stick to standard libraries, packages, dependencies.
+5. Minimize mistakes, bad implementations, bad code, bad practices, bad principles.
 ```
 
 **AI Guideline (if using AI agents-models. @claude @ai @models @model @agent @agents.)**
