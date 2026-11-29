@@ -48,6 +48,7 @@ These parts keep their own licenses:
 
 - TAS II ships no map data apart from NASA's Blue Marble image.
 - Maps, elevation and place search come from online services that you choose. Each service has its own terms, including limits on heavy or offline use. You are responsible for following them and for any keys you enter.
+- Map Set Builder does not save maps whose providers forbid saving their tiles for offline use, such as the OpenStreetMap, OpenStreetMap France, OpenTopoMap, VersaTiles, EOX and Esri public tile servers, Bing, Google, Azure and Cesium ion. For servers you add yourself, it is up to you to check that their terms allow it.
 - TAS II does not show map credits on the globe. When you share or publish a view of a map, credit its provider as its terms require.
 - Place search uses OpenStreetMap's Nominatim. Search data © OpenStreetMap contributors, under the Open Database License.
 
