@@ -285,8 +285,8 @@ public final class GlobePane extends JComponent {
         }
         if (active) {
             g.setColor(new Color(0x00E5FF));
-            g.setStroke(new BasicStroke(3));
-            g.drawRect(1, 1, getWidth() - 3, getHeight() - 3);
+            g.setStroke(new BasicStroke(2));
+            g.drawRect(1, 1, getWidth() - 2, getHeight() - 2);
         }
         g.dispose();
     }
