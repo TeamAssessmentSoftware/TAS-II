@@ -654,19 +654,19 @@ public final class MainFrame extends JFrame {
     }
 
     // Passes each click on the active globe to a tool until the same tool's button is clicked again.
-    private void follow(String tool, String prompt, Consumer<GeoPoint> place) {
+    private void follow(String tool, String prompt, java.util.function.Consumer<GeoPoint> place) {
         globe().ifPresent(g -> {
             if (g.isArmed(follows.get(tool))) {
                 g.cancelInteraction();
                 return;
             }
-            Consumer<GeoPoint>[] handler = new Consumer[1];
-            handler[0] = p -> {
+            var handler = new java.util.concurrent.atomic.AtomicReference<java.util.function.Consumer<GeoPoint>>();
+            handler.set(p -> {
                 place.accept(p);
-                g.armPick(prompt, handler[0]);
-            };
-            follows.put(tool, handler[0]);
-            g.armPick(prompt, handler[0]);
+                g.armPick(prompt, handler.get());
+            });
+            follows.put(tool, handler.get());
+            g.armPick(prompt, handler.get());
         });
     }
 
