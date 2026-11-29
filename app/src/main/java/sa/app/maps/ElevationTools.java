@@ -192,6 +192,12 @@ public final class ElevationTools {
         String url = app.tiles.register(LAYER, (z, x, y) -> tile(mode, cells, colors, z, x, y));
         shown = app.layers.addCustom(new sa.engine.ImagerySource.UrlTemplate("Terrain Discovery (" + mode + ")", url,
             java.util.Map.of(), 0, 16, 256, false, "", 0));
+        if (shown != null) {
+            shown.setBounds(new double[] {cells.stream().mapToDouble(Dted.Cell::west).min().orElse(-180),
+                cells.stream().mapToDouble(Dted.Cell::south).min().orElse(-90),
+                cells.stream().mapToDouble(Dted.Cell::east).max().orElse(180),
+                cells.stream().mapToDouble(Dted.Cell::north).max().orElse(90)});
+        }
     }
 
     private static void clear(AppContext app) {

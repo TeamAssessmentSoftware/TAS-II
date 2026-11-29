@@ -168,6 +168,18 @@ public final class GlobePane extends JComponent {
         return controller;
     }
 
+    /** Flies straight down over a box given as west, south, east and north in degrees, high enough to see it all. */
+    public void flyToArea(double[] box) {
+        if (controller == null || box == null || box.length < 4) {
+            return;
+        }
+        double lat = (box[1] + box[3]) / 2;
+        double wide = (box[2] - box[0]) * 111_320.0 * Math.cos(Math.toRadians(lat));
+        double tall = (box[3] - box[1]) * 111_320.0;
+        double height = Math.max(800, Math.min(15_000_000, Math.max(wide, tall) * 1.3));
+        controller.flyTo(sa.engine.CameraState.lookingDown(lat, (box[0] + box[2]) / 2, height), 1200);
+    }
+
     public GlobeView view() {
         return view;
     }

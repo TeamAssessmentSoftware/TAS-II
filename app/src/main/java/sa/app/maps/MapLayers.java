@@ -22,6 +22,7 @@ public final class MapLayers {
         final LayerId id;
         final boolean imagery;
         final Map<Integer, Float> opacity = new LinkedHashMap<>();
+        private volatile double[] bounds;
 
         Layer(String key, String name, LayerId id, boolean imagery) {
             this.key = key;
@@ -40,6 +41,16 @@ public final class MapLayers {
 
         public boolean isImagery() {
             return imagery;
+        }
+
+        /** The area the layer covers as west, south, east and north in degrees, when it is known. */
+        public java.util.Optional<double[]> bounds() {
+            double[] b = bounds;
+            return b == null ? java.util.Optional.empty() : java.util.Optional.of(b.clone());
+        }
+
+        public void setBounds(double[] box) {
+            bounds = box == null ? null : box.clone();
         }
     }
 

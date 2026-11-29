@@ -9,6 +9,7 @@ assertj = "3.27.7"
 archunit = "1.5.1"
 gson = "2.15.0"
 jserialcomm = "2.11.4"
+sqlite = "3.54.1.0"
 
 [libraries]
 flatlaf = { module = "com.formdev:flatlaf", version.ref = "flatlaf" }
@@ -28,3 +29,4 @@ assertj = { module = "org.assertj:assertj-core", version.ref = "assertj" }
 archunit = { module = "com.tngtech.archunit:archunit-junit5", version.ref = "archunit" }
 gson = { module = "com.google.code.gson:gson", version.ref = "gson" }
 jserialcomm = { module = "com.fazecast:jSerialComm", version.ref = "jserialcomm" }
+sqlite = { module = "org.xerial:sqlite-jdbc", version.ref = "sqlite" }

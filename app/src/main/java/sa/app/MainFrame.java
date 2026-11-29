@@ -109,6 +109,7 @@ public final class MainFrame extends JFrame {
         // Shows incoming emergencies in System Messages.
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid));
         sa.app.maps.ElevationTools.restore(app);
+        sa.app.maps.ImageryFiles.restore(app);
         app.projects.onBanner((text, argb) -> {
             GlobePane.setProjectBanner(text, argb == null ? null : new Color(argb, true));
             app.workspace.globes().forEach(GlobePane::repaint);
@@ -292,7 +293,8 @@ public final class MainFrame extends JFrame {
             .separator()
             .button("connectimagery", "Connect to Imagery Server", "cloud_download", "Add an XYZ, WMS, WMTS, TMS or 3D Tiles server",
                 () -> AddLayerDialog.show(this, app))
-            .button("imageryfiles", "Load Imagery Files", "image", LATER, () -> { })
+            .button("imageryfiles", "Load Imagery Files", "image", "Load GeoTIFF, MBTiles or GeoPackage imagery as map"
+                + " layers", () -> sa.app.maps.ImageryFiles.load(this, app))
             .button("modelfiles", "Load Model Files", "folder_open", LATER, () -> { })
             .separator()
             .button("elevationfiles", "Load Elevation Files", "landscape_2", "Load DTED files or a folder of them for"
@@ -407,7 +409,7 @@ public final class MainFrame extends JFrame {
         ribbon.setIcon("glinfo", Icons.picture("opengl", 34, 30));
 
         ribbon.select("Home");
-        for (String id : List.of("imageryfiles", "modelfiles", "image",
+        for (String id : List.of("modelfiles", "image",
             "mapset", "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);

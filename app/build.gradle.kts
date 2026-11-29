@@ -14,6 +14,7 @@ dependencies {
     implementation(libs.slf4j.api)
     implementation(libs.gson)
     implementation(libs.jserialcomm)
+    implementation(libs.sqlite)
     runtimeOnly(libs.slf4j.simple)
     testImplementation(libs.archunit)
 }

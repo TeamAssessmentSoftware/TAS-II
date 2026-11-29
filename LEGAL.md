@@ -37,6 +37,8 @@ These parts keep their own licenses:
 | JSVG | MIT |
 | Gson | Apache 2.0 |
 | jSerialComm | Apache 2.0, or LGPL 3.0 |
+| SQLite JDBC, by Xerial | Apache 2.0 |
+| SQLite | Public domain |
 | SLF4J | MIT |
 | Material Symbols icons, by Google | Apache 2.0 |
 | Eclipse Temurin Java runtime, in the installers | GPL 2.0 with the Classpath Exception |
@@ -46,7 +48,7 @@ These parts keep their own licenses:
 
 - TAS II ships no map data apart from NASA's Blue Marble image.
 - Maps, elevation and place search come from online services that you choose. Each service has its own terms, including limits on heavy or offline use. You are responsible for following them and for any keys you enter.
-- Each map's credit shows on the globe while that map is visible.
+- TAS II does not show map credits on the globe. When you share or publish a view of a map, credit its provider as its terms require.
 - Place search uses OpenStreetMap's Nominatim. Search data © OpenStreetMap contributors, under the Open Database License.
 
 3D terrain and the Elev readout use the Terrain Tiles elevation dataset. Its sources ask for this credit:

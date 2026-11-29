@@ -65,7 +65,15 @@ public final class MapsPane {
                 selected[0] = null;
             }
         });
-        JButton goTo = PaneKit.tool("travel_explore", "Go To", "Fly to the selected layer", null);
+        JButton goTo = PaneKit.tool("travel_explore", "Go To", "Fly to the selected layer", () -> {
+            Optional<double[]> box = Optional.ofNullable(selected[0]).flatMap(layers::layer)
+                .flatMap(MapLayers.Layer::bounds);
+            if (box.isPresent() && app.activeGlobe() != null) {
+                app.activeGlobe().flyToArea(box.get());
+            } else if (selected[0] != null) {
+                app.notify("That layer covers the whole world, so there is no one place to go to");
+            }
+        });
         JButton props = PaneKit.tool("settings", "Properties", "Opacity of the selected layer in the focused workspace",
             () -> Optional.ofNullable(selected[0]).flatMap(layers::layer).ifPresent(l -> opacity(app, l, delete)));
         JButton clear = new JButton("Clear");
@@ -130,7 +138,7 @@ public final class MapsPane {
             if (favBody.getComponentCount() == 0) {
                 favBody.add(PaneKit.hint("Star a layer to keep it here."));
             }
-            list.add(stackSection(app, g));
+            list.add(stackSection(app, g, selected, refresh[0]));
             list.add(section("Favorite Layers", favBody));
             for (var grp : imageryGroups.entrySet()) {
                 if (grp.getValue().getComponentCount() == 0) {
@@ -300,7 +308,7 @@ public final class MapsPane {
 
 
     /** Layer Stack section listing the drawn imagery, top layer first. */
-    private static JComponent stackSection(AppContext app, GlobePane g) {
+    private static JComponent stackSection(AppContext app, GlobePane g, String[] selected, Runnable refresh) {
         MapLayers layers = app.layers;
         JPanel body = PaneKit.column();
         java.util.List<MapLayers.Layer> stack = layers.imageryStack();
@@ -320,11 +328,23 @@ public final class MapsPane {
             });
             JLabel name = new JLabel(l.name() + (alpha > 0f && alpha < 1f ? "  " + Math.round(alpha * 100) + "%" : ""));
             name.setForeground(alpha > 0f ? ONLINE : Theme.palette().textDim());
+            name.setToolTipText("Select for Delete, Go To and Properties");
+            name.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+            name.addMouseListener(new MouseAdapter() {
+                @Override
+                public void mouseClicked(MouseEvent e) {
+                    selected[0] = l.key();
+                    refresh.run();
+                }
+            });
             JButton up = PaneKit.tool("keyboard_arrow_up", null, "Move up the stack", () -> layers.restack(l, 1));
             JButton down = PaneKit.tool("keyboard_arrow_down", null, "Move down the stack", () -> layers.restack(l, -1));
             up.setEnabled(i < stack.size() - 1);
             down.setEnabled(i > 0);
-            body.add(PaneKit.stretch(eye, new JComponent[] {name}, up, down));
+            JPanel row = PaneKit.stretch(eye, new JComponent[] {name}, up, down);
+            row.setOpaque(l.key().equals(selected[0]));
+            row.setBackground(Theme.palette().line());
+            body.add(row);
         }
         if (stack.size() > 1) {
             body.add(PaneKit.row(PaneKit.command("Cycle", "sync", layers::cycle)));
