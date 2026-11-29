@@ -47,8 +47,9 @@ public final class Nmea {
         for (int i = 1; i < star; i++) {
             sum ^= s.charAt(i);
         }
-        if (Character.digit(s.charAt(star + 1), 16) * 16 + Character.digit(s.charAt(star + 2), 16) != sum
-            || Character.digit(s.charAt(star + 1), 16) < 0 || Character.digit(s.charAt(star + 2), 16) < 0) {
+        int hi = Character.digit(s.charAt(star + 1), 16);
+        int lo = Character.digit(s.charAt(star + 2), 16);
+        if (hi < 0 || lo < 0 || hi * 16 + lo != sum) {
             return Optional.empty();
         }
         String[] f = s.substring(1, star).split(",", -1);
