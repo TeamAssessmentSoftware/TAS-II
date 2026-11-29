@@ -108,6 +108,45 @@ class NmeaTest {
         assertThat(third.satellites()).isEqualTo(gga.get("satellites").getAsInt());
     }
 
+    // A sentence with its checksum, the exclusive or of every character between $ and *.
+    private static String sentence(String body) {
+        int sum = 0;
+        for (char c : body.toCharArray()) {
+            sum ^= c;
+        }
+        return "$" + body + "*" + String.format("%02X", sum);
+    }
+
+    @Test
+    void valuesNoReceiverCouldSendAreUnknown() {
+        Nmea.Gga far = (Nmea.Gga) Nmea.parse(sentence("GPGGA,123519,9100.000,N,01131.000,E,1,08,0.9,1e308,M,1e308,M,,"))
+            .orElseThrow();
+        assertThat(far.latitude()).as("91 degrees north").isNaN();
+        assertThat(far.longitude()).isCloseTo(11 + 31.0 / 60, within(1e-9));
+        assertThat(far.altitudeMsl()).isNaN();
+        assertThat(far.geoidSeparation()).isNaN();
+        Nmea.Gga minutes = (Nmea.Gga) Nmea.parse(sentence("GPGGA,123519,4860.500,N,01131.000,E,99,120,500,545.4,M,46.9,M,,"))
+            .orElseThrow();
+        assertThat(minutes.latitude()).as("60 minutes or more").isNaN();
+        assertThat(minutes.quality()).as("an unknown quality means no fix").isZero();
+        assertThat(minutes.satellites()).isEqualTo(-1);
+        assertThat(minutes.hdop()).isNaN();
+        Nmea.Rmc r = (Nmea.Rmc) Nmea.parse(sentence("GPRMC,123519,A,4807.038,N,01131.000,E,Infinity,400.0,230394,003.1,W"))
+            .orElseThrow();
+        assertThat(r.speedKnots()).isNaN();
+        assertThat(r.course()).isNaN();
+        assertThat(r.latitude()).isCloseTo(48 + 7.038 / 60, within(1e-9));
+
+        NmeaFixer fixer = new NmeaFixer();
+        assertThat(fixer.accept(far)).as("no position without a latitude").isEmpty();
+        GnssFix fix = fixer.accept(Nmea.parse(sentence("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,1e308,M,46.9,M,,"))
+            .orElseThrow()).orElseThrow();
+        assertThat(fix.altitudeMsl()).isNaN();
+        assertThat(fix.hae()).as("an unknown height stays unknown").isNaN();
+        assertThat(fixer.accept(Nmea.parse(sentence("GPGGA,123519,4807.038,N,01131.000,E,-3,08,0.9,545.4,M,46.9,M,,"))
+            .orElseThrow())).as("a negative quality is no fix").isEmpty();
+    }
+
     @Test
     void sentencesWithoutAFixGiveNoPosition() throws Exception {
         NmeaFixer fixer = new NmeaFixer();
