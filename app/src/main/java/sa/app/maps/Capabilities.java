@@ -86,13 +86,22 @@ public final class Capabilities {
             for (int i = 0; i < links.getLength(); i++) {
                 Element e = (Element) links.item(i);
                 String id = childText(e, "Identifier");
-                String text = id != null ? id : e.getChildElementCount() == 0 ? e.getTextContent() : null;
+                String text = id != null ? id : hasElements(e) ? null : e.getTextContent();
                 if (text != null && !text.isBlank()) {
                     sets.add(text.strip());
                 }
             }
         }
         return new Offer(new ArrayList<>(layers), new ArrayList<>(sets));
+    }
+
+    private static boolean hasElements(Element e) {
+        for (Node n = e.getFirstChild(); n != null; n = n.getNextSibling()) {
+            if (n instanceof Element) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Text of the first direct child with a local name.

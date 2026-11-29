@@ -7,6 +7,7 @@ import java.awt.Insets;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -28,6 +29,7 @@ import sa.engine.TilesetSource;
 public final class AddLayerDialog {
 
     private static final String[] KINDS = {"XYZ tiles", "WMS", "WMTS", "TMS", "3D Tiles / terrain"};
+    private static final String SERVERS = "imagery.servers";
 
     private AddLayerDialog() {
     }
@@ -37,15 +39,49 @@ public final class AddLayerDialog {
         d.setModalityType(java.awt.Dialog.ModalityType.APPLICATION_MODAL);
         JComboBox<String> kind = new JComboBox<>(KINDS);
         JTextField name = new JTextField(24);
-        JTextField url = new JTextField(32);
-        JTextField layer = new JTextField(20);
-        JTextField matrixSet = new JTextField(20);
+        JTextArea headers = new JTextArea(3, 32);
+        headers.setToolTipText("One per line, as Name: value");
+        JComboBox<String> urlBox = new JComboBox<>(app.settings.get(SERVERS, "").isBlank() ? new String[0]
+            : app.settings.get(SERVERS, "").split("\n"));
+        urlBox.setEditable(true);
+        urlBox.setSelectedItem("");
+        JTextField url = (JTextField) urlBox.getEditor().getEditorComponent();
+        JComboBox<String> layerBox = new JComboBox<>();
+        layerBox.setEditable(true);
+        JTextField layer = (JTextField) layerBox.getEditor().getEditorComponent();
+        JComboBox<String> matrixBox = new JComboBox<>();
+        matrixBox.setEditable(true);
+        JTextField matrixSet = (JTextField) matrixBox.getEditor().getEditorComponent();
+        JLabel capsNote = new JLabel(" ");
+        JButton getLayers = PaneKit.command("Get Layers", "refresh", () -> {
+            String u = url.getText().trim();
+            boolean wmts = kind.getSelectedIndex() == 2;
+            if (u.isEmpty() || (kind.getSelectedIndex() != 1 && !wmts)) {
+                capsNote.setText("Get Layers works for WMS and WMTS servers");
+                return;
+            }
+            capsNote.setText("Asking the server...");
+            Map<String, String> h = parseHeaders(headers.getText());
+            sa.app.comms.HttpLogins.header(app.settings, u).ifPresent(v -> h.putIfAbsent("Authorization", v));
+            Thread.ofVirtual().name("capabilities").start(() -> {
+                try {
+                    sa.app.maps.Capabilities.Offer offer = sa.app.maps.Capabilities.fetch(u, wmts, h);
+                    SwingUtilities.invokeLater(() -> {
+                        layerBox.removeAllItems();
+                        offer.layers().forEach(layerBox::addItem);
+                        matrixBox.removeAllItems();
+                        offer.matrixSets().forEach(matrixBox::addItem);
+                        capsNote.setText(offer.layers().size() + " layers");
+                    });
+                } catch (java.io.IOException | IllegalArgumentException ex) {
+                    SwingUtilities.invokeLater(() -> capsNote.setText("Cannot read the layers: " + ex.getMessage()));
+                }
+            });
+        });
         JTextField format = new JTextField("image/png", 12);
         JCheckBox geographic = new JCheckBox("EPSG:4326 tiling");
         JSpinner maxLevel = new JSpinner(new SpinnerNumberModel(19, 1, 24, 1));
         JSpinner refresh = new JSpinner(new SpinnerNumberModel(0, 0, 86_400, 60));
-        JTextArea headers = new JTextArea(3, 32);
-        headers.setToolTipText("One per line, as Name: value");
         JLabel error = new JLabel(" ");
         error.setForeground(Theme.palette().alert());
 
@@ -54,11 +90,12 @@ public final class AddLayerDialog {
         int r = 0;
         r = row(f, r, "Type", kind);
         r = row(f, r, "Name", name);
-        r = row(f, r, "URL", url);
+        r = row(f, r, "URL", urlBox);
         r = row(f, r, "", PaneKit.hint("XYZ uses {z}/{x}/{y} (or {-y} for TMS rows). {date} and {datetime} are "
             + "filled with the current time for live feeds."));
-        r = row(f, r, "Layer", layer);
-        r = row(f, r, "Tile matrix set", matrixSet);
+        r = row(f, r, "", PaneKit.row(getLayers, capsNote));
+        r = row(f, r, "Layer", layerBox);
+        r = row(f, r, "Tile matrix set", matrixBox);
         r = row(f, r, "Format", format);
         r = row(f, r, "", geographic);
         r = row(f, r, "Max level", maxLevel);
@@ -88,6 +125,11 @@ public final class AddLayerDialog {
                     case 3 -> app.layers.addCustom(new ImagerySource.Tms(n, u, null, h, max, null, ref));
                     default -> app.layers.addCustomTileset(new TilesetSource.Url(n, u, h));
                 }
+                java.util.LinkedHashSet<String> saved = new java.util.LinkedHashSet<>();
+                saved.add(u);
+                saved.addAll(java.util.Arrays.asList(app.settings.get(SERVERS, "").split("\n")));
+                saved.remove("");
+                app.settings.set(SERVERS, String.join("\n", saved.stream().limit(20).toList()));
                 d.dispose();
             } catch (IllegalArgumentException ex) {
                 error.setText(ex.getMessage());
