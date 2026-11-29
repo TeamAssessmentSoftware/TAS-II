@@ -26,6 +26,8 @@ public final class AppContext {
     public final sa.app.plugins.Plugins plugins;
     public final MapItemStore store;
     public final Comms comms;
+    // Our shared DP1 to DP3 pointers.
+    public final sa.app.comms.DigitalPointers pointers;
     public final GlobeEngine engine;
     public final MapLayers layers;
     public final Workspace workspace;
