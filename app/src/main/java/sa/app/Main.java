@@ -38,6 +38,10 @@ public final class Main {
         Product.makePrivate(Product.dataDir(), Product.cacheDir());
         Settings settings = Settings.load();
         Theme.install(Palette.TAKX);
+        // Standard detail lets each imagery texel cover two screen pixels, halving the data for a softer map.
+        if (System.getProperty("sa.imagery.sse") == null) {
+            System.setProperty("sa.imagery.sse", "standard".equals(settings.get(Settings.MAP_DETAIL, "sharp")) ? "2.0" : "1.0");
+        }
 
         GlobeEngine engine = null;
         String failure = null;

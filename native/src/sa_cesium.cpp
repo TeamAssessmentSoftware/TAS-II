@@ -870,6 +870,9 @@ SA_API int32_t sa_tileset_add_overlay(sa_tileset* ts, const sa_overlay_desc* d) 
     try {
         sa_runtime* rt = ts->rt;
         RasterOverlayOptions ro;
+        if (d->sse_tenths > 0) {
+            ro.maximumScreenSpaceError = d->sse_tenths / 10.0;
+        }
         std::string name = str(d->name);
         ro.loadErrorCallback = [rt, name](const RasterOverlayLoadFailureDetails& f) {
             rt->loadError("overlay " + name + ": " + f.message);

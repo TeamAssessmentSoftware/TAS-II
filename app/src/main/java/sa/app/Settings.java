@@ -29,6 +29,7 @@ public final class Settings {
     public static final String ROLE = "self.role";
     public static final String THEME = "ui.theme";
     public static final String COORD_FORMAT = "ui.coordFormat";
+    public static final String MAP_DETAIL = "map.detail";
     public static final String MESH_ENABLED = "net.mesh";
     /** Saved TAK Servers, one per line. */
     public static final String SERVERS = "net.servers";

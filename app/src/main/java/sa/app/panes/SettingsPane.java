@@ -134,7 +134,12 @@ public final class SettingsPane {
         format.setSelectedItem(sa.core.coord.CoordFormat.valueOf(s.get(Settings.COORD_FORMAT, "MGRS")).label());
         format.addActionListener(e -> s.set(Settings.COORD_FORMAT,
             sa.core.coord.CoordFormat.values()[format.getSelectedIndex()].name()));
-        return form(new String[] {"Coordinate display"}, format);
+        JComboBox<String> detail = new JComboBox<>(new String[] {"Sharp", "Standard"});
+        detail.setSelectedIndex("standard".equals(s.get(Settings.MAP_DETAIL, "sharp")) ? 1 : 0);
+        detail.addActionListener(e -> s.set(Settings.MAP_DETAIL, detail.getSelectedIndex() == 1 ? "standard" : "sharp"));
+        JLabel note = PaneKit.hint("Sharp maps load about twice the imagery data of Standard. A change applies when"
+            + " TAS II next starts.");
+        return form(new String[] {"Coordinate display", "Map detail", ""}, format, detail, note);
     }
 
     private static JComponent networkPreferences(AppContext app) {

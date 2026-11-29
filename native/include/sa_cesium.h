@@ -14,7 +14,7 @@
 extern "C" {
 #endif
 
-#define SA_ABI_VERSION 2
+#define SA_ABI_VERSION 3
 
 typedef struct sa_runtime sa_runtime;
 typedef struct sa_tileset sa_tileset;
@@ -93,7 +93,7 @@ typedef struct sa_overlay_desc {
     int32_t max_level;            // 0 means the loader's default
     int32_t tile_size;            // 0 means 256
     int32_t geographic;           // 1 for EPSG:4326 tiling, else Web Mercator
-    int32_t reserved;
+    int32_t sse_tenths;           // screen pixels per imagery texel in tenths, or 0 for the default
 } sa_overlay_desc;
 
 SA_API int32_t sa_abi_version(void);

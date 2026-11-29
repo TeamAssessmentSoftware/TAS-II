@@ -26,11 +26,13 @@ import sa.engine.TilesetSource;
 /** Bindings to the sa_cesium shim, called from the render thread only. */
 public final class CesiumNative implements AutoCloseable {
 
-    public static final int ABI_VERSION = 2;
+    public static final int ABI_VERSION = 3;
 
     private static final int EVENT_SIZE = 88;
     private static final int PRIMITIVE_SIZE = 232;
     private static final int OVERLAY_DESC_SIZE = 104;
+    // Screen pixels allowed per imagery texel, in tenths.
+    private static final int IMAGERY_DETAIL = (int) Math.round(10 * Double.parseDouble(System.getProperty("sa.imagery.sse", "1.0")));
 
     private static final Linker LINKER = Linker.nativeLinker();
 
@@ -270,6 +272,7 @@ public final class CesiumNative implements AutoCloseable {
     public int addOverlay(long ts, ImagerySource src) {
         try (Arena call = Arena.ofConfined()) {
             MemorySegment d = call.allocate(OVERLAY_DESC_SIZE, 8);
+            d.set(JAVA_INT, 100, IMAGERY_DETAIL);
             put(call, d, 0, src.name());
             put(call, d, 16, headerLines(src.headers()));
             switch (src) {
