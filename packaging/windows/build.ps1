@@ -4,6 +4,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
+# Runs a native tool, passing on its output, and fails on a non-zero exit code rather than on stderr text.
+function Invoke-Tool([string]$what, [scriptblock]$command) {
+    $ErrorActionPreference = 'Continue'
+    & $command 2>&1 | ForEach-Object { "$_" }
+    if ($LASTEXITCODE -ne 0) { throw "$what failed with exit code $LASTEXITCODE" }
+}
+
 $root = (Resolve-Path "$PSScriptRoot\..\..").Path
 $version = (Get-Content "$root\VERSION" -Raw).Trim()
 $jars = "$root\app\build\install\app\lib"
@@ -21,17 +28,16 @@ Copy-Item "$jars\*.jar" "$work\input"
 Copy-Item $shim "$work\input"
 
 # The runtime holds only the modules the jars use, plus extra charsets for CoT from other systems.
-$modules = & "$jdk\bin\jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 (Get-ChildItem "$work\input\*.jar").FullName
-& "$jdk\bin\jlink" --add-modules "$modules,jdk.charsets" --strip-debug --no-man-pages --no-header-files `
-    --compress zip-6 --output "$work\runtime"
-if ($LASTEXITCODE -ne 0) { throw 'jlink failed' }
+$modules = Invoke-Tool 'jdeps' { & "$jdk\bin\jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 (Get-ChildItem "$work\input\*.jar").FullName }
+$modules = ($modules | Select-Object -Last 1).Trim()
+Invoke-Tool 'jlink' { & "$jdk\bin\jlink" --add-modules "$modules,jdk.charsets" --strip-debug --no-man-pages `
+    --no-header-files --compress zip-6 --output "$work\runtime" }
 
-& "$jdk\bin\jpackage" --type app-image --dest "$work\image" --name tas-ii --app-version $version `
+Invoke-Tool 'jpackage' { & "$jdk\bin\jpackage" --type app-image --dest "$work\image" --name tas-ii --app-version $version `
     --vendor 'Team Assessment Software' --runtime-image "$work\runtime" --input "$work\input" `
     --main-jar "app-$version.jar" --main-class sa.app.Main --icon "$PSScriptRoot\tas-ii.ico" `
     --java-options '--enable-native-access=ALL-UNNAMED' --java-options '--sun-misc-unsafe-memory-access=allow' `
-    --java-options '-Dsa.native.dir=$APPDIR'
-if ($LASTEXITCODE -ne 0) { throw 'jpackage failed' }
+    --java-options '-Dsa.native.dir=$APPDIR' }
 
 $image = "$work\image\tas-ii"
 New-Item -ItemType Directory -Force "$image\app\mesa" | Out-Null

@@ -14,5 +14,5 @@ $bash = @(
 if (-not $bash) { throw 'no Git Bash; install Git for Windows' }
 
 $script = (Join-Path $PSScriptRoot 'build.sh') -replace '\\', '/'
-cmd /c "call `"$vcvars`" >nul && `"$bash`" -lc `"'$script'`""
+cmd /c "call `"$vcvars`" >nul && `"$bash`" -lc `"'$script'`" 2>&1"
 if ($LASTEXITCODE -ne 0) { throw "native build failed ($LASTEXITCODE)" }
