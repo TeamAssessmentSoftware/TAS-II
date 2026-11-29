@@ -139,12 +139,18 @@ public final class ImageOverlays {
         fc.setDialogTitle("Overlay Image");
         fc.setFileFilter(new FileNameExtensionFilter("Pictures (.png, .jpg, .gif, .bmp, .tif)", "png", "jpg", "jpeg",
             "gif", "bmp", "tif", "tiff"));
+        javax.swing.JCheckBox copy = new javax.swing.JCheckBox("Copy image to project");
+        copy.setToolTipText("Keep a copy with the project so it opens even if the original moves");
+        fc.setAccessory(copy);
         if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) {
             return;
         }
-        Path file = fc.getSelectedFile().toPath();
+        Path chosen = fc.getSelectedFile().toPath();
+        boolean keepCopy = copy.isSelected();
         Thread.ofVirtual().name("overlay-read").start(() -> {
             try {
+                Path file = keepCopy ? sa.app.model.Attachments.add(sa.app.model.Attachments.folderFor(
+                    app.projects.current()), chosen) : chosen;
                 BufferedImage picture = read(file);
                 List<GeoPoint> placed = georeferenced(file);
                 SwingUtilities.invokeLater(() -> {
@@ -162,7 +168,7 @@ public final class ImageOverlays {
                         + "; drag its corners in Image Overlay to fit it");
                 });
             } catch (IOException | RuntimeException e) {
-                SwingUtilities.invokeLater(() -> app.notify("Could not open " + file.getFileName() + ": " + e.getMessage()));
+                SwingUtilities.invokeLater(() -> app.notify("Could not open " + chosen.getFileName() + ": " + e.getMessage()));
             }
         });
     }

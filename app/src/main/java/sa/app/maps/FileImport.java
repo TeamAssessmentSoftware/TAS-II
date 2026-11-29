@@ -50,6 +50,19 @@ public final class FileImport {
         choose(parent, app, "KML");
     }
 
+    /** Asks for KML or KMZ files and adds their contents as the user's own map objects. */
+    public static void chooseAsObjects(Component parent, AppContext app) {
+        asObjects = true;
+        try {
+            choose(parent, app, "KML");
+        } finally {
+            asObjects = false;
+        }
+    }
+
+    // True while an import should add map objects instead of an overlay.
+    private static volatile boolean asObjects;
+
     /** Asks for files of a format, named as on the Data tab, and imports them. */
     public static void choose(Component parent, AppContext app, String format) {
         JFileChooser fc = new JFileChooser();
@@ -73,6 +86,7 @@ public final class FileImport {
 
     /** Reads files in the background and adds each as a file overlay. */
     public static void open(Component parent, AppContext app, List<Path> files) {
+        boolean objects = asObjects;
         Thread.startVirtualThread(() -> {
             for (Path file : files) {
                 String name = file.getFileName().toString();
@@ -84,7 +98,7 @@ public final class FileImport {
                     if (features.isEmpty()) {
                         throw new IOException("it holds no positions");
                     }
-                    SwingUtilities.invokeLater(() -> add(app, name, features));
+                    SwingUtilities.invokeLater(() -> add(app, name, features, objects));
                 } catch (IOException | RuntimeException e) {
                     LOG.warn("could not import {}", file, e);
                     String msg = "Could not import " + name + ": " + e.getMessage();
@@ -100,10 +114,14 @@ public final class FileImport {
 
     /** Exports the map's visible items to a KML or KMZ file. */
     public static void export(Component parent, AppContext app) {
-        List<MapItem> items = app.store.all().stream().filter(i -> !app.store.isHidden(i.uid())).toList();
-        if (items.isEmpty()) {
+        List<MapItem> shown = app.store.all().stream().filter(i -> !app.store.isHidden(i.uid())).toList();
+        if (shown.isEmpty()) {
             JOptionPane.showMessageDialog(parent, "There is nothing on the map to export.", "KML/KMZ Export",
                 JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        List<MapItem> items = pickItems(parent, shown).orElse(null);
+        if (items == null || items.isEmpty()) {
             return;
         }
         JFileChooser fc = new JFileChooser();
@@ -230,10 +248,14 @@ public final class FileImport {
             return;
         }
         String title = format + " Export";
-        List<MapItem> items = app.store.all().stream().filter(i -> !app.store.isHidden(i.uid())).toList();
-        if (items.isEmpty()) {
+        List<MapItem> shown = app.store.all().stream().filter(i -> !app.store.isHidden(i.uid())).toList();
+        if (shown.isEmpty()) {
             JOptionPane.showMessageDialog(parent, "There is nothing on the map to export.", title,
                 JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        List<MapItem> items = pickItems(parent, shown).orElse(null);
+        if (items == null || items.isEmpty()) {
             return;
         }
         String ext = format.toLowerCase(Locale.ROOT);
@@ -267,17 +289,62 @@ public final class FileImport {
     }
 
     // Adds one file's features to the map and flies to them.
-    private static void add(AppContext app, String name, List<Kml.Feature> features) {
+    private static void add(AppContext app, String name, List<Kml.Feature> features, boolean objects) {
         String id = UUID.randomUUID().toString().substring(0, 8);
         List<MapItem> items = KmlFiles.toItems(id, features, app.comms.identity(), Instant.now());
         if (items.isEmpty()) {
             app.notify(name + " has no placemarks, lines or polygons to show.");
             return;
         }
+        if (objects) {
+            List<MapItem> mine = items.stream().map(i -> MapItem.from(i.lastEvent(), MapItem.Origin.MINE)).toList();
+            app.store.putAll(mine);
+            app.notify("Added " + mine.size() + " map objects from " + name);
+            goTo(app, mine);
+            return;
+        }
         app.store.putAll(items);
         app.files.add(new FileOverlays.Overlay(id, name, items.stream().map(MapItem::uid).toList()));
         app.notify("Imported " + items.size() + " items from " + name);
         goTo(app, items);
+    }
+
+    /** Asks which items to export and whether to leave out points at 0,0, or empty when canceled. */
+    static java.util.Optional<List<MapItem>> pickItems(Component parent, List<MapItem> items) {
+        javax.swing.JPanel boxes = new javax.swing.JPanel(new java.awt.GridLayout(0, 1));
+        List<javax.swing.JCheckBox> checks = new ArrayList<>();
+        for (MapItem i : items) {
+            javax.swing.JCheckBox c = new javax.swing.JCheckBox(i.title(), true);
+            checks.add(c);
+            boxes.add(c);
+        }
+        javax.swing.JCheckBox skipZero = new javax.swing.JCheckBox("Leave out points at 0,0", true);
+        javax.swing.JButton all = new javax.swing.JButton("Select All");
+        all.addActionListener(e -> checks.forEach(c -> c.setSelected(true)));
+        javax.swing.JButton none = new javax.swing.JButton("Select None");
+        none.addActionListener(e -> checks.forEach(c -> c.setSelected(false)));
+        javax.swing.JScrollPane scroll = new javax.swing.JScrollPane(boxes);
+        scroll.setPreferredSize(new java.awt.Dimension(360, 260));
+        javax.swing.JPanel body = new javax.swing.JPanel(new java.awt.BorderLayout(0, 6));
+        body.add(sa.app.ui.PaneKit.row(all, none), java.awt.BorderLayout.NORTH);
+        body.add(scroll, java.awt.BorderLayout.CENTER);
+        body.add(skipZero, java.awt.BorderLayout.SOUTH);
+        if (JOptionPane.showConfirmDialog(parent, body, "Choose What to Export", JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return java.util.Optional.empty();
+        }
+        List<MapItem> out = new ArrayList<>();
+        for (int k = 0; k < items.size(); k++) {
+            MapItem i = items.get(k);
+            boolean zero = Math.abs(i.position().latitude()) < 1e-9 && Math.abs(i.position().longitude()) < 1e-9;
+            if (checks.get(k).isSelected() && !(skipZero.isSelected() && zero)) {
+                out.add(i);
+            }
+        }
+        if (out.isEmpty()) {
+            JOptionPane.showMessageDialog(parent, "Nothing is left to export.", "Export", JOptionPane.INFORMATION_MESSAGE);
+        }
+        return java.util.Optional.of(out);
     }
 
     /** Flies the focused globe to show the given items. */

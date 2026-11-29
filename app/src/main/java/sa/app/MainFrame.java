@@ -342,7 +342,8 @@ public final class MainFrame extends JFrame {
             .separator()
             .button("image", "Image", "image", "Lay a picture on the map and move, stretch or turn it to fit",
                 () -> app.imageOverlays.open(this))
-            .button("kmlimport", "KML/KMZ Import", "upload_file", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app))
+            .split("kmlimport", "KML/KMZ Import", "upload_file", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app),
+                this::kmlMenu)
             .button("kmlexport", "KML/KMZ Export", "open_in_new", KML_EXPORT, () -> sa.app.maps.FileImport.export(this, app))
             .button("shp", "SHP", "description", "Import a shapefile as an overlay", () -> sa.app.maps.FileImport.choose(this, app, "SHP"))
             .button("mapset", "Map Set Builder", "grid_on", "Save maps and terrain heights over an area for use without"
@@ -834,6 +835,18 @@ public final class MainFrame extends JFrame {
         favs.addActionListener(e -> app.docks.setOpen("favorites", true));
         m.add(layers);
         m.add(favs);
+        return m;
+    }
+
+    // KML/KMZ Import choices.
+    private JPopupMenu kmlMenu() {
+        JPopupMenu m = new JPopupMenu();
+        JMenuItem overlay = new JMenuItem("Import as Overlay", Icons.get("layers", 16));
+        overlay.addActionListener(e -> sa.app.maps.FileImport.choose(this, app));
+        m.add(overlay);
+        JMenuItem objects = new JMenuItem("Import as Map Objects", Icons.get("add_location", 16));
+        objects.addActionListener(e -> sa.app.maps.FileImport.chooseAsObjects(this, app));
+        m.add(objects);
         return m;
     }
 

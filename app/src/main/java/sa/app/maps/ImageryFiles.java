@@ -67,14 +67,28 @@ public final class ImageryFiles {
         JFileChooser fc = new JFileChooser();
         fc.setDialogTitle("Load Imagery Files");
         fc.setMultiSelectionEnabled(true);
-        fc.setFileFilter(new FileNameExtensionFilter("GeoTIFF, MBTiles or GeoPackage (.tif, .mbtiles, .gpkg)", "tif",
-            "tiff", "mbtiles", "gpkg", "jp2"));
+        fc.setFileSelectionMode(JFileChooser.FILES_AND_DIRECTORIES);
+        fc.setFileFilter(new FileNameExtensionFilter("GeoTIFF, MBTiles or GeoPackage (.tif, .mbtiles, .gpkg), or a folder",
+            "tif", "tiff", "mbtiles", "gpkg", "jp2"));
         if (fc.showOpenDialog(parent) != JFileChooser.APPROVE_OPTION) {
             return;
         }
         List<Path> files = new ArrayList<>();
         for (File f : fc.getSelectedFiles()) {
-            files.add(f.toPath());
+            if (f.isDirectory()) {
+                try (java.util.stream.Stream<Path> s = java.nio.file.Files.list(f.toPath())) {
+                    s.filter(p -> p.getFileName().toString().toLowerCase(java.util.Locale.ROOT)
+                        .matches(".*\\.(tif|tiff|mbtiles|gpkg|jp2)")).sorted().forEach(files::add);
+                } catch (IOException e) {
+                    app.notify("Cannot read the folder " + f.getName() + ": " + e.getMessage());
+                }
+            } else {
+                files.add(f.toPath());
+            }
+        }
+        if (files.isEmpty()) {
+            app.notify("No imagery files there");
+            return;
         }
         openAll(app, files, true);
     }
