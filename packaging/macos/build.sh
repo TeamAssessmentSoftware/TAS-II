@@ -33,7 +33,7 @@ shopt -s nullglob
 plugins=("$WORK"/input/plugins/*.jar)
 shopt -u nullglob
 modules=$("$JDK/bin/jdeps" --ignore-missing-deps --print-module-deps --multi-release 25 "$WORK"/input/*.jar \
-    "${plugins[@]}")
+    ${plugins[@]+"${plugins[@]}"})
 "$JDK/bin/jlink" --add-modules "$modules,jdk.charsets" --strip-debug --no-man-pages --no-header-files \
     --compress zip-6 --output "$WORK/runtime"
 
