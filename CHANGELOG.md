@@ -22,6 +22,7 @@
 - Maps tab: Load Elevation Files loads DTED (levels 0 to 2, files or folders) for the 3D terrain and the Elev readout, which use it ahead of downloaded heights and without the network where it covers; it loads again at the next start. Terrain Discovery shows the loaded DTED's coverage, its resolution, or a false color image of its heights.
 - Maps tab: Load Imagery Files adds GeoTIFF (WGS 84, Web Mercator or UTM, with its overviews and NoData), MBTiles and Web Mercator GeoPackage files as map layers, flies to the first, and loads them again at the next start.
 - Maps pane: layers in the Layer Stack can be selected for Delete and Properties, and Go To flies to a loaded file's area.
+- Maps tab: Image lays a picture (PNG, JPEG, GIF, BMP or TIFF) on the map, over the view or where a GeoTIFF's tags place it. In the Image Overlay pane, Adjust lets you drag its corners to fit it to the ground or drag inside it to move it, and you can turn it, fit it to the view, set its opacity, go to it or remove it. Pictures load again at the next start.
 - Range & Bearing tab: Drifter moves a marker on a constant heading or along a route at a set speed, with an optional start delay, to estimate where something without GPS is now. Play, pause, reset, edit or delete each one, or move them all ahead by some minutes for planning. A new report from the network puts a drifting marker back where it was reported.
 - Data tab: import GPX, CSV and recorded NMEA logs, and export GPX and CSV.
 - Maps tab: import shapefiles in WGS 84, UTM or Web Mercator.
