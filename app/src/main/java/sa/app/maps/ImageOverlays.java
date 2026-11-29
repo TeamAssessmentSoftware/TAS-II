@@ -226,12 +226,17 @@ public final class ImageOverlays {
         }
     }
 
-    /** Moves a picture's corners and draws it again there. */
-    public void setCorners(Overlay o, List<GeoPoint> corners) {
+    /** Moves a picture's corners and draws it again there, or refuses corners that would fold the picture over. */
+    public boolean setCorners(Overlay o, List<GeoPoint> corners) {
+        if (!convex(corners)) {
+            app.notify("Image Overlay: keep the corners in order around the picture so it does not fold over");
+            return false;
+        }
         o.corners = List.copyOf(corners);
         show(o);
         save();
         fire();
+        return true;
     }
 
     public void setOpacity(Overlay o, float opacity, boolean done) {
