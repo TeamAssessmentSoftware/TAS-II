@@ -52,11 +52,15 @@ public final class ImageOverlays {
     private static final double RADIUS = 6378137.0;
     private static final double WORLD = 2 * Math.PI * RADIUS;
 
+    // One size of a picture as premultiplied ARGB pixels in rows.
+    private record Level(int[] pixels, int width, int height) {
+    }
+
     /** One picture on the map, with its corners in picture order from the top left going clockwise. */
     public static final class Overlay {
         private final Path file;
-        private final BufferedImage image;
-        private final int[] pixels;
+        // The picture at full size and then at each half size down to one pixel.
+        private final List<Level> levels;
         private volatile List<GeoPoint> corners;
         private volatile float opacity = 1f;
         private MapLayers.Layer layer;
@@ -64,8 +68,7 @@ public final class ImageOverlays {
 
         Overlay(Path file, BufferedImage picture, List<GeoPoint> corners) {
             this.file = file;
-            this.image = argb(picture);
-            this.pixels = ((DataBufferInt) image.getRaster().getDataBuffer()).getData();
+            this.levels = pyramid(picture);
             this.corners = List.copyOf(corners);
         }
 
@@ -346,7 +349,7 @@ public final class ImageOverlays {
             return null;
         }
         double across = left.isPresent() && right.isPresent()
-            ? sa.core.geo.Geodesy.distance(left.get(), right.get()) : 2000;
+            ? sa.core.geo.Geodesy.inverse(left.get(), right.get()).distanceMeters() : 2000;
         return rectangle(center.get(), Math.max(10, across), Math.max(10, across) * height / width);
     }
 
@@ -513,22 +516,35 @@ public final class ImageOverlays {
         adjust.setToolTipText("Drag a corner to stretch the picture, or inside it to move it");
         GlobePane.HandleEditor[] editor = new GlobePane.HandleEditor[1];
         GlobePane[] editing = new GlobePane[1];
+        Overlay[] edited = new Overlay[1];
+        boolean[] reloading = new boolean[1];
         Runnable stopEditing = () -> {
             if (editing[0] != null && editing[0].isEditing(editor[0])) {
                 editing[0].cancelInteraction();
             }
             editing[0] = null;
+            edited[0] = null;
             adjust.setSelected(false);
         };
+        // Rebuilds the list only when pictures came or went, keeping the selection and any editing in progress.
         Runnable reload = () -> {
+            if (java.util.Collections.list(model.elements()).equals(overlays)) {
+                return;
+            }
             Overlay keep = list.getSelectedValue();
-            model.clear();
-            overlays.forEach(model::addElement);
-            if (keep != null && overlays.contains(keep)) {
-                list.setSelectedValue(keep, true);
-            } else if (!model.isEmpty()) {
-                list.setSelectedIndex(model.size() - 1);
-            } else {
+            reloading[0] = true;
+            try {
+                model.clear();
+                overlays.forEach(model::addElement);
+                if (keep != null && overlays.contains(keep)) {
+                    list.setSelectedValue(keep, true);
+                } else if (!model.isEmpty()) {
+                    list.setSelectedIndex(model.size() - 1);
+                }
+            } finally {
+                reloading[0] = false;
+            }
+            if (edited[0] != null && !overlays.contains(edited[0])) {
                 stopEditing.run();
             }
         };
@@ -538,7 +554,7 @@ public final class ImageOverlays {
             if (o != null) {
                 opacity.setValue(Math.round(o.opacity * 100));
             }
-            if (!e.getValueIsAdjusting()) {
+            if (!e.getValueIsAdjusting() && !reloading[0] && o != edited[0] && edited[0] != null) {
                 stopEditing.run();
             }
         });
@@ -566,8 +582,16 @@ public final class ImageOverlays {
                 }
             };
             editing[0] = g;
+            edited[0] = o;
+            GlobePane.HandleEditor mine = editor[0];
             g.editHandles("Drag a corner to stretch " + o.name() + ", or inside it to move it. Esc when done.",
-                o.corners, editor[0], () -> SwingUtilities.invokeLater(() -> adjust.setSelected(false)));
+                o.corners, mine, () -> SwingUtilities.invokeLater(() -> {
+                    if (editor[0] == mine) {
+                        adjust.setSelected(false);
+                        edited[0] = null;
+                        editing[0] = null;
+                    }
+                }));
         });
         java.util.function.Consumer<List<GeoPoint>> place = corners -> {
             Overlay o = list.getSelectedValue();
