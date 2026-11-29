@@ -375,7 +375,8 @@ public final class MainFrame extends JFrame {
             .button("about", "About", "info", "About " + Product.NAME, this::about)
             .button("glinfo", "OpenGL Info", "memory", "The renderer the globes use", () ->
                 JOptionPane.showMessageDialog(this, app.engine == null ? "The globe did not start." : app.engine.rendererInfo()
-                    + "\n\n" + tileTraffic(app.engine.networkStats()), "OpenGL Info", JOptionPane.INFORMATION_MESSAGE))
+                    + "\n\n" + tileTraffic(app.engine.networkStats()), "OpenGL Info", JOptionPane.INFORMATION_MESSAGE,
+                    Icons.picture("opengl", 96, 48)))
             .button("help", Product.NAME + " Help", "help", "Open the " + Product.NAME + " guide", () -> openPage(HELP_URL))
             .button("report", "Report Issue", "report", "Report a problem or ask for a feature", () -> openPage(ISSUE_URL));
 
@@ -392,6 +393,8 @@ public final class MainFrame extends JFrame {
             int index = n;
             ribbon.onRightClick("dp" + n, () -> removePointer(index));
         }
+
+        ribbon.setIcon("glinfo", Icons.picture("opengl", 34, 30));
 
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
