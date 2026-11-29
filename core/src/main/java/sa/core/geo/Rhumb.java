@@ -24,11 +24,12 @@ public final class Rhumb {
         double dmu = rectifying(phi2) - mu1;
         // Change in isometric latitude per unit of rectifying latitude along the line.
         double q;
-        if (Math.abs(dmu) > 1e-9) {
+        if (Math.abs(dmu) > 1e-5) {
             q = (isometric(phi2) - isometric(phi1)) / dmu;
         } else {
-            double s = Math.sin(phi1);
-            q = RECT * Math.sqrt(1 - Wgs84.E2 * s * s) / (Wgs84.A * Math.cos(phi1));
+            // Nearly east-west lines use the slope at the middle latitude, where the difference would lose digits.
+            double s = Math.sin((phi1 + phi2) / 2);
+            q = RECT * Math.sqrt(1 - Wgs84.E2 * s * s) / (Wgs84.A * Math.cos((phi1 + phi2) / 2));
         }
         double dlambda = meters * Math.sin(alpha) * q / RECT;
         return new GeoPoint(Math.toDegrees(phi2), start.longitude() + Math.toDegrees(dlambda), start.heightHae());
