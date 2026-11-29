@@ -112,7 +112,7 @@ public final class StatusBar extends JPanel {
     }
 
     public void setMessageCount(int n) {
-        messages.setText(n + " System Messages");
+        messages.setText(n == 0 ? "System Messages" : n + " System Messages");
     }
 
     public void setNetwork(Network state) {

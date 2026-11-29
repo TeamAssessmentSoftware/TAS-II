@@ -36,6 +36,11 @@ public final class Settings {
     public static final String GOOGLE_KEY = "keys.google";
     public static final String BING_KEY = "keys.bing";
     public static final String ION_TOKEN = "keys.ion";
+    // Display Preferences that TAKX also has.
+    public static final String NOTIFY_POPUPS = "ui.notificationPopups";
+    public static final String NOTIFY_MILLIS = "ui.notificationMillis";
+    public static final String SHOW_SHAPE_LABELS = "ui.showShapeLabels";
+    public static final String RADIAL_CENTER = "ui.radialCenterOnClick";
 
     private final Path file;
     private final Properties props = new Properties();
@@ -185,6 +190,15 @@ public final class Settings {
 
     public boolean getBool(String key, boolean fallback) {
         return Boolean.parseBoolean(get(key, Boolean.toString(fallback)));
+    }
+
+    /** A whole number setting, or the fallback when it is missing or not a number. */
+    public long getLong(String key, long fallback) {
+        try {
+            return Long.parseLong(get(key, Long.toString(fallback)).trim());
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
     }
 
     public synchronized void set(String key, String value) {

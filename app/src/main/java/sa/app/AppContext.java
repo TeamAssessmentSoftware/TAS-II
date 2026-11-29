@@ -17,9 +17,15 @@ import sa.engine.GlobeEngine;
 /** The application's shared parts, handed to panes and dialogs. */
 public final class AppContext {
 
-    /** A System Message, with the uid of the map item it is about or null. */
-    public record Note(Instant at, String text, String uid) {
+    /** How a notification looks, as TAKX colors its popups. */
+    public enum NoteType { INFO, SUCCESS, WARNING, ERROR }
+
+    /** A notification, with the uid of the map item it is about or null. */
+    public record Note(Instant at, String text, String uid, NoteType type) {
     }
+
+    // Warnings and errors from the app's log, shown in the System Messages console.
+    public static final SystemMessages SYSTEM = new SystemMessages();
 
     public final Settings settings;
     public final Self self;
@@ -104,11 +110,16 @@ public final class AppContext {
 
     /** Adds a notification about one map item from any thread, unless that item has been made quiet. */
     public void notify(String text, String uid) {
+        notify(text, uid, NoteType.INFO);
+    }
+
+    /** Adds a notification of a given look about one map item from any thread, unless that item is quiet. */
+    public void notify(String text, String uid, NoteType type) {
         SwingUtilities.invokeLater(() -> {
             if (uid != null && quiet.contains(uid)) {
                 return;
             }
-            notes.add(0, new Note(Instant.now(), text, uid));
+            notes.add(0, new Note(Instant.now(), text, uid, type));
             if (notes.size() > 500) {
                 notes.remove(notes.size() - 1);
             }

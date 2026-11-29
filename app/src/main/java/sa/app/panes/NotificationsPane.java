@@ -95,6 +95,16 @@ public final class NotificationsPane {
         }
     }
 
+    /** Icon name for a notification type. */
+    public static String iconName(AppContext.NoteType type) {
+        return iconFor(type);
+    }
+
+    /** Color for a notification type. */
+    public static Color colorOf(AppContext.NoteType type) {
+        return colorFor(type);
+    }
+
     static String iconFor(AppContext.NoteType type) {
         return switch (type) {
             case SUCCESS -> "check_circle";

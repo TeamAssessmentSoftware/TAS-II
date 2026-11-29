@@ -34,6 +34,7 @@ public final class Main {
     }
 
     public static void main(String[] argv) {
+        AppContext.SYSTEM.captureStandardError();
         Map<String, String> args = parse(argv);
         Product.makePrivate(Product.dataDir(), Product.cacheDir());
         Settings settings = Settings.load();
@@ -69,7 +70,7 @@ public final class Main {
         // Releases the GL context on shutdown so NVIDIA's EGL does not crash on exit.
         Runtime.getRuntime().addShutdownHook(new Thread(() -> release(app), "sa-shutdown"));
         if (engine != null) {
-            engine.addErrorListener(app::notify);
+            engine.addErrorListener(text -> AppContext.SYSTEM.add(SystemMessages.Level.ERROR, text));
         }
 
         MainFrame frame = new MainFrame(app);

@@ -24,6 +24,7 @@ import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
+import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.WindowConstants;
 import sa.app.dialogs.AddLayerDialog;
@@ -81,6 +82,9 @@ public final class MainFrame extends JFrame {
     private final AppContext app;
     private final Ribbon ribbon;
     private final StatusBar status;
+    // Popups for new notifications, and the newest one already shown.
+    private final sa.app.ui.Toasts toasts;
+    private AppContext.Note lastPopped;
     // Item each globe is following, keyed by globe.
     private final Map<GlobePane, String> following = new HashMap<>();
     // The handler Dynamic Measure armed last, so a second click on its button stops it.
@@ -105,11 +109,16 @@ public final class MainFrame extends JFrame {
         status = new StatusBar(CoordFormat.valueOf(app.settings.get(Settings.COORD_FORMAT, "MGRS")), f -> {
             app.settings.set(Settings.COORD_FORMAT, f.name());
             app.workspace.globes().forEach(g -> g.setCoordFormat(f));
-        }, () -> app.docks.setOpen("notifications", true), () -> app.docks.setOpen("takserver", true));
-        app.addNoteListener(() -> status.setMessageCount(app.notes().size()));
+        }, () -> app.docks.setOpen("systemmessages", true), () -> app.docks.setOpen("takserver", true));
+        AppContext.SYSTEM.addListener(() -> SwingUtilities.invokeLater(
+            () -> status.setMessageCount(AppContext.SYSTEM.count())));
+        toasts = new sa.app.ui.Toasts(getRootPane());
+        app.addNoteListener(this::popNewNotes);
+        sa.app.globe.ItemGraphics.showShapeLabels = app.settings.getBool(Settings.SHOW_SHAPE_LABELS, false);
+        GlobePane.setCenterOnClick(app.settings.getBool(Settings.RADIAL_CENTER, true));
         app.comms.addTrafficListener(status::blink);
-        // Shows incoming emergencies in System Messages.
-        app.comms.addAlertListener((uid, text) -> app.notify(text, uid));
+        // Shows incoming emergencies as red notifications.
+        app.comms.addAlertListener((uid, text) -> app.notify(text, uid, AppContext.NoteType.ERROR));
         sa.app.maps.ElevationTools.restore(app);
         sa.app.maps.ImageryFiles.restore(app);
         sa.app.maps.ModelFiles.restore(app);
@@ -248,7 +257,10 @@ public final class MainFrame extends JFrame {
         reg("datasync", "Data Sync", "sync", Pane.Side.RIGHT, false, LayoutPanes::dataSync);
         reg("2525", "2525", "military_tech", Pane.Side.RIGHT, false, LayoutPanes::tacGraphics);
         reg("tracks", "Tracks", "conversion_path", Pane.Side.RIGHT, false, () -> LayoutPanes.tracks(app));
-        reg("notifications", "System Messages", "feedback", Pane.Side.RIGHT, false, () -> NotificationsPane.create(app));
+        reg("notifications", "Notifications", "notifications", Pane.Side.RIGHT, false,
+            () -> NotificationsPane.create(app));
+        reg("systemmessages", "System Messages", "terminal", Pane.Side.BOTTOM, false,
+            () -> sa.app.panes.SystemMessagesPane.create(app));
         reg("playback", "Playback", "history", Pane.Side.BOTTOM, false, LayoutPanes::playback);
     }
 
@@ -303,7 +315,11 @@ public final class MainFrame extends JFrame {
             .toggle("datasync", "Data Sync", "sync", "View and subscribe to Data Feeds", on -> app.docks.setOpen("datasync", on))
             .toggle("2525", "2525", "military_tech", "View 2525 symbols and add them to the globe",
                 on -> app.docks.setOpen("2525", on))
-            .toggle("tracks", "Tracks", "conversion_path", "Breadcrumb tracks", on -> app.docks.setOpen("tracks", on));
+            .toggle("tracks", "Tracks", "conversion_path", "Breadcrumb tracks", on -> app.docks.setOpen("tracks", on))
+            .toggle("notifications", "Notifications", "notifications", "View the notification message history",
+                on -> app.docks.setOpen("notifications", on))
+            .toggle("systemmessages", "System Messages", "terminal", "View the System Messages panel",
+                on -> app.docks.setOpen("systemmessages", on));
 
         ribbon.tab("Maps")
             .split("maps2", "Maps & Favorites", "map", "View and manage map layers and favorites",
@@ -450,6 +466,28 @@ public final class MainFrame extends JFrame {
         }));
         getRootPane().registerKeyboardAction(e -> GoToDialog.show(this, app),
             javax.swing.KeyStroke.getKeyStroke("control F"), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+    }
+
+    // Pops up notifications that arrived since the last look, newest last.
+    private void popNewNotes() {
+        List<AppContext.Note> now = app.notes();
+        if (!app.settings.getBool(Settings.NOTIFY_POPUPS, true)) {
+            lastPopped = now.isEmpty() ? null : now.get(0);
+            return;
+        }
+        List<AppContext.Note> fresh = new java.util.ArrayList<>();
+        for (AppContext.Note n : now) {
+            if (n.equals(lastPopped)) {
+                break;
+            }
+            fresh.add(0, n);
+        }
+        int millis = (int) app.settings.getLong(Settings.NOTIFY_MILLIS, 4000);
+        for (AppContext.Note n : fresh.subList(Math.max(0, fresh.size() - 4), fresh.size())) {
+            toasts.show(n.text(), sa.app.panes.NotificationsPane.iconName(n.type()),
+                sa.app.panes.NotificationsPane.colorOf(n.type()), millis);
+        }
+        lastPopped = now.isEmpty() ? null : now.get(0);
     }
 
     private Optional<GlobePane> globe() {

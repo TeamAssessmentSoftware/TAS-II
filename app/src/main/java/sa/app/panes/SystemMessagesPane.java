@@ -22,8 +22,8 @@ public final class SystemMessagesPane {
 
     private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("HH:mm:ss.SSS", Locale.ROOT)
         .withZone(ZoneId.systemDefault());
-    private static final Color WARN = new Color(0xFFFF00);
-    private static final Color ERROR = new Color(0xFF4400);
+    private static final Color WARN_COLOR = new Color(0xFFFF00);
+    private static final Color ERROR_COLOR = new Color(0xFF4400);
 
     private SystemMessagesPane() {
     }
@@ -43,8 +43,8 @@ public final class SystemMessagesPane {
                 super.getListCellRendererComponent(l, text, index, selected, false);
                 if (!selected) {
                     setForeground(switch (m.level()) {
-                        case ERROR -> ERROR;
-                        case WARN -> WARN;
+                        case ERROR -> ERROR_COLOR;
+                        case WARN -> WARN_COLOR;
                         default -> Color.WHITE;
                     });
                 }
