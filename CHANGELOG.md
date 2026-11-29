@@ -1,5 +1,11 @@
 # Changes
 
+## 0.1.1, 28 November 2026
+
+- Packages for Windows (x64) and macOS (Intel, and Apple silicon through Rosetta 2), installed by the one-line commands in the README.
+- The globe starts on Windows and macOS. In earlier builds it failed there before drawing anything.
+- On Windows computers without OpenGL 4.1, such as virtual machines, TAS II draws with the Mesa software renderer it ships with.
+
 ## 0.1.0, 28 November 2026
 
 First release, for Linux.
