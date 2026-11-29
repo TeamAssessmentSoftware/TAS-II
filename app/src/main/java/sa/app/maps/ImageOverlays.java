@@ -556,15 +556,48 @@ public final class ImageOverlays {
         return Math.toDegrees(2 * Math.atan(Math.exp(y / RADIUS)) - Math.PI / 2);
     }
 
-    private static BufferedImage argb(BufferedImage in) {
-        if (in.getType() == BufferedImage.TYPE_INT_ARGB) {
-            return in;
-        }
-        BufferedImage out = new BufferedImage(in.getWidth(), in.getHeight(), BufferedImage.TYPE_INT_ARGB);
-        Graphics2D g = out.createGraphics();
+    // The picture with premultiplied alpha and then each half size of it, so zoomed out tiles average its detail.
+    private static List<Level> pyramid(BufferedImage in) {
+        BufferedImage pre = new BufferedImage(in.getWidth(), in.getHeight(), BufferedImage.TYPE_INT_ARGB_PRE);
+        Graphics2D g = pre.createGraphics();
+        g.setComposite(AlphaComposite.Src);
         g.drawImage(in, 0, 0, null);
         g.dispose();
-        return out;
+        List<Level> out = new ArrayList<>();
+        Level l = new Level(((DataBufferInt) pre.getRaster().getDataBuffer()).getData(), pre.getWidth(), pre.getHeight());
+        out.add(l);
+        while (l.width() > 1 || l.height() > 1) {
+            l = half(l);
+            out.add(l);
+        }
+        return List.copyOf(out);
+    }
+
+    // Averages each two by two block of pixels, repeating the last row or column of an odd size.
+    private static Level half(Level l) {
+        int w = (l.width() + 1) / 2;
+        int h = (l.height() + 1) / 2;
+        int[] src = l.pixels();
+        int[] px = new int[w * h];
+        for (int y = 0; y < h; y++) {
+            int top = 2 * y * l.width();
+            int bottom = Math.min(2 * y + 1, l.height() - 1) * l.width();
+            for (int x = 0; x < w; x++) {
+                int left = 2 * x;
+                int right = Math.min(2 * x + 1, l.width() - 1);
+                int a = src[top + left];
+                int b = src[top + right];
+                int c = src[bottom + left];
+                int d = src[bottom + right];
+                int v = 0;
+                for (int shift = 0; shift <= 24; shift += 8) {
+                    int sum = ((a >>> shift) & 255) + ((b >>> shift) & 255) + ((c >>> shift) & 255) + ((d >>> shift) & 255);
+                    v |= ((sum + 2) >> 2) << shift;
+                }
+                px[y * w + x] = v;
+            }
+        }
+        return new Level(px, w, h);
     }
 
     /** The Image Overlay pane, listing the pictures on the map with their opacity and placing tools. */
