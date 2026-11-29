@@ -284,9 +284,14 @@ public final class GlobePane extends JComponent {
             radial.paint(g, this);
         }
         if (active) {
+            // Filled edges stay crisp where an antialiased stroke would blur across pixels.
+            int w = getWidth();
+            int h = getHeight();
             g.setColor(new Color(0x00E5FF));
-            g.setStroke(new BasicStroke(2));
-            g.drawRect(1, 1, getWidth() - 2, getHeight() - 2);
+            g.fillRect(0, 0, w, ACTIVE_BORDER);
+            g.fillRect(0, h - ACTIVE_BORDER, w, ACTIVE_BORDER);
+            g.fillRect(0, 0, ACTIVE_BORDER, h);
+            g.fillRect(w - ACTIVE_BORDER, 0, ACTIVE_BORDER, h);
         }
         g.dispose();
     }
