@@ -1,0 +1,13 @@
+# Opens TAS II's ports in UFW or firewalld on install and closes them on removal.
+post_install() {
+    /opt/tas-ii/lib/tas-ii-firewall add || true
+}
+
+post_upgrade() {
+    post_install
+}
+
+pre_remove() {
+    /opt/tas-ii/lib/tas-ii-firewall remove || true
+    rm -f /etc/ufw/applications.d/tas-ii /etc/firewalld/services/tas-ii.xml
+}
