@@ -42,18 +42,34 @@ public final class Plugins {
     public record Entry(Path jar, String name, String version, String description, String status, boolean enabled) {
     }
 
+    /** The plugins found in a jar, with the class loader that keeps the jar open until it is closed. */
+    record Found(URLClassLoader loader, List<Plugin> plugins) implements AutoCloseable {
+        @Override
+        public void close() throws IOException {
+            loader.close();
+        }
+    }
+
     public static final String DISABLED = "plugins.disabled";
+    public static final String REMOVE = "plugins.remove";
     private static final Logger LOG = LoggerFactory.getLogger(Plugins.class);
 
     private final AppContext app;
+    private final Settings settings;
     private final Path dir;
     private final List<Entry> entries = new CopyOnWriteArrayList<>();
     private final List<Plugin> running = new CopyOnWriteArrayList<>();
+    private final Map<Path, URLClassLoader> loaders = new ConcurrentHashMap<>();
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private Ribbon ribbon;
 
     public Plugins(AppContext app, Path dir) {
+        this(app, app.settings, dir);
+    }
+
+    Plugins(AppContext app, Settings settings, Path dir) {
         this.app = app;
+        this.settings = settings;
         this.dir = dir;
     }
 
