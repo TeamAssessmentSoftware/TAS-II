@@ -96,12 +96,20 @@ final class WglContext implements GlContext {
                 .cColorBits((byte) 32)
                 .cAlphaBits((byte) 8)
                 .cDepthBits((byte) 24);
-            int format = GDI32.ChoosePixelFormat(null, hdc, pfd);
-            if (format == 0 || !GDI32.SetPixelFormat(null, hdc, format, pfd)) {
-                throw new IllegalStateException("WGL: no usable pixel format");
-            }
             // WGL's functions come from the opengl32 library that GL.create loads.
             GL.create();
+            // A private opengl32 such as Mesa's sets its own pixel formats, since GDI32 only reaches the system one.
+            boolean own = org.lwjgl.system.Configuration.OPENGL_LIBRARY_NAME.get() != null;
+            long choose = own ? GL.getFunctionProvider().getFunctionAddress("wglChoosePixelFormat") : 0;
+            long set = own ? GL.getFunctionProvider().getFunctionAddress("wglSetPixelFormat") : 0;
+            int format = choose != 0 ? org.lwjgl.system.JNI.callPPI(hdc, pfd.address(), choose)
+                : GDI32.ChoosePixelFormat(null, hdc, pfd);
+            boolean formatSet = format != 0 && (set != 0
+                ? org.lwjgl.system.JNI.callPPI(hdc, format, pfd.address(), set) != 0
+                : GDI32.SetPixelFormat(null, hdc, format, pfd));
+            if (!formatSet) {
+                throw new IllegalStateException("WGL: no usable pixel format");
+            }
             long legacy = WGL.wglCreateContext(null, hdc);
             if (legacy == 0 || !WGL.wglMakeCurrent(null, hdc, legacy)) {
                 throw new IllegalStateException("WGL: legacy context failed");
