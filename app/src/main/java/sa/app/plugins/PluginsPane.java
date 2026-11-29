@@ -99,11 +99,7 @@ public final class PluginsPane {
         remove.addActionListener(e -> selected(table, rows.get()).ifPresent(p -> {
             if (JOptionPane.showConfirmDialog(table, "Remove " + p.name() + "?", "Plugins",
                 JOptionPane.OK_CANCEL_OPTION) == JOptionPane.OK_OPTION) {
-                try {
-                    plugins.remove(p.jar());
-                } catch (IOException ex) {
-                    JOptionPane.showMessageDialog(table, ex.getMessage(), "Plugins", JOptionPane.WARNING_MESSAGE);
-                }
+                plugins.remove(p.jar());
             }
         }));
         JButton folder = new JButton("Open Folder");
