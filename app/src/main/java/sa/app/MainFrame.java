@@ -622,12 +622,48 @@ public final class MainFrame extends JFrame {
         return m;
     }
 
-    // Drops a local red X that is not shared.
+    // Moves a local red X that is not shared to each click until Mark is clicked again.
     private void mark() {
-        globe().ifPresent(g -> g.armPick("Click the globe to place a mark", p -> {
+        follow("mark", "Click the globe to place the mark. Click Mark again or press Esc to lock it.", p -> {
             app.store.remove("local-mark");
             app.store.put(localItem("local-mark", "Mark", "b-m-p-s-m", p));
-        }));
+        });
+    }
+
+    // Moves a shared digital pointer to each click until its button is clicked again.
+    private void pointer(int n) {
+        follow("dp" + n, "Click the globe to place DP" + n + ". Click DP" + n
+            + " again or press Esc to lock it. Right click DP" + n + " to remove it.", p -> app.pointers.place(n, p));
+    }
+
+    // Takes a digital pointer off every map, and stops placing it.
+    private void removePointer(int n) {
+        globe().ifPresent(g -> {
+            if (g.isArmed(follows.get("dp" + n))) {
+                g.cancelInteraction();
+            }
+        });
+        if (app.pointers.isPlaced(n)) {
+            app.pointers.remove(n);
+            app.notify("DP" + n + " removed");
+        }
+    }
+
+    // Passes each click on the active globe to a tool until the same tool's button is clicked again.
+    private void follow(String tool, String prompt, Consumer<GeoPoint> place) {
+        globe().ifPresent(g -> {
+            if (g.isArmed(follows.get(tool))) {
+                g.cancelInteraction();
+                return;
+            }
+            Consumer<GeoPoint>[] handler = new Consumer[1];
+            handler[0] = p -> {
+                place.accept(p);
+                g.armPick(prompt, handler[0]);
+            };
+            follows.put(tool, handler[0]);
+            g.armPick(prompt, handler[0]);
+        });
     }
 
     // Drops and shares a hostile point on each click until Esc.
