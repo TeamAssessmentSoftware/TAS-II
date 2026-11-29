@@ -27,7 +27,9 @@ public final class TakGraphics {
         /** u-rb-a, from the event point along a range and true bearing */
         RANGE_BEARING_LINE,
         /** u-r-b-c-c */
-        RANGE_BEARING_CIRCLE
+        RANGE_BEARING_CIRCLE,
+        /** u-r-b-fan, ours only */
+        RANGE_FAN
     }
 
     public enum StrokeStyle { SOLID, DASHED, DOTTED }
