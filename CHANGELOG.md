@@ -11,6 +11,10 @@
 - Our position shows as a shaded cyan ball with a pointer while moving, an accuracy ring, and gray when the GPS goes quiet.
 - The camera no longer goes into hills or under the ground, and markers, shapes, zoom, pan and the pointer position sit on the terrain instead of the ellipsoid below it.
 - Map credits moved from the map to the status bar.
+- Plugins: jars in the plugins folder that add buttons and panes, read and place map points and send CoT, with a Plugins pane to install, turn off and remove them.
+- Data tab: import GPX, CSV and recorded NMEA logs, and export GPX and CSV.
+- Sharper map imagery, with a Standard map detail in Display Preferences that uses about half the data.
+- The globe renders at full resolution on scaled screens, such as 150% Windows displays and Retina Macs.
 
 ## 0.1.0, 28 November 2026
 

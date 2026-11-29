@@ -51,9 +51,14 @@ sudo sh app/build/package/install.sh
 
 Settings are in `~/.config/tas2` on Linux, `%APPDATA%\Team Assessment Software\TAS II` on Windows and `~/Library/Application Support/TAS II` on macOS. Map tiles are cached in `~/.cache/tas2` on Linux, `%LOCALAPPDATA%\Team Assessment Software\TAS II\cache` on Windows and `~/Library/Caches/TAS II` on macOS.
 
+## Plugins
+
+A plugin is a jar with a class that implements `sa.api.Plugin`, named in `META-INF/services/sa.api.Plugin`. Build it against the `api` module (`./gradlew :api:jar` writes `api/build/libs/api-<version>.jar`). Through `sa.api.Host` it can add ribbon buttons and panes, read and place map points, send CoT and post System Messages. Install it from Plugins, Plugins, or copy it into the `plugins` folder next to the settings (see above) and restart. Plugins run with the same access as TAS II, so install only ones you trust.
+
 ## Layout
 
 ```
+api/        the plugin interface
 core/       coordinates, geodesy, CoT and TAK Protocol
 net/        mesh and TAK Server connections
 engine/     the globe: renderer and Cesium Native bindings
