@@ -182,20 +182,7 @@ public final class TakServerConnection implements AutoCloseable {
             s.setTcpNoDelay(true);
             return s;
         }
-        SSLContext ssl = SSLContext.getInstance("TLS");
-        KeyManagerFactory kmf = null;
-        if (config.clientCert() != null) {
-            KeyStore ks = load(config.clientCert(), config.clientCertPassword());
-            kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
-            kmf.init(ks, config.clientCertPassword());
-        }
-        TrustManagerFactory tmf = null;
-        if (config.trustStore() != null) {
-            KeyStore ts = load(config.trustStore(), config.trustStorePassword());
-            tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
-            tmf.init(ts);
-        }
-        ssl.init(kmf == null ? null : kmf.getKeyManagers(), tmf == null ? null : tmf.getTrustManagers(), null);
+        SSLContext ssl = sslContext(config);
         Socket raw = new Socket();
         raw.connect(addr, 10_000);
         raw.setKeepAlive(true);
@@ -229,6 +216,25 @@ public final class TakServerConnection implements AutoCloseable {
             }
         }
         return false;
+    }
+
+    /** TLS settings for a server with its client certificate and trust store. */
+    public static SSLContext sslContext(Config config) throws IOException, GeneralSecurityException {
+        SSLContext ssl = SSLContext.getInstance("TLS");
+        KeyManagerFactory kmf = null;
+        if (config.clientCert() != null) {
+            KeyStore ks = load(config.clientCert(), config.clientCertPassword());
+            kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
+            kmf.init(ks, config.clientCertPassword());
+        }
+        TrustManagerFactory tmf = null;
+        if (config.trustStore() != null) {
+            KeyStore ts = load(config.trustStore(), config.trustStorePassword());
+            tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            tmf.init(ts);
+        }
+        ssl.init(kmf == null ? null : kmf.getKeyManagers(), tmf == null ? null : tmf.getTrustManagers(), null);
+        return ssl;
     }
 
     private static KeyStore load(Path p, char[] password) throws IOException, GeneralSecurityException {

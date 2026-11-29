@@ -114,6 +114,27 @@ public final class DataSyncPane {
             });
         };
         JButton reload = PaneKit.tool("refresh", null, "Refresh", refresh);
+        JButton port = PaneKit.tool("settings", null, "Set a server's API port", () -> {
+            List<TakServerConnection> conns = new ArrayList<>(app.comms.servers().values());
+            if (conns.isEmpty()) {
+                note.setText("No TAK Server is set up. Add one in TAK Server.");
+                return;
+            }
+            JComboBox<String> where = new JComboBox<>(conns.stream().map(c -> c.config().label()).toArray(String[]::new));
+            javax.swing.JSpinner number = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+                portOf(app, conns.get(0)), 1, 65_535, 1));
+            number.setEditor(new javax.swing.JSpinner.NumberEditor(number, "#"));
+            where.addActionListener(e -> number.setValue(portOf(app, conns.get(where.getSelectedIndex()))));
+            JPanel form = PaneKit.column();
+            form.add(PaneKit.stretch(new JLabel("Server"), new JComponent[] {where}));
+            form.add(PaneKit.stretch(new JLabel("API port"), new JComponent[] {number}));
+            if (JOptionPane.showConfirmDialog(table, form, "API Port", JOptionPane.OK_CANCEL_OPTION,
+                JOptionPane.PLAIN_MESSAGE) == JOptionPane.OK_OPTION) {
+                app.settings.set("datasync.port." + conns.get(where.getSelectedIndex()).config().label(),
+                    String.valueOf(number.getValue()));
+                refresh.run();
+            }
+        });
         JButton createFeed = PaneKit.tool("add", "Create Feed", "Create a feed on a server", () -> {
             List<TakServerConnection> conns = new ArrayList<>(app.comms.servers().values());
             if (conns.isEmpty()) {
@@ -182,7 +203,7 @@ public final class DataSyncPane {
         servers.addItem("<All servers>");
 
         JPanel top = PaneKit.column();
-        top.add(PaneKit.stretch(new JComponent[] {search}, createFeed, reload));
+        top.add(PaneKit.stretch(new JComponent[] {search}, createFeed, reload, port));
         top.add(PaneKit.stretch(new JComponent[] {servers, status, sort}));
         JPanel bottom = PaneKit.column();
         bottom.add(PaneKit.trailing(subscribe, unsubscribe, load));
@@ -195,8 +216,11 @@ public final class DataSyncPane {
     }
 
     private static MissionApi api(AppContext app, TakServerConnection c) {
-        int port = (int) app.settings.getLong("datasync.port." + c.config().label(), MissionApi.defaultPort(c.config()));
-        return new MissionApi(c.config(), port, app.self.uid());
+        return new MissionApi(c.config(), portOf(app, c), app.self.uid());
+    }
+
+    private static int portOf(AppContext app, TakServerConnection c) {
+        return (int) app.settings.getLong("datasync.port." + c.config().label(), MissionApi.defaultPort(c.config()));
     }
 
     private static String key(Row r) {

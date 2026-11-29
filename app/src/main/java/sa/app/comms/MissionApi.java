@@ -81,7 +81,7 @@ public final class MissionApi {
                 break;
             }
             try {
-                out.add(CotXml.read(xml.substring(start, end + "</event>".length())));
+                out.add(CotXml.parse(xml.substring(start, end + "</event>".length())));
             } catch (RuntimeException e) {
                 // Skips an event the parser cannot read and keeps the rest.
             }

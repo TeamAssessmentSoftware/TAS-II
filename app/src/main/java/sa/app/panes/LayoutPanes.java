@@ -33,18 +33,6 @@ public final class LayoutPanes {
             PaneKit.table("Conversation", "Last message"));
     }
 
-    /** Data Sync pane for TAK Server missions. */
-    public static JComponent dataSync() {
-        JTextField search = new JTextField(8);
-        search.setEnabled(false);
-        JComboBox<String> servers = new JComboBox<>(new String[] {"<All servers>"});
-        servers.setEnabled(false);
-        JComboBox<String> status = new JComboBox<>(new String[] {"Feed Status"});
-        status.setEnabled(false);
-        return PaneKit.pane(PaneKit.toolbar(search, PaneKit.tool("add", "Create Feed", "Create a feed", null), servers,
-            status), PaneKit.table("Feed", "Items", "Subscribed"));
-    }
-
     /** 2525 pane for browsing MIL-STD-2525 symbols. */
     public static JComponent tacGraphics() {
         DefaultMutableTreeNode root = new DefaultMutableTreeNode("2525");
