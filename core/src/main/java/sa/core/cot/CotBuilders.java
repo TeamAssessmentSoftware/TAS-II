@@ -275,6 +275,25 @@ public final class CotBuilders {
     }
 
     /** Asks peers to drop an item we published. */
+    public static final String DIGITAL_POINTER = "b-m-p-s-p-i";
+
+    /** The uid of one of our numbered digital pointers. */
+    public static String digitalPointerUid(String selfUid, int index) {
+        return selfUid + ".SPI" + index;
+    }
+
+    /** One of our numbered digital pointers, named and linked to us the way ATAK names its DP points. */
+    public static CotEvent digitalPointer(Identity id, int index, double lat, double lon, Duration stale, Instant now) {
+        List<XmlElement> d = new ArrayList<>();
+        d.add(XmlElement.of("contact", ordered("callsign", id.callsign() + ".DP" + index)));
+        d.add(XmlElement.of("link", ordered("uid", id.uid(), "production_time", CotXml.formatTime(now),
+            "type", "a-f-G-U-C", "parent_callsign", id.callsign(), "relation", "p-p")));
+        d.add(XmlElement.of("precisionlocation", ordered("altsrc", "???")));
+        XmlElement detail = new XmlElement("detail", Map.of(), d, "");
+        return new CotEvent(digitalPointerUid(id.uid(), index), DIGITAL_POINTER, "h-e", now, now, now.plus(stale),
+            lat, lon, CotEvent.UNKNOWN, CotEvent.UNKNOWN, CotEvent.UNKNOWN, detail, null, null, null);
+    }
+
     public static CotEvent delete(String uid, Instant now) {
         XmlElement detail = new XmlElement("detail", Map.of(),
             List.of(XmlElement.of("link", ordered("uid", uid, "relation", "none", "type", "none")),
