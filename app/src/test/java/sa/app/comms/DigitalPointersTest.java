@@ -50,8 +50,8 @@ class DigitalPointersTest {
         assertThat(e.detailChild("link").map(l -> l.attr("relation"))).contains("p-p");
         assertThat(e.detailChild("archive")).isEmpty();
         assertThat(Duration.between(e.start(), e.stale())).isEqualTo(DigitalPointers.STALE);
-        assertThat(e.latitude()).isEqualTo(38.9);
-        assertThat(e.longitude()).isEqualTo(-77.03);
+        assertThat(e.lat()).isEqualTo(38.9);
+        assertThat(e.lon()).isEqualTo(-77.03);
         onEdt(() -> assertThat(store.get("ANDROID-me.SPI2")).isPresent());
     }
 
@@ -105,7 +105,7 @@ class DigitalPointersTest {
             pointers.sendAll();
         });
         assertThat(sent).isNotEmpty();
-        assertThat(sent).allSatisfy(e -> assertThat(e.latitude()).isEqualTo(15.0));
+        assertThat(sent).allSatisfy(e -> assertThat(e.lat()).isEqualTo(15.0));
     }
 
     @Test
