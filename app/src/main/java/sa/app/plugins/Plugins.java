@@ -28,6 +28,7 @@ import sa.api.MapPoint;
 import sa.api.Plugin;
 import sa.app.AppContext;
 import sa.app.Product;
+import sa.app.Settings;
 import sa.app.model.MapItem;
 import sa.app.ui.dock.Pane;
 import sa.app.ui.ribbon.Ribbon;
