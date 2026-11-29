@@ -149,20 +149,14 @@ public final class TileCover {
         }
         crossings.sort((a, b) -> Double.compare(a[0], b[0]));
         int winding = 0;
-        for (int k = 0; k < crossings.size(); k++) {
+        double start = 0;
+        for (double[] c : crossings) {
             int before = winding;
-            winding += (int) crossings.get(k)[1];
-            if (before == 0 && winding != 0 && k + 1 < crossings.size()) {
-                int w = winding;
-                int end = k + 1;
-                while (end < crossings.size()) {
-                    w += (int) crossings.get(end)[1];
-                    if (w == 0) {
-                        break;
-                    }
-                    end++;
-                }
-                spans.add(new double[] {crossings.get(k)[0], crossings.get(Math.min(end, crossings.size() - 1))[0]});
+            winding += (int) c[1];
+            if (before == 0 && winding != 0) {
+                start = c[0];
+            } else if (before != 0 && winding == 0) {
+                spans.add(new double[] {start, c[0]});
             }
         }
         TreeSet<Long> out = new TreeSet<>();
