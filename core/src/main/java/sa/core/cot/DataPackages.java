@@ -27,6 +27,12 @@ public final class DataPackages {
 
     /** Writes a package with its manifest and one CoT file per event. */
     public static void write(OutputStream out, String uid, String name, List<CotEvent> events) throws IOException {
+        write(out, uid, name, events, List.of());
+    }
+
+    /** Writes a package with its manifest, one CoT file per event and the given files under files. */
+    public static void write(OutputStream out, String uid, String name, List<CotEvent> events,
+                             List<java.nio.file.Path> attachments) throws IOException {
         Map<String, CotEvent> entries = new LinkedHashMap<>();
         for (CotEvent e : events) {
             String safe = e.uid().replaceAll("[\\\\/:*?\"<>|]", "_");
@@ -40,6 +46,17 @@ public final class DataPackages {
         entries.forEach((path, e) -> m.append("    <Content ignore=\"false\" zipEntry=\"").append(xml(path)).append("\">\n")
             .append("      <Parameter name=\"uid\" value=\"").append(xml(e.uid())).append("\"/>\n")
             .append("      <Parameter name=\"isCoT\" value=\"true\"/>\n    </Content>\n"));
+        Map<String, java.nio.file.Path> fileEntries = new LinkedHashMap<>();
+        for (java.nio.file.Path f : attachments) {
+            String safe = f.getFileName().toString().replaceAll("[\\\\/:*?\"<>|]", "_");
+            String entry = "files/" + safe;
+            for (int i = 2; fileEntries.containsKey(entry); i++) {
+                entry = "files/" + i + "_" + safe;
+            }
+            fileEntries.put(entry, f);
+        }
+        fileEntries.keySet().forEach(path -> m.append("    <Content ignore=\"false\" zipEntry=\"").append(xml(path))
+            .append("\"/>\n"));
         m.append("  </Contents>\n</MissionPackageManifest>\n");
         ZipOutputStream zip = new ZipOutputStream(out, StandardCharsets.UTF_8);
         zip.putNextEntry(new ZipEntry(MANIFEST));
@@ -48,6 +65,11 @@ public final class DataPackages {
         for (Map.Entry<String, CotEvent> en : entries.entrySet()) {
             zip.putNextEntry(new ZipEntry(en.getKey()));
             zip.write(CotXml.write(en.getValue()).getBytes(StandardCharsets.UTF_8));
+            zip.closeEntry();
+        }
+        for (Map.Entry<String, java.nio.file.Path> en : fileEntries.entrySet()) {
+            zip.putNextEntry(new ZipEntry(en.getKey()));
+            java.nio.file.Files.copy(en.getValue(), zip);
             zip.closeEntry();
         }
         zip.finish();

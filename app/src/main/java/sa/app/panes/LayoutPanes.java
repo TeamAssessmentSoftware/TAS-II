@@ -87,25 +87,11 @@ public final class LayoutPanes {
         return PaneKit.pane(top, tiles);
     }
 
-    /** Files pane listing files attached to the project. */
-    public static JComponent files() {
-        return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Attach a file", null)),
-            PaneKit.table("Type", "Name"));
-    }
-
     /** Sensor Feeds pane for video and sensor streams. */
     public static JComponent sensorFeeds() {
         return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Add a feed", null),
             PaneKit.tool("open_in_new", null, "Export feeds", null), PaneKit.tool("upload_file", null, "Import feeds", null)),
             PaneKit.table("Name", "State"));
-    }
-
-    /** Media pane for photos, audio and video. */
-    public static JComponent media() {
-        return PaneKit.pane(PaneKit.toolbar(PaneKit.tool("add", null, "Add media", null),
-            PaneKit.tool("edit", null, "Edit", null), PaneKit.tool("remove", null, "Remove", null),
-            PaneKit.tool("send", null, "Send", null), PaneKit.tool("cloud_upload", null, "Upload", null)),
-            PaneKit.table("Type", "Name"));
     }
 
     /** Data Packages pane. */
