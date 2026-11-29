@@ -1,0 +1,60 @@
+# MIL-STD-2525C warfighting symbols as CoT types; indent is two spaces per level; label|dimension and function after a-<affiliation>-
+Warfighting Symbology
+  Air
+    Air Track|A
+    Military|A-M
+      Fixed Wing|A-M-F
+      Rotary Wing|A-M-H
+      Unmanned Aerial Vehicle|A-M-F-Q
+    Civilian|A-C
+    Weapon|A-W
+      Missile|A-W-M
+  Ground
+    Ground Track|G
+    Unit|G-U
+      Combat|G-U-C
+        Air Defense|G-U-C-D
+        Armor|G-U-C-A
+        Anti-Armor|G-U-C-A-A
+        Aviation|G-U-C-V
+        Engineer|G-U-C-E
+        Field Artillery|G-U-C-F
+        Mortar|G-U-C-F-M
+        Infantry|G-U-C-I
+        Missile|G-U-C-M
+        Reconnaissance|G-U-C-R
+        Internal Security Forces|G-U-C-S
+      Combat Support|G-U-U
+        CBRN|G-U-U-A
+        Military Intelligence|G-U-U-M
+        Signal|G-U-U-S
+        Law Enforcement|G-U-U-L
+      Combat Service Support|G-U-S
+        Administrative|G-U-S-A
+        Medical|G-U-S-M
+        Supply|G-U-S-S
+        Transportation|G-U-S-T
+        Maintenance|G-U-S-X
+    Equipment|G-E
+      Vehicle|G-E-V
+        Armored Vehicle|G-E-V-A
+        Tank|G-E-V-A-T
+        Utility Vehicle|G-E-V-U
+        Engineer Vehicle|G-E-V-E
+      Weapon|G-E-W
+    Installation|G-I
+  Sea Surface
+    Sea Surface Track|S
+    Combatant|S-C
+    Navy Group|S-N
+    Non-Military|S-X
+  Subsurface
+    Subsurface Track|U
+    Submarine|U-S
+    Underwater Weapon|U-W
+  Space
+    Space Track|P
+    Satellite|P-S
+    Crewed Space Vehicle|P-V
+  Special Operations Forces
+    SOF Unit|F

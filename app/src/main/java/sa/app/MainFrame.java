@@ -39,7 +39,6 @@ import sa.app.panes.ChatsPane;
 import sa.app.panes.CitySearchPane;
 import sa.app.panes.ConnectionsPane;
 import sa.app.panes.ContactsPane;
-import sa.app.panes.LayoutPanes;
 import sa.app.panes.MapsPane;
 import sa.app.panes.NotificationsPane;
 import sa.app.panes.OverlaysPane;
@@ -261,7 +260,7 @@ public final class MainFrame extends JFrame {
         reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false,
             () -> sa.app.panes.DataPackagesPane.create(app));
         reg("datasync", "Data Sync", "sync", Pane.Side.RIGHT, false, () -> sa.app.panes.DataSyncPane.create(app));
-        reg("2525", "2525", "military_tech", Pane.Side.RIGHT, false, LayoutPanes::tacGraphics);
+        reg("2525", "2525", "military_tech", Pane.Side.RIGHT, false, () -> sa.app.panes.SymbolPane.create(app));
         reg("tracks", "Tracks", "conversion_path", Pane.Side.RIGHT, false, () -> sa.app.panes.TracksPane.create(app));
         reg("notifications", "Notifications", "notifications", Pane.Side.RIGHT, false,
             () -> NotificationsPane.create(app));

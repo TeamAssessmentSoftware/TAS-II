@@ -146,8 +146,8 @@ public final class PointDropperPane {
             palette.add(b);
         }
         JButton search = new JButton(Icons.get("search", 22));
-        search.setToolTipText("Search all 2525 symbols. " + PaneKit.LATER);
-        search.setEnabled(false);
+        search.setToolTipText("Search all 2525 symbols");
+        search.addActionListener(e -> app.docks.setOpen("2525", true));
         palette.add(search);
 
         JPanel addBody = PaneKit.column();
