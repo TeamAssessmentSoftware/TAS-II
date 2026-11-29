@@ -13,6 +13,7 @@
 - Map credits moved from the map to the status bar.
 - Plugins: jars in the plugins folder that add buttons and panes, read and place map points and send CoT, with a Plugins pane to install, turn off and remove them. On Windows, a plugin removed while it runs is deleted when TAS II next starts.
 - Digital Pointer tab: DP1, DP2 and DP3 are pointers everyone on the network sees. Click one, then click the globe to move it; click it again to lock it, and right click it to remove it. Other TAK clients get them as your callsign with .DP1 to .DP3, every 5 seconds while they are placed. Mark now follows each click until you click Mark again.
+- Draw tab: RangeFan places a range fan where you click, with rings every 100 m from 100 to 500 m all the way around. Set its direction, spread, distances, edge and orientation lines and range labels in Properties. Range fans stay on your own map, as in TAKX.
 - Data tab: import GPX, CSV and recorded NMEA logs, and export GPX and CSV.
 - Maps tab: import shapefiles in WGS 84, UTM or Web Mercator.
 - Favorites: save the active workspace's view from the Maps tab and fly back to it from the Favorites pane. Help and Report Issue open the guide and the issue form.
