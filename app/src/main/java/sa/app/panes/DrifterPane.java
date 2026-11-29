@@ -145,7 +145,10 @@ public final class DrifterPane {
 
         JPanel page = new JPanel(new BorderLayout(0, 6));
         page.setBorder(BorderFactory.createEmptyBorder(8, 6, 8, 6));
-        page.add(PaneKit.column(PaneKit.row(add, edit, play), PaneKit.row(reset, delete, advance)), BorderLayout.NORTH);
+        JPanel buttons = PaneKit.column();
+        buttons.add(PaneKit.row(add, edit, play));
+        buttons.add(PaneKit.row(reset, delete, advance));
+        page.add(buttons, BorderLayout.NORTH);
         page.add(new JScrollPane(table), BorderLayout.CENTER);
         page.add(PaneKit.hint("Drifter moves a marker on a heading or along a route at a set speed, to estimate where"
             + " something without GPS is now. A new report from the network moves it back to the reported place."),
