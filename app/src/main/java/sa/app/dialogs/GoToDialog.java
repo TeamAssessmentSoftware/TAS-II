@@ -58,23 +58,19 @@ public final class GoToDialog {
         }
 
         Runnable go = () -> {
-            try {
-                GeoPoint p = CoordParser.parse(field.getText());
-                GlobePane g = app.activeGlobe();
-                if (g != null && g.controller() != null) {
-                    g.controller().lookAt(p, Math.min(g.controller().state().height(), 64_000));
-                }
-                if (marker[0] != null) {
-                    PointDropperPane.drop(app, marker[0], "", p);
-                }
-                d.dispose();
-            } catch (IllegalArgumentException ex) {
-                error.setText("Cannot read that position.");
+            GeoPoint p = CoordParser.parse(field.getText());
+            GlobePane g = app.activeGlobe();
+            if (g != null && g.controller() != null) {
+                g.controller().lookAt(p, Math.min(g.controller().state().height(), 64_000));
             }
+            if (marker[0] != null) {
+                PointDropperPane.drop(app, marker[0], "", p);
+            }
+            d.dispose();
         };
-        field.addActionListener(e -> go.run());
         JButton ok = new JButton("OK");
         ok.addActionListener(e -> go.run());
+        sa.app.ui.LocationInput.bind(field, parsed, ok);
         JButton cancel = new JButton("Cancel");
         cancel.addActionListener(e -> d.dispose());
 
