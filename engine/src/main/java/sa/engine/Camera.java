@@ -21,12 +21,19 @@ public final class Camera {
     private final double tanHalfX;
     private final double tanHalfY;
     private final double near;
+    private final double ground;
     private final double far;
     private final Matrix4d view;
     private final Matrix4d projection;
 
     public Camera(CameraState state, int width, int height) {
+        this(state, width, height, 0);
+    }
+
+    /** Camera whose near plane suits an eye this high above ground of the given height. */
+    public Camera(CameraState state, int width, int height, double groundHeight) {
         this.state = state;
+        this.ground = groundHeight;
         this.width = Math.max(1, width);
         this.height = Math.max(1, height);
         double[] e = Ecef.fromGeodetic(state.latitude(), state.longitude(), state.height());
@@ -51,7 +58,8 @@ public final class Camera {
         // Far plane past the horizon so tall content still draws.
         double horizon = Math.sqrt(state.height() * (2 * Wgs84.A + state.height()));
         far = horizon * 1.5 + 200_000;
-        near = Math.max(0.2, Math.min(state.height() * 0.01, 1000));
+        // Near plane from the height above the ground, so close terrain is never cut away.
+        near = Math.max(0.2, Math.min((state.height() - Math.max(0, groundHeight)) * 0.01, 1000));
         view = new Matrix4d().lookAt(eye.x, eye.y, eye.z, eye.x + dir.x, eye.y + dir.y, eye.z + dir.z, up.x, up.y, up.z);
         projection = new Matrix4d().perspective(fovY, (double) this.width / this.height, near, far);
     }
@@ -66,6 +74,11 @@ public final class Camera {
 
     public int height() {
         return height;
+    }
+
+    /** Ground height under the eye that the near plane allows for. */
+    public double groundHeight() {
+        return ground;
     }
 
     public double near() {
@@ -130,9 +143,14 @@ public final class Camera {
 
     /** Where the ray through a pixel meets the ellipsoid, if it does. */
     public Optional<GeoPoint> pickEllipsoid(double px, double py) {
+        return pickAtHeight(px, py, 0);
+    }
+
+    /** Point under a pixel on the ellipsoid raised by a height, or empty when the ray misses it. */
+    public Optional<GeoPoint> pickAtHeight(double px, double py, double h) {
         double[] d = rayDirection(px, py);
-        double a2 = Wgs84.A * Wgs84.A;
-        double b2 = Wgs84.B * Wgs84.B;
+        double a2 = (Wgs84.A + h) * (Wgs84.A + h);
+        double b2 = (Wgs84.B + h) * (Wgs84.B + h);
         double qa = (d[0] * d[0] + d[1] * d[1]) / a2 + d[2] * d[2] / b2;
         double qb = 2 * ((eye.x * d[0] + eye.y * d[1]) / a2 + eye.z * d[2] / b2);
         double qc = (eye.x * eye.x + eye.y * eye.y) / a2 + eye.z * eye.z / b2 - 1;
@@ -145,7 +163,7 @@ public final class Camera {
             return Optional.empty();
         }
         GeoPoint g = Ecef.toGeodetic(eye.x + d[0] * t, eye.y + d[1] * t, eye.z + d[2] * t);
-        return Optional.of(GeoPoint.of(g.latitude(), g.longitude()));
+        return Optional.of(GeoPoint.of(g.latitude(), g.longitude()).withHeight(h));
     }
 
     public double[] rayDirection(double px, double py) {
@@ -164,9 +182,9 @@ public final class Camera {
 
     /** Metres per pixel at the centre of the view, on the ground. */
     public double groundResolution() {
-        return pickEllipsoid(width / 2.0, height / 2.0)
+        return pickAtHeight(width / 2.0, height / 2.0, Math.max(0, ground))
             .map(g -> {
-                double[] p = Ecef.fromGeodetic(g.latitude(), g.longitude(), 0);
+                double[] p = Ecef.fromGeodetic(g.latitude(), g.longitude(), g.heightHae());
                 double dist = Math.sqrt(Math.pow(p[0] - eye.x, 2) + Math.pow(p[1] - eye.y, 2) + Math.pow(p[2] - eye.z, 2));
                 return 2 * dist * tanHalfY / height;
             })

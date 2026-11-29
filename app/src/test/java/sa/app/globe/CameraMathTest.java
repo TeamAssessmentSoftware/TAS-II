@@ -154,4 +154,41 @@ class CameraMathTest {
         assertThat(Math.abs(GeoPoint.normalizeLongitude(reset.heading()))).isLessThan(1e-6);
         assertThat(distance(reset, target)).isCloseTo(p.distance(), org.assertj.core.data.Offset.offset(p.distance() * 1e-6));
     }
+
+    // Views above a plateau 1,500 m above the ellipsoid.
+    static List<CameraState> plateauViews() {
+        return List.of(
+            CameraState.lookingDown(46.85, -121.76, 6_000),
+            new CameraState(46.85, -121.76, 2_500, 40, -20, 50),
+            new CameraState(46.85, -121.76, 4_000, 200, -45, 50));
+    }
+
+    private static final CameraController.Ground PLATEAU = (lat, lon) -> 1_500;
+
+    @ParameterizedTest
+    @MethodSource("plateauViews")
+    void zoomOverTerrainKeepsTheGroundUnderThePointerAndStaysAboveIt(CameraState start) {
+        CameraState s = start;
+        double px = W * 0.7;
+        double py = H * 0.6;
+        for (int i = 0; i < 40; i++) {
+            Camera cam = new Camera(s, W, H, 1_500);
+            GeoPoint under = CameraMath.pickGround(cam, px, py, PLATEAU).orElseThrow();
+            assertThat(under.heightHae()).isEqualTo(1_500);
+            s = CameraMath.zoom(cam, 0.8, px, py, 10, 30_000_000, PLATEAU);
+            var at = new Camera(s, W, H, 1_500).project(under).orElseThrow();
+            assertThat(Math.hypot(at.x - px, at.y - py)).isLessThan(1.0);
+            assertThat(s.height()).isGreaterThan(1_500);
+        }
+    }
+
+    @ParameterizedTest
+    @MethodSource("plateauViews")
+    void panOverTerrainMovesTheGrabbedGroundToThePointer(CameraState start) {
+        Camera cam = new Camera(start, W, H, 1_500);
+        GeoPoint grabbed = CameraMath.pickGround(cam, W * 0.4, H * 0.55, PLATEAU).orElseThrow();
+        CameraState s = CameraMath.pan(cam, W * 0.4, H * 0.55, W * 0.6, H * 0.5, PLATEAU).orElseThrow();
+        var at = new Camera(s, W, H, 1_500).project(grabbed).orElseThrow();
+        assertThat(Math.hypot(at.x - W * 0.6, at.y - H * 0.5)).isLessThan(0.5);
+    }
 }

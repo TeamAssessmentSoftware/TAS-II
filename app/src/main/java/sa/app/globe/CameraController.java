@@ -21,10 +21,17 @@ public final class CameraController {
     // Minimum eye height above terrain, in metres.
     private static final double CLEARANCE = 30;
     private Ground ground;
+    // Ground height last seen under the eye, used while heights for a new place load.
+    private double lastGround = Double.NaN;
     private boolean locked;
 
     public CameraController(GlobeView view) {
         this.view = view;
+    }
+
+    /** Applies the current view again, so it rises above terrain whose heights just arrived. */
+    public void refresh() {
+        apply(view.camera());
     }
 
     public CameraState state() {
@@ -55,7 +62,7 @@ public final class CameraController {
             return;
         }
         stopFlight();
-        CameraMath.pan(view.currentCamera(), fromX, fromY, toX, toY).ifPresent(this::apply);
+        CameraMath.pan(view.currentCamera(), fromX, fromY, toX, toY, ground).ifPresent(this::apply);
     }
 
     /** Zooms toward the pointer, where a factor below 1 zooms in. */
@@ -67,7 +74,7 @@ public final class CameraController {
         Camera cam = view.currentCamera();
         CameraState s = cam.state();
         apply(s.height() < 5_000_000
-            ? CameraMath.zoom(cam, factor, atX, atY, MIN_ZOOM_HEIGHT, MAX_ZOOM_HEIGHT)
+            ? CameraMath.zoom(cam, factor, atX, atY, MIN_ZOOM_HEIGHT, MAX_ZOOM_HEIGHT, ground)
             : s.withHeight(Math.max(MIN_ZOOM_HEIGHT, Math.min(MAX_ZOOM_HEIGHT, s.height() * factor))));
     }
 
@@ -77,7 +84,7 @@ public final class CameraController {
             return;
         }
         stopFlight();
-        apply(CameraMath.orbit(view.currentCamera(), dHeading, dPitch, null));
+        apply(CameraMath.orbit(view.currentCamera(), dHeading, dPitch, null, ground));
     }
 
     /** Tilts to a pitch around the centre of the view. */
@@ -86,7 +93,7 @@ public final class CameraController {
             return;
         }
         stopFlight();
-        apply(CameraMath.orbit(view.currentCamera(), 0, 0, pitch));
+        apply(CameraMath.orbit(view.currentCamera(), 0, 0, pitch, ground));
     }
 
     /** Turns the view back to north up. */
@@ -108,7 +115,7 @@ public final class CameraController {
     private void swing(Double heading, Double pitch) {
         Camera cam = view.currentCamera();
         CameraState s = cam.state();
-        var pivot = CameraMath.pivot(cam);
+        var pivot = CameraMath.pivot(cam, ground);
         if (pivot.isEmpty()) {
             flyTo(new CameraState(s.latitude(), s.longitude(), s.height(), heading != null ? heading : s.heading(),
                 pitch != null ? pitch : s.pitch(), s.fovY()), 500);
@@ -182,6 +189,12 @@ public final class CameraController {
         CameraState s = wanted;
         if (ground != null) {
             double g = ground.at(s.latitude(), s.longitude());
+            if (Double.isNaN(g)) {
+                g = lastGround;
+            } else {
+                lastGround = g;
+            }
+            view.setGround(Double.isNaN(g) ? 0 : g);
             if (!Double.isNaN(g) && s.height() < g + CLEARANCE) {
                 s = s.withHeight(g + CLEARANCE);
             }

@@ -35,7 +35,7 @@ final class ItemGraphics {
     }
 
     /** Strokes and fills one shape with its title. */
-    static void drawShape(Graphics2D g, Camera cam, MapItem item, TakGraphics.Shape s, boolean selected) {
+    static void drawShape(Graphics2D g, Surface cam, MapItem item, TakGraphics.Shape s, boolean selected) {
         Color stroke = argb(s.strokeArgb());
         float width = Math.max(1.5f, s.strokeWeight());
         for (List<GeoPoint> ring : outlines(s)) {
@@ -230,12 +230,12 @@ final class ItemGraphics {
         return out;
     }
 
-    private static Path2D.Double project(Camera cam, List<GeoPoint> pts) {
+    private static Path2D.Double project(Surface cam, List<GeoPoint> pts) {
         Path2D.Double path = new Path2D.Double();
         boolean penDown = false;
         boolean any = false;
         for (GeoPoint p : pts) {
-            Optional<Point2D.Double> s = cam.project(p.withHeight(0));
+            Optional<Point2D.Double> s = cam.project(p);
             if (s.isEmpty()) {
                 penDown = false;
                 continue;
@@ -260,7 +260,7 @@ final class ItemGraphics {
     }
 
     /** Draws the Bloodhound line with range and bearing. */
-    static void drawBloodhound(Graphics2D g, Camera cam, GeoPoint from, GeoPoint to) {
+    static void drawBloodhound(Graphics2D g, Surface cam, GeoPoint from, GeoPoint to) {
         Color orange = new Color(0xFF9800);
         Path2D.Double path = project(cam, densify(List.of(from, to), false));
         if (path != null) {
@@ -278,9 +278,9 @@ final class ItemGraphics {
         cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
     }
 
-    private static void arrowHead(Graphics2D g, Camera cam, GeoPoint from, GeoPoint to, Color color) {
-        Optional<Point2D.Double> a = cam.project(from.withHeight(0));
-        Optional<Point2D.Double> b = cam.project(to.withHeight(0));
+    private static void arrowHead(Graphics2D g, Surface cam, GeoPoint from, GeoPoint to, Color color) {
+        Optional<Point2D.Double> a = cam.project(from);
+        Optional<Point2D.Double> b = cam.project(to);
         if (a.isEmpty() || b.isEmpty()) {
             return;
         }

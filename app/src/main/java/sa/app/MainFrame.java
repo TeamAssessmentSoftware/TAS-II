@@ -98,6 +98,7 @@ public final class MainFrame extends JFrame {
         }, () -> app.docks.setOpen("notifications", true), () -> app.docks.setOpen("takserver", true));
         app.addNoteListener(() -> status.setMessageCount(app.notes().size()));
         app.comms.addTrafficListener(status::blink);
+        app.layers.onCredits(status::setCredits);
         // Shows incoming emergencies in System Messages.
         app.comms.addAlertListener(app::notify);
 
@@ -110,13 +111,18 @@ public final class MainFrame extends JFrame {
         // Keeps the camera above the terrain.
         app.workspace.onGlobe(g -> {
             if (g.controller() != null) {
-                g.controller().setGround((lat, lon) -> {
-                    if (!app.layers.hasTerrain()) {
-                        return Double.NaN;
+                // Heights match the terrain mesh, which holds water at sea level.
+                g.controller().setGround((lat, lon) -> app.layers.hasTerrain() ? app.elevation.ground(lat, lon, true) : 0);
+                g.setSurface((lat, lon) -> app.layers.hasTerrain() ? app.elevation.ground(lat, lon, false) : 0);
+                // Rechecks the camera once per burst of arriving heights.
+                java.util.concurrent.atomic.AtomicBoolean due = new java.util.concurrent.atomic.AtomicBoolean();
+                app.elevation.addListener(() -> {
+                    if (due.compareAndSet(false, true)) {
+                        javax.swing.SwingUtilities.invokeLater(() -> {
+                            due.set(false);
+                            g.controller().refresh();
+                        });
                     }
-                    // Matches the terrain mesh, which holds water at sea level.
-                    return app.elevation.at(sa.core.geo.GeoPoint.of(lat, lon), 10)
-                        instanceof sa.app.maps.Elevation.Reading.Metres m ? Math.max(0, m.value()) : Double.NaN;
                 });
             }
         });

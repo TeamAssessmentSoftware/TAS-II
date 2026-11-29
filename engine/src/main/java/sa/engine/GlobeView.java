@@ -16,6 +16,7 @@ public final class GlobeView implements AutoCloseable {
     private final GlobeEngine engine;
     private final int id;
     private final AtomicReference<CameraState> camera;
+    private volatile double ground;
     private final List<Consumer<Frame>> listeners = new CopyOnWriteArrayList<>();
     private volatile int width = 640;
     private volatile int height = 480;
@@ -50,6 +51,11 @@ public final class GlobeView implements AutoCloseable {
         return camera.get();
     }
 
+    /** Sets the ground height under the eye, which keeps nearby terrain inside the near plane. */
+    public void setGround(double height) {
+        ground = height;
+    }
+
     /** Sets the camera, called only by CameraController. */
     public void setCamera(CameraState state) {
         camera.set(state);
@@ -75,7 +81,7 @@ public final class GlobeView implements AutoCloseable {
 
     /** Current camera, for picking between frames. */
     public Camera currentCamera() {
-        return new Camera(camera.get(), width, height);
+        return new Camera(camera.get(), width, height, ground);
     }
 
     public Frame lastFrame() {
@@ -136,7 +142,7 @@ public final class GlobeView implements AutoCloseable {
     }
 
     Camera frameCamera() {
-        return new Camera(camera.get(), width, height);
+        return new Camera(camera.get(), width, height, ground);
     }
 
     int[] backBuffer(int w, int h) {

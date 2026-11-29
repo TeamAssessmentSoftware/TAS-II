@@ -124,7 +124,6 @@ public final class Elevation {
                 tile(z, x, y);
             } finally {
                 loading.remove(key);
-                listeners.forEach(Runnable::run);
             }
         });
     }
@@ -208,6 +207,7 @@ public final class Elevation {
                 tiles.put(key, heights);
             }
             failedAt.remove(key);
+            listeners.forEach(Runnable::run);
             return heights;
         } catch (IOException | RuntimeException e) {
             LOG.debug("no elevation tile {}: {}", key, e.getMessage());
@@ -217,6 +217,28 @@ public final class Elevation {
             Thread.currentThread().interrupt();
             return null;
         }
+    }
+
+    /** Most detailed loaded height at a point, at least sea level, else a coarse tile's when fetch allows, else NaN. */
+    public double ground(double lat, double lon, boolean fetch) {
+        double r = Math.toRadians(Math.max(-85.05, Math.min(85.05, lat)));
+        double mx = (lon + 180) / 360;
+        double my = (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2;
+        synchronized (tiles) {
+            for (int z = 15; z >= 8; z--) {
+                int n = 1 << z;
+                int tx = (int) Math.min(n - 1, Math.max(0, Math.floor(mx * n)));
+                int ty = (int) Math.min(n - 1, Math.max(0, Math.floor(my * n)));
+                float[] t = tiles.get(z + "/" + tx + "/" + ty);
+                if (t != null) {
+                    return Math.max(0, sample(t, mx * n - tx, my * n - ty));
+                }
+            }
+        }
+        if (fetch && at(GeoPoint.of(lat, lon), 12) instanceof Reading.Metres m) {
+            return Math.max(0, m.value());
+        }
+        return Double.NaN;
     }
 
     /** Returns the height at a point, waiting for tiles, or NaN. */

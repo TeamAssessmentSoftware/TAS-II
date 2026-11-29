@@ -276,14 +276,30 @@ public final class MapLayers {
         return !"ellipsoid".equals(surface);
     }
 
+    private java.util.function.Consumer<String> creditSink = c -> {
+    };
+
     public List<GlobePane> globes() {
         return List.copyOf(globes);
     }
 
+    /** Sets where the credits for the maps on every globe go. */
+    public void onCredits(java.util.function.Consumer<String> sink) {
+        creditSink = sink;
+        sink.accept(allCredits());
+    }
+
+    // Credits for every globe's maps, each named once.
+    private String allCredits() {
+        return globes.stream()
+            .flatMap(g -> java.util.Arrays.stream(credits(g).split(" · ")))
+            .filter(c -> !c.isBlank())
+            .distinct()
+            .collect(java.util.stream.Collectors.joining(" · "));
+    }
+
     private void fire() {
-        for (GlobePane g : globes) {
-            g.setCredits(credits(g));
-        }
+        creditSink.accept(allCredits());
         listeners.forEach(Runnable::run);
     }
 }

@@ -40,6 +40,8 @@ public final class StatusBar extends JPanel {
     private CoordFormat format;
     private boolean muted;
 
+    private final JLabel credits = new JLabel();
+
     public StatusBar(CoordFormat initial, Consumer<CoordFormat> onFormat, Runnable onMessages, Runnable onNetwork) {
         super(new BorderLayout());
         Palette p = Theme.palette();
@@ -95,6 +97,10 @@ public final class StatusBar extends JPanel {
 
         add(left, BorderLayout.WEST);
         add(right, BorderLayout.EAST);
+        credits.setFont(credits.getFont().deriveFont(11f));
+        credits.setForeground(new java.awt.Color(0x9A9A9A));
+        credits.setHorizontalAlignment(JLabel.RIGHT);
+        add(credits, BorderLayout.CENTER);
 
         DateTimeFormatter f = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss 'UTC'", Locale.ROOT);
         Timer t = new Timer(1000, e -> clock.setText(f.format(ZonedDateTime.now(ZoneOffset.UTC))));
@@ -108,6 +114,12 @@ public final class StatusBar extends JPanel {
 
     public boolean muted() {
         return muted;
+    }
+
+    /** Shows the credits for the maps on screen, in full in the tooltip. */
+    public void setCredits(String text) {
+        credits.setText(text);
+        credits.setToolTipText(text == null || text.isEmpty() ? null : text);
     }
 
     public void setMessageCount(int n) {

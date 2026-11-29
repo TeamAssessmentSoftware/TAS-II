@@ -66,6 +66,7 @@ public final class GlobePane extends JComponent {
     private final GlobeView view;
     private final String failure;
     private final CameraController controller;
+    private CameraController.Ground surface;
     private final MapItemStore store;
     private final Self self;
     private final Drawings drawings;
@@ -104,9 +105,6 @@ public final class GlobePane extends JComponent {
     private record Hit(Rectangle box, String uid) {
     }
 
-    // Map credits for the layers this globe shows, and where they were last drawn for the tooltip.
-    private String credits = "";
-    private Rectangle creditsBox;
 
     public GlobePane(GlobeView view, String failure, MapItemStore store, Self self, Drawings drawings) {
         this.view = view;
@@ -118,7 +116,6 @@ public final class GlobePane extends JComponent {
         setOpaque(true);
         setFocusable(true);
         setPreferredSize(new Dimension(640, 480));
-        javax.swing.ToolTipManager.sharedInstance().registerComponent(this);
         setCursor(Cursor.getPredefinedCursor(Cursor.CROSSHAIR_CURSOR));
         if (view != null) {
             view.addFrameListener(f -> {
@@ -141,6 +138,11 @@ public final class GlobePane extends JComponent {
         addMouseMotionListener(m);
         addMouseWheelListener(m);
         bindKeys();
+    }
+
+    /** Sets the ground height source that puts map items on the terrain. */
+    public void setSurface(CameraController.Ground surface) {
+        this.surface = surface;
     }
 
     public CameraController controller() {
@@ -240,8 +242,8 @@ public final class GlobePane extends JComponent {
                 view.endPaint();
             }
             Atmosphere.draw(g, f.camera());
-            drawShapes(g, f.camera());
-            drawItems(g, f.camera());
+            drawShapes(g, new Surface(f.camera(), surface));
+            drawItems(g, new Surface(f.camera(), surface));
             if (Widgets.on(Widgets.Widget.MAP_SCALE)) {
                 drawScale(g, f.camera());
             }
@@ -257,11 +259,9 @@ public final class GlobePane extends JComponent {
         if (view != null) {
             drawNav(g);
         }
-        int creditsAbove = getHeight() - 4;
         if (Widgets.on(Widgets.Widget.POSITION_OVERLAY)) {
-            creditsAbove = drawPositionOverlay(g);
+            drawPositionOverlay(g);
         }
-        drawCredits(g, creditsAbove);
         if (banner != null) {
             drawBanner(g, banner);
         }
@@ -276,7 +276,7 @@ public final class GlobePane extends JComponent {
         g.dispose();
     }
 
-    private void drawShapes(Graphics2D g, Camera cam) {
+    private void drawShapes(Graphics2D g, Surface cam) {
         g.setFont(getFont().deriveFont(Font.BOLD, 12f));
         // Received shapes go under everything else.
         String selectedUid = store.selected().map(MapItem::uid).orElse(null);
@@ -308,7 +308,7 @@ public final class GlobePane extends JComponent {
         }
     }
 
-    private void drawShape(Graphics2D g, Camera cam, Drawings.Kind kind, List<GeoPoint> pts, Color color, String title,
+    private void drawShape(Graphics2D g, Surface cam, Drawings.Kind kind, List<GeoPoint> pts, Color color, String title,
                            boolean preview) {
         if (pts.isEmpty()) {
             return;
@@ -347,7 +347,7 @@ public final class GlobePane extends JComponent {
         }
     }
 
-    private void arrowHead(Graphics2D g, Camera cam, GeoPoint from, GeoPoint to, Color color) {
+    private void arrowHead(Graphics2D g, Surface cam, GeoPoint from, GeoPoint to, Color color) {
         Optional<Point2D.Double> a = cam.project(from);
         Optional<Point2D.Double> b = cam.project(to);
         if (a.isEmpty() || b.isEmpty()) {
@@ -363,7 +363,7 @@ public final class GlobePane extends JComponent {
         g.fill(head);
     }
 
-    private void drawItems(Graphics2D g, Camera cam) {
+    private void drawItems(Graphics2D g, Surface cam) {
         hits.clear();
         Instant now = Instant.now();
         g.setFont(getFont().deriveFont(Font.BOLD, 12f));
@@ -373,11 +373,11 @@ public final class GlobePane extends JComponent {
             }
             // Shapes only get a click target here, since drawShapes draws them.
             if (item.shape().isPresent()) {
-                cam.project(item.shape().get().centre().withHeight(0)).ifPresent(c ->
+                cam.project(item.shape().get().centre()).ifPresent(c ->
                     hits.add(new Hit(new Rectangle((int) c.x - 18, (int) c.y - 18, 36, 36), item.uid())));
                 continue;
             }
-            Optional<Point2D.Double> at = cam.project(item.position().withHeight(0));
+            Optional<Point2D.Double> at = cam.project(item.position());
             if (at.isEmpty()) {
                 continue;
             }
@@ -405,7 +405,7 @@ public final class GlobePane extends JComponent {
         GeoPoint me = self.position();
         if (me != null && Widgets.on(Widgets.Widget.SELF_LOCATION)) {
             // Our own position as TAS shows it, a cyan dot in a white ring with a dark edge.
-            cam.project(me.withHeight(0)).ifPresent(pt -> {
+            cam.project(me).ifPresent(pt -> {
                 g.setStroke(new BasicStroke(2f));
                 g.setColor(new Color(0x1B1B1C));
                 g.draw(new Ellipse2D.Double(pt.x - 10.5, pt.y - 10.5, 21, 21));
@@ -616,47 +616,6 @@ public final class GlobePane extends JComponent {
     }
 
     // Own position box, or the NO GPS prompt.
-    /** Sets the map credits drawn in the bottom right corner. */
-    public void setCredits(String text) {
-        credits = text == null ? "" : text;
-        repaint();
-    }
-
-    @Override
-    public String getToolTipText(MouseEvent e) {
-        Rectangle r = creditsBox;
-        return r != null && r.contains(e.getPoint()) ? credits : null;
-    }
-
-    // Draws the credits right-aligned above the given height, cut to half the globe's width.
-    private void drawCredits(Graphics2D g, int above) {
-        creditsBox = null;
-        if (credits.isEmpty()) {
-            return;
-        }
-        g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
-        FontMetrics fm = g.getFontMetrics();
-        String text = credits;
-        int max = Math.max(160, getWidth() / 2);
-        if (fm.stringWidth(text) > max) {
-            int end = text.length();
-            while (end > 1 && fm.stringWidth(text.substring(0, end) + "…") > max) {
-                end--;
-            }
-            text = text.substring(0, end).strip() + "…";
-        }
-        int w = fm.stringWidth(text);
-        int h = fm.getHeight() + 2;
-        int x = getWidth() - w - 16;
-        int y = above - h - 4;
-        g.setColor(new Color(0, 0, 0, 140));
-        g.fillRoundRect(x - 6, y, w + 12, h, 10, 10);
-        g.setColor(new Color(225, 225, 225));
-        g.drawString(text, x, y + 1 + fm.getAscent());
-        creditsBox = new Rectangle(x - 6, y, w + 12, h);
-    }
-
-    // Returns the top of the box so the credits can sit above it.
     private int drawPositionOverlay(Graphics2D g) {
         Palette p = Theme.palette();
         List<String> lines = new ArrayList<>();
@@ -751,7 +710,7 @@ public final class GlobePane extends JComponent {
         }
         Frame f = frame;
         Camera cam = f != null ? f.camera() : view.currentCamera();
-        return cam.pickEllipsoid(x, y);
+        return CameraMath.pickGround(cam, x, y, surface).map(p -> p.withHeight(0));
     }
 
     private Optional<String> itemAt(Point p) {
@@ -803,7 +762,7 @@ public final class GlobePane extends JComponent {
         if (f == null) {
             return;
         }
-        f.camera().project(item.position().withHeight(0)).ifPresent(s -> {
+        new Surface(f.camera(), surface).project(item.position()).ifPresent(s -> {
             radial = new RadialMenu(RadialMenu.ITEM_ACTIONS, s.x, s.y);
             radialItem = item;
             store.select(item.uid());

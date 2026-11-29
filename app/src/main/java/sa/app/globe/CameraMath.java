@@ -21,14 +21,37 @@ final class CameraMath {
     record Pivot(GeoPoint target, double distance, double heading, double pitch) {
     }
 
+    /** Point under a pixel on the terrain where ground heights are known, else on the ellipsoid. */
+    static Optional<GeoPoint> pickGround(Camera cam, double x, double y, CameraController.Ground ground) {
+        Optional<GeoPoint> p = cam.pickEllipsoid(x, y);
+        // Raises the pick to the ground height found under it until the height settles.
+        for (int i = 0; ground != null && i < 4 && p.isPresent(); i++) {
+            double g = ground.at(p.get().latitude(), p.get().longitude());
+            if (Double.isNaN(g) || Math.abs(g - p.get().heightHae()) < 0.5) {
+                break;
+            }
+            Optional<GeoPoint> q = cam.pickAtHeight(x, y, g);
+            if (q.isEmpty()) {
+                break;
+            }
+            p = q;
+        }
+        return p;
+    }
+
     /** The view's pivot, or empty when its centre is past the horizon. */
     static Optional<Pivot> pivot(Camera cam) {
-        Optional<GeoPoint> centre = cam.pickEllipsoid(cam.width() / 2.0, cam.height() / 2.0);
+        return pivot(cam, null);
+    }
+
+    /** The view's pivot on the terrain, or empty when its centre is past the horizon. */
+    static Optional<Pivot> pivot(Camera cam, CameraController.Ground ground) {
+        Optional<GeoPoint> centre = pickGround(cam, cam.width() / 2.0, cam.height() / 2.0, ground);
         if (centre.isEmpty()) {
             return Optional.empty();
         }
         GeoPoint c = centre.get();
-        double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), 0);
+        double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), c.heightHae());
         double[] eye = cam.eye();
         double[][] f = frame(c.latitude(), c.longitude());
         // Heading and pitch measured at the ground point.
@@ -42,7 +65,7 @@ final class CameraMath {
     /** Camera looking at the pivot from its distance at the given heading and pitch. */
     static CameraState around(Pivot p, double heading, double pitch, double fovY) {
         GeoPoint c = p.target();
-        double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), 0);
+        double[] t = Ecef.fromGeodetic(c.latitude(), c.longitude(), c.heightHae());
         double[][] f = frame(c.latitude(), c.longitude());
         double h = Math.toRadians(heading);
         double pr = Math.toRadians(clampPitch(pitch));
@@ -54,8 +77,14 @@ final class CameraMath {
 
     /** Turns and tilts around the centre of the view, or tilts to a set pitch. */
     static CameraState orbit(Camera cam, double dHeading, double dPitch, Double toPitch) {
+        return orbit(cam, dHeading, dPitch, toPitch, null);
+    }
+
+    /** Turns and tilts around the terrain at the centre of the view, or tilts to a set pitch. */
+    static CameraState orbit(Camera cam, double dHeading, double dPitch, Double toPitch,
+            CameraController.Ground ground) {
         CameraState s = cam.state();
-        Optional<Pivot> pivot = pivot(cam);
+        Optional<Pivot> pivot = pivot(cam, ground);
         if (pivot.isEmpty()) {
             double pitch = toPitch != null ? toPitch : s.pitch() + dPitch;
             return s.withOrientation(s.heading() + dHeading, clampPitch(pitch));
@@ -66,13 +95,24 @@ final class CameraMath {
 
     /** Pans the globe so the ground under one point moves to another, keeping north up. */
     static Optional<CameraState> pan(Camera cam, double fromX, double fromY, double toX, double toY) {
-        Optional<GeoPoint> a = cam.pickEllipsoid(fromX, fromY);
-        Optional<GeoPoint> b = cam.pickEllipsoid(toX, toY);
-        if (a.isEmpty() || b.isEmpty()) {
+        return pan(cam, fromX, fromY, toX, toY, null);
+    }
+
+    /** Pans the globe so the terrain under one point moves to another, keeping north up. */
+    static Optional<CameraState> pan(Camera cam, double fromX, double fromY, double toX, double toY,
+            CameraController.Ground ground) {
+        Optional<GeoPoint> a = pickGround(cam, fromX, fromY, ground);
+        return a.isEmpty() ? Optional.empty() : panAt(cam, a.get(), toX, toY);
+    }
+
+    // Rotates the globe so a ground point keeps its height and moves under a pixel.
+    private static Optional<CameraState> panAt(Camera cam, GeoPoint a, double toX, double toY) {
+        Optional<GeoPoint> b = cam.pickAtHeight(toX, toY, a.heightHae());
+        if (b.isEmpty()) {
             return Optional.empty();
         }
-        double[] pa = unit(Ecef.fromGeodetic(a.get().latitude(), a.get().longitude(), 0));
-        double[] pb = unit(Ecef.fromGeodetic(b.get().latitude(), b.get().longitude(), 0));
+        double[] pa = unit(Ecef.fromGeodetic(a.latitude(), a.longitude(), a.heightHae()));
+        double[] pb = unit(Ecef.fromGeodetic(b.get().latitude(), b.get().longitude(), a.heightHae()));
         // Rotation from the last pointer position to the current one.
         double[] axis = cross(pb, pa);
         double angle = Math.atan2(norm(axis), dot(pb, pa));
@@ -85,24 +125,48 @@ final class CameraMath {
 
     /** Zooms by a factor while keeping the ground under the pointer in place. */
     static CameraState zoom(Camera cam, double factor, double atX, double atY, double minHeight, double maxHeight) {
+        return zoom(cam, factor, atX, atY, minHeight, maxHeight, null);
+    }
+
+    /** Zooms toward the terrain under the pointer, never closer to it than the minimum height. */
+    static CameraState zoom(Camera cam, double factor, double atX, double atY, double minHeight, double maxHeight,
+            CameraController.Ground ground) {
         CameraState s = cam.state();
-        double h = Math.max(minHeight, Math.min(maxHeight, s.height() * factor));
-        Optional<GeoPoint> anchor = cam.pickEllipsoid(atX, atY);
+        Optional<GeoPoint> anchor = pickGround(cam, atX, atY, ground);
         if (anchor.isEmpty()) {
-            return s.withHeight(h);
+            return s.withHeight(Math.max(minHeight, Math.min(maxHeight, s.height() * factor)));
         }
-        // Slides the eye toward the anchor, then pans the anchor back under the pointer.
-        double[] g = Ecef.fromGeodetic(anchor.get().latitude(), anchor.get().longitude(), 0);
-        double[] slid = add(g, scale(sub(vectors(s)[0], g), h / s.height()));
+        GeoPoint a = anchor.get();
+        double[] g = Ecef.fromGeodetic(a.latitude(), a.longitude(), a.heightHae());
+        double[] eye = vectors(s)[0];
+        double dist = norm(sub(eye, g));
+        double above = s.height() - a.heightHae();
+        // Scales the eye's offset from the anchor, keeping both its distance and its height above the anchor.
+        double ratio = factor;
+        if (above > 0 && above * ratio < minHeight) {
+            ratio = minHeight / above;
+        }
+        if (dist * ratio < minHeight) {
+            ratio = minHeight / dist;
+        }
+        if (factor < 1) {
+            ratio = Math.min(1, ratio);
+        }
+        if (above > 0 && a.heightHae() + above * ratio > maxHeight) {
+            ratio = (maxHeight - a.heightHae()) / above;
+        }
+        double h = a.heightHae() + above * ratio;
+        double[] slid = add(g, scale(sub(eye, g), ratio));
         GeoPoint e = Ecef.toGeodetic(slid[0], slid[1], slid[2]);
         CameraState z = new CameraState(e.latitude(), e.longitude(), h, s.heading(), s.pitch(), s.fovY());
+        // Pans the anchor back under the pointer.
         for (int i = 0; i < 3; i++) {
-            Camera c = new Camera(z, cam.width(), cam.height());
-            var at = c.project(anchor.get());
+            Camera c = new Camera(z, cam.width(), cam.height(), cam.groundHeight());
+            var at = c.project(a);
             if (at.isEmpty() || Math.hypot(at.get().x - atX, at.get().y - atY) < 0.05) {
                 break;
             }
-            z = pan(c, at.get().x, at.get().y, atX, atY).orElse(z);
+            z = panAt(c, a, atX, atY).orElse(z);
         }
         return z;
     }
