@@ -215,8 +215,12 @@ public final class Plugins {
 
     // Deletes the jars a remove could not delete last run, and returns the ones that are still there.
     private Set<String> deletePending() {
+        Set<String> pending = names(REMOVE);
+        if (pending.isEmpty()) {
+            return pending;
+        }
         Set<String> left = new LinkedHashSet<>();
-        for (String file : names(REMOVE)) {
+        for (String file : pending) {
             try {
                 Files.deleteIfExists(dir.resolve(file));
                 change(DISABLED, file, false);
