@@ -149,10 +149,14 @@ public final class MapLayers {
         }
     }
 
-    public void addCustomTileset(TilesetSource src) {
-        if (engine != null) {
-            add("custom3d:" + src.name() + ":" + System.nanoTime(), src.name(), engine.addTileset(src), null);
+    /** Adds a 3D layer that is not in the catalog, and returns it, or null without a globe engine. */
+    public Layer addCustomTileset(TilesetSource src) {
+        if (engine == null) {
+            return null;
         }
+        String key = "custom3d:" + src.name() + ":" + System.nanoTime();
+        add(key, src.name(), engine.addTileset(src), null);
+        return layers.stream().filter(l -> l.key.equals(key)).findFirst().orElse(null);
     }
 
     private void add(String key, String name, LayerId id, ImagerySource source) {

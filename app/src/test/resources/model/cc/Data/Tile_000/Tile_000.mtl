@@ -1,0 +1,4 @@
+newmtl walls
+Kd 0.9 0.7 0.5
+d 1
+map_Kd walls.png

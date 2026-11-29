@@ -36,6 +36,8 @@ import sa.engine.TilesetSource;
 public final class ModelFiles {
 
     public static final String SAVED = "model.files";
+    // The most OBJ files one model folder or zip may hold.
+    private static final int MAX_TILES = 2000;
 
     /** A model ready to serve: its name, its files, the tileset inside them, where it is and how big. */
     record Model(String name, TileServer.Files files, String tileset, GeoPoint center, double radius, AutoCloseable open) {
@@ -173,12 +175,12 @@ public final class ModelFiles {
             if (tileset != null) {
                 return tiles(name, folder(tileset.getParent()), "tileset.json", null);
             }
-            Path obj = find(source, ".obj");
-            if (obj == null) {
+            List<Path> objs = all(source, ".obj");
+            if (objs.isEmpty()) {
                 throw new IOException("the folder has no tileset.json or .obj model");
             }
-            return obj(name, source, folder(source), source.relativize(obj).toString().replace(File.separatorChar, '/'),
-                cache, null);
+            return objs(name, objs, folder(source), objs.stream().map(o -> source.relativize(o).toString()
+                .replace(File.separatorChar, '/')).toList(), cache);
         }
         if (lower.endsWith(".zip")) {
             ZipFile zip = new ZipFile(source.toFile());
@@ -188,11 +190,12 @@ public final class ModelFiles {
                     String prefix = tileset.substring(0, tileset.length() - "tileset.json".length());
                     return tiles(name, zipped(zip, prefix), "tileset.json", zip);
                 }
-                String obj = shortest(zip, ".obj");
-                if (obj == null) {
+                List<String> objs = zip.stream().map(ZipEntry::getName).filter(n -> n.toLowerCase(Locale.ROOT)
+                    .endsWith(".obj")).filter(n -> !n.startsWith("__MACOSX/")).sorted().limit(MAX_TILES).toList();
+                if (objs.isEmpty()) {
                     throw new IOException("the zip has no tileset.json or .obj model");
                 }
-                Model m = obj(name, source, zipped(zip, ""), obj, cache, null);
+                Model m = objs(name, List.of(source), zipped(zip, ""), objs, cache);
                 zip.close();
                 return m;
             } catch (IOException | RuntimeException e) {
@@ -205,7 +208,7 @@ public final class ModelFiles {
         }
         if (lower.endsWith(".obj")) {
             Path dir = source.toAbsolutePath().getParent();
-            return obj(name, source, folder(dir), name, cache, null);
+            return objs(name, List.of(source), folder(dir), List.of(name), cache);
         }
         throw new IOException("not a 3D Tiles tileset or an OBJ model");
     }
@@ -227,19 +230,71 @@ public final class ModelFiles {
         return new Model(name, files, tileset, GeoPoint.of(where[0], where[1]), where[2], open);
     }
 
-    // A georeferenced OBJ, converted into a cached tileset the first time it is opened.
-    private static Model obj(String name, Path source, GeoObj.Files files, String objPath, Path cache,
-                             AutoCloseable open) throws IOException {
-        Path out = cache.resolve(key(source));
+    // Georeferenced OBJ models, one tile each, converted into a cached tileset once, or again when their files change.
+    private static Model objs(String name, List<Path> keyFiles, TileServer.Files files, List<String> objPaths, Path cache)
+        throws IOException {
+        Path out = cache.resolve(key(keyFiles));
         Path tileset = out.resolve("tileset.json");
-        if (!Files.isRegularFile(tileset) || !Files.isRegularFile(out.resolve("model.glb"))) {
-            GeoObj.Converted c = GeoObj.convert(files, objPath, GeoObj.georef(files, objPath));
+        if (!Files.isRegularFile(tileset)) {
             Files.createDirectories(out);
-            Files.write(out.resolve("model.glb"), c.glb());
-            Files.writeString(tileset, c.tileset());
+            if (objPaths.size() == 1) {
+                GeoObj.Converted c = GeoObj.convert(files, objPaths.get(0), GeoObj.georef(files, objPaths.get(0)));
+                Files.write(out.resolve("model.glb"), c.glb());
+                Files.writeString(tileset, c.tileset());
+            } else {
+                Files.writeString(tileset, tiled(files, objPaths, out));
+            }
         }
-        Model m = tiles(name, folder(out), "tileset.json", open);
-        return m;
+        return tiles(name, folder(out), "tileset.json", null);
+    }
+
+    // Converts each OBJ into its own tile and joins them under one root, as ContextCapture's tiled exports need.
+    private static String tiled(TileServer.Files files, List<String> objPaths, Path out) throws IOException {
+        JsonArray children = new JsonArray();
+        List<double[]> centers = new ArrayList<>();
+        List<Double> radii = new ArrayList<>();
+        for (int i = 0; i < objPaths.size(); i++) {
+            String obj = objPaths.get(i);
+            GeoObj.Converted c = GeoObj.convert(files, obj, GeoObj.georef(files, obj));
+            String uri = "tile_" + i + ".glb";
+            Files.write(out.resolve(uri), c.glb());
+            JsonObject child = JsonParser.parseString(c.tileset()).getAsJsonObject().getAsJsonObject("root");
+            child.getAsJsonObject("content").addProperty("uri", uri);
+            children.add(child);
+            centers.add(Ecef.fromGeodetic(c.center()));
+            radii.add(c.radius());
+        }
+        double[] mid = new double[3];
+        for (double[] c : centers) {
+            for (int k = 0; k < 3; k++) {
+                mid[k] += c[k] / centers.size();
+            }
+        }
+        double reach = 0;
+        for (int i = 0; i < centers.size(); i++) {
+            double[] c = centers.get(i);
+            reach = Math.max(reach, Math.sqrt(Math.pow(c[0] - mid[0], 2) + Math.pow(c[1] - mid[1], 2)
+                + Math.pow(c[2] - mid[2], 2)) + radii.get(i) * 2);
+        }
+        JsonArray sphere = new JsonArray();
+        sphere.add(mid[0]);
+        sphere.add(mid[1]);
+        sphere.add(mid[2]);
+        sphere.add(reach);
+        JsonObject volume = new JsonObject();
+        volume.add("sphere", sphere);
+        JsonObject root = new JsonObject();
+        root.add("boundingVolume", volume);
+        root.addProperty("geometricError", Math.max(10, reach));
+        root.addProperty("refine", "ADD");
+        root.add("children", children);
+        JsonObject asset = new JsonObject();
+        asset.addProperty("version", "1.1");
+        JsonObject t = new JsonObject();
+        t.add("asset", asset);
+        t.addProperty("geometricError", Math.max(10, reach) * 2);
+        t.add("root", root);
+        return t.toString();
     }
 
     /** The latitude, longitude and radius in meters of a tileset's root bounding volume. */
@@ -336,6 +391,14 @@ public final class ModelFiles {
             .filter(n -> !n.startsWith("__MACOSX/")).min(Comparator.comparingInt(String::length)).orElse(null);
     }
 
+    // Every file under a folder whose name ends as given, in path order.
+    private static List<Path> all(Path dir, String ending) throws IOException {
+        try (Stream<Path> walk = Files.walk(dir, 8)) {
+            return walk.filter(Files::isRegularFile).filter(p -> p.getFileName().toString().toLowerCase(Locale.ROOT)
+                .endsWith(ending)).sorted().limit(MAX_TILES).toList();
+        }
+    }
+
     // The file with the shortest path under a folder whose name ends as given.
     private static Path find(Path dir, String ending) throws IOException {
         try (Stream<Path> walk = Files.walk(dir, 5)) {
@@ -344,13 +407,15 @@ public final class ModelFiles {
         }
     }
 
-    // A cache folder name for a model file that changes when the file does.
-    private static String key(Path source) throws IOException {
+    // A cache folder name for model files that changes when any of them does.
+    private static String key(List<Path> sources) throws IOException {
         try {
             MessageDigest sha = MessageDigest.getInstance("SHA-256");
-            sha.update(source.toAbsolutePath().toString().getBytes(StandardCharsets.UTF_8));
-            sha.update(Long.toString(Files.size(source)).getBytes(StandardCharsets.UTF_8));
-            sha.update(Long.toString(Files.getLastModifiedTime(source).toMillis()).getBytes(StandardCharsets.UTF_8));
+            for (Path source : sources) {
+                sha.update(source.toAbsolutePath().toString().getBytes(StandardCharsets.UTF_8));
+                sha.update(Long.toString(Files.size(source)).getBytes(StandardCharsets.UTF_8));
+                sha.update(Long.toString(Files.getLastModifiedTime(source).toMillis()).getBytes(StandardCharsets.UTF_8));
+            }
             return HexFormat.of().formatHex(sha.digest(), 0, 12);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);

@@ -22,11 +22,6 @@ import sa.core.geo.GeoPoint;
 /** Turns a georeferenced OBJ model, as Pix4D and ContextCapture export them, into a one-tile 3D Tiles tileset. */
 final class GeoObj {
 
-    /** Reads a file by its path relative to the model's folder, or returns null when it is missing. */
-    interface Files {
-        byte[] read(String path) throws IOException;
-    }
-
     /** Where a model's coordinates sit on the earth, with the offset added to every vertex first. */
     sealed interface Georef {
         /** UTM easting, northing and height. */
@@ -57,7 +52,7 @@ final class GeoObj {
     }
 
     /** Finds a model's georeference from a metadata.xml, or from a .prj with an offset file beside the OBJ. */
-    static Georef georef(Files f, String objPath) throws IOException {
+    static Georef georef(TileServer.Files f, String objPath) throws IOException {
         String dir = folder(objPath);
         String stem = objPath.substring(dir.length()).replaceFirst("(?i)\\.obj$", "");
         // ContextCapture puts metadata.xml beside the model or in a folder above it.
@@ -113,7 +108,7 @@ final class GeoObj {
     }
 
     /** Converts the OBJ with its materials and textures into a GLB placed by the georeference. */
-    static Converted convert(Files f, String objPath, Georef g) throws IOException {
+    static Converted convert(TileServer.Files f, String objPath, Georef g) throws IOException {
         byte[] obj = f.read(objPath);
         if (obj == null) {
             throw new IOException("cannot read " + objPath);
@@ -407,7 +402,7 @@ final class GeoObj {
         return m.find() ? m.group(1) : null;
     }
 
-    private static byte[] first(Files f, String... paths) throws IOException {
+    private static byte[] first(TileServer.Files f, String... paths) throws IOException {
         for (String p : paths) {
             byte[] b = f.read(p);
             if (b != null) {

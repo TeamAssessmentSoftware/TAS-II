@@ -23,7 +23,7 @@ class GeoObjTest {
     private static final Path DIR = Path.of("src/test/resources/model");
 
     // Reads files under a model's folder by relative path.
-    private static GeoObj.Files folder(Path root) {
+    private static TileServer.Files folder(Path root) {
         return p -> {
             Path f = root.resolve(p).normalize();
             return f.startsWith(root) && Files.isRegularFile(f) ? Files.readAllBytes(f) : null;
@@ -38,7 +38,7 @@ class GeoObjTest {
             String obj = m.get("obj").getAsString();
             Path root = DIR.resolve(obj.substring(0, obj.indexOf('/')));
             String rel = obj.substring(obj.indexOf('/') + 1);
-            GeoObj.Files files = folder(root);
+            TileServer.Files files = folder(root);
             GeoObj.Converted c = GeoObj.convert(files, rel, GeoObj.georef(files, rel));
 
             ByteBuffer glb = ByteBuffer.wrap(c.glb()).order(ByteOrder.LITTLE_ENDIAN);
@@ -110,10 +110,10 @@ class GeoObjTest {
 
     @Test
     void aModelWithoutAGeoreferenceIsRefused() {
-        GeoObj.Files bare = p -> p.equals("box.obj") ? "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
+        TileServer.Files bare = p -> p.equals("box.obj") ? "v 0 0 0\nv 1 0 0\nv 0 1 0\nf 1 2 3\n"
             .getBytes(StandardCharsets.UTF_8) : null;
         assertThatThrownBy(() -> GeoObj.georef(bare, "box.obj")).hasMessageContaining("no georeference");
-        GeoObj.Files lambert = p -> switch (p) {
+        TileServer.Files lambert = p -> switch (p) {
             case "box.obj" -> "v 0 0 0\n".getBytes(StandardCharsets.UTF_8);
             case "box.prj" -> "PROJCS[\"RGF93 / Lambert-93\",GEOGCS[\"RGF93\"]]".getBytes(StandardCharsets.UTF_8);
             default -> null;

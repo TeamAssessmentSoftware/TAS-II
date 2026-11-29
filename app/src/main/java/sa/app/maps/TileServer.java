@@ -17,7 +17,7 @@ import javax.imageio.ImageIO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
-/** Serves map tiles TAS II makes itself, such as imagery files and Terrain Discovery, to the globes on loopback. */
+/** Serves map tiles TAS II makes itself, and the files of loaded 3D models, to the globes on loopback. */
 public final class TileServer implements AutoCloseable {
 
     /** Makes one 256 pixel Web Mercator tile, or returns null where it has nothing to show. */
@@ -37,12 +37,21 @@ public final class TileServer implements AutoCloseable {
     private static final byte[] CLEAR_PNG = png(CLEAR);
     private static final Pattern TILE = Pattern.compile("^/tiles/([A-Za-z0-9_-]{1,64})/(\\d{1,2})/(\\d{1,7})/(\\d{1,7})\\.png$");
 
+    /** Gives a file's bytes by its path inside a served folder or archive, or null when there is none. */
+    public interface Files {
+        byte[] read(String path) throws IOException;
+    }
+
+    private static final Pattern FILE = Pattern.compile("^/files/([A-Za-z0-9_-]{1,64})/(.+)$");
+
     private final HttpServer http;
     private final Map<String, Source> sources = new ConcurrentHashMap<>();
+    private final Map<String, Files> folders = new ConcurrentHashMap<>();
 
     public TileServer() throws IOException {
         http = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 32);
         http.createContext("/tiles/", this::handle);
+        http.createContext("/files/", this::handleFile);
         http.setExecutor(Executors.newVirtualThreadPerTaskExecutor());
         http.start();
     }
@@ -55,6 +64,41 @@ public final class TileServer implements AutoCloseable {
 
     public void unregister(String id) {
         sources.remove(id);
+    }
+
+    /** Serves files, such as a 3D model's tileset, under an id and returns the address of the folder they are in. */
+    public String registerFiles(String id, Files files) {
+        folders.put(id, files);
+        return "http://127.0.0.1:" + http.getAddress().getPort() + "/files/" + id + "/";
+    }
+
+    public void unregisterFiles(String id) {
+        folders.remove(id);
+    }
+
+    private void handleFile(HttpExchange x) throws IOException {
+        try (x) {
+            Matcher m = FILE.matcher(x.getRequestURI().getPath());
+            Files f = m.matches() ? folders.get(m.group(1)) : null;
+            String path = m.matches() ? m.group(2) : "";
+            byte[] body = f == null || path.contains("..") || path.startsWith("/") ? null : f.read(path);
+            if (body == null) {
+                x.sendResponseHeaders(404, -1);
+                return;
+            }
+            String lower = path.toLowerCase(java.util.Locale.ROOT);
+            String type = lower.endsWith(".json") ? "application/json" : lower.endsWith(".glb") ? "model/gltf-binary"
+                : lower.endsWith(".gltf") ? "model/gltf+json" : imageType(body) != null ? imageType(body)
+                : "application/octet-stream";
+            x.getResponseHeaders().set("Content-Type", type);
+            x.getResponseHeaders().set("Cache-Control", "no-store");
+            x.sendResponseHeaders(200, body.length);
+            try (OutputStream o = x.getResponseBody()) {
+                o.write(body);
+            }
+        } catch (IOException | RuntimeException e) {
+            LOG.warn("file {} failed: {}", x.getRequestURI(), e.toString());
+        }
     }
 
     private void handle(HttpExchange x) throws IOException {

@@ -110,6 +110,7 @@ public final class MainFrame extends JFrame {
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid));
         sa.app.maps.ElevationTools.restore(app);
         sa.app.maps.ImageryFiles.restore(app);
+        sa.app.maps.ModelFiles.restore(app);
         app.imageOverlays.restore();
         app.projects.onBanner((text, argb) -> {
             GlobePane.setProjectBanner(text, argb == null ? null : new Color(argb, true));
@@ -300,7 +301,8 @@ public final class MainFrame extends JFrame {
                 () -> AddLayerDialog.show(this, app))
             .button("imageryfiles", "Load Imagery Files", "image", "Load GeoTIFF, MBTiles or GeoPackage imagery as map"
                 + " layers", () -> sa.app.maps.ImageryFiles.load(this, app))
-            .button("modelfiles", "Load Model Files", "folder_open", LATER, () -> { })
+            .button("modelfiles", "Load Model Files", "folder_open", "Load 3D models: 3D Tiles, or OBJ placed by Pix4D or"
+                + " ContextCapture", () -> sa.app.maps.ModelFiles.load(this, app))
             .separator()
             .button("elevationfiles", "Load Elevation Files", "landscape_2", "Load DTED files or a folder of them for"
                 + " 3D terrain and heights", () -> sa.app.maps.ElevationTools.load(this, app))
@@ -416,7 +418,7 @@ public final class MainFrame extends JFrame {
         ribbon.setIcon("glinfo", Icons.picture("opengl", 34, 30));
 
         ribbon.select("Home");
-        for (String id : List.of("modelfiles",
+        for (String id : List.of(
             "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);
