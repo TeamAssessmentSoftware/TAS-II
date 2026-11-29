@@ -77,7 +77,7 @@ public final class MapSets {
     private static final Pattern NO_OFFLINE = Pattern.compile("(^|\\.)(tile\\.openstreetmap\\.org|openstreetmap\\.fr"
         + "|arcgisonline\\.com|maptiles\\.arcgis\\.com|opentopomap\\.org|versatiles\\.org|maps\\.eox\\.at"
         + "|virtualearth\\.net|googleapis\\.com|google\\.com)$");
-    private static final int PARALLEL = 4;
+    private static final int PARALLEL = 2;
     private static final int ATTEMPTS = 4;
     private static final long REPORT_MS = 250;
     private static final double HALF = Math.PI * 6378137.0;

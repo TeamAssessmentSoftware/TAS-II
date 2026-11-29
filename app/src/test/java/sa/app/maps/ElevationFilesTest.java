@@ -27,6 +27,8 @@ class ElevationFilesTest {
         assertThat(files.height(45.0, -78.0)).isNaN();
         assertThat(files.covers(-78, 38, -77.2, 38.9)).isTrue();
         assertThat(files.covers(-79, 38, -77.2, 38.9)).isFalse();
+        assertThat(files.covers(-1e300, -1e300, 1e300, 1e300)).as("a box past the globe is checked within it").isFalse();
+        assertThat(files.covers(Double.NaN, Double.NaN, Double.NaN, Double.NaN)).isFalse();
         files.unload(files.models().get(0));
         assertThat(files.isEmpty()).isTrue();
         assertThat(files.height(38.5, -77.5)).isNaN();

@@ -6,6 +6,14 @@ import java.util.Optional;
 /** Parses the NMEA 0183 sentences a GNSS receiver sends about its fix. */
 public final class Nmea {
 
+    // Limits beyond which a field is treated as unknown rather than trusted.
+    private static final double DOP = 100;
+    private static final double LOWEST = -1_000;
+    private static final double HIGHEST = 100_000;
+    private static final double GEOID = 200;
+    private static final double KNOTS = 10_000;
+    private static final double ERROR = 1_000_000;
+
     private Nmea() {
     }
 
@@ -58,13 +66,17 @@ public final class Nmea {
         }
         try {
             return Optional.ofNullable(switch (f[0].substring(2)) {
-                case "GGA" -> f.length < 12 ? null : new Gga(time(f[1]), angle(f[2], f[3], "S"), angle(f[4], f[5], "W"),
-                    integer(f[6], 0), integer(f[7], -1), number(f[8]), number(f[9]), number(f[11]));
-                case "RMC" -> f.length < 10 ? null : new Rmc(time(f[1]), "A".equals(f[2]), angle(f[3], f[4], "S"),
-                    angle(f[5], f[6], "W"), number(f[7]), number(f[8]));
-                case "GST" -> f.length < 9 ? null : new Gst(time(f[1]), number(f[6]), number(f[7]), number(f[8]));
-                case "GSA" -> f.length < 18 ? null : new Gsa(integer(f[2], 1), number(f[15]), number(f[16]), number(f[17]));
-                case "VTG" -> f.length < 8 ? null : new Vtg(number(f[1]), number(f[5]), number(f[7]));
+                case "GGA" -> f.length < 12 ? null : new Gga(time(f[1]), angle(f[2], f[3], "S", 90),
+                    angle(f[4], f[5], "W", 180), integer(f[6], 0, 0, 9), integer(f[7], -1, 0, 99), number(f[8], 0, DOP),
+                    number(f[9], LOWEST, HIGHEST), number(f[11], -GEOID, GEOID));
+                case "RMC" -> f.length < 10 ? null : new Rmc(time(f[1]), "A".equals(f[2]), angle(f[3], f[4], "S", 90),
+                    angle(f[5], f[6], "W", 180), number(f[7], 0, KNOTS), number(f[8], 0, 360));
+                case "GST" -> f.length < 9 ? null : new Gst(time(f[1]), number(f[6], 0, ERROR), number(f[7], 0, ERROR),
+                    number(f[8], 0, ERROR));
+                case "GSA" -> f.length < 18 ? null : new Gsa(integer(f[2], 1, 1, 3), number(f[15], 0, DOP),
+                    number(f[16], 0, DOP), number(f[17], 0, DOP));
+                case "VTG" -> f.length < 8 ? null : new Vtg(number(f[1], 0, 360), number(f[5], 0, KNOTS),
+                    number(f[7], 0, KNOTS * 1.852));
                 default -> null;
             });
         } catch (RuntimeException e) {
@@ -72,14 +84,18 @@ public final class Nmea {
         }
     }
 
-    // Degrees and decimal minutes to signed decimal degrees.
-    private static double angle(String value, String hemisphere, String negative) {
-        if (value.isEmpty()) {
+    // Degrees and decimal minutes to signed decimal degrees, or NaN for a value no receiver could send.
+    private static double angle(String value, String hemisphere, String negative, double limit) {
+        double v = number(value, 0, limit * 100 + 60);
+        if (Double.isNaN(v)) {
             return Double.NaN;
         }
-        double v = Double.parseDouble(value);
         double degrees = Math.floor(v / 100);
-        double d = degrees + (v - degrees * 100) / 60;
+        double minutes = v - degrees * 100;
+        double d = degrees + minutes / 60;
+        if (minutes >= 60 || d > limit) {
+            return Double.NaN;
+        }
         return negative.equals(hemisphere) ? -d : d;
     }
 
@@ -96,11 +112,20 @@ public final class Nmea {
             Integer.parseInt(value.substring(4, 6)), nanos);
     }
 
-    private static double number(String value) {
-        return value.isEmpty() ? Double.NaN : Double.parseDouble(value);
+    // A number field, or NaN when it is empty, not finite or outside what a receiver can report.
+    private static double number(String value, double min, double max) {
+        if (value.isEmpty()) {
+            return Double.NaN;
+        }
+        double v = Double.parseDouble(value);
+        return v >= min && v <= max ? v : Double.NaN;
     }
 
-    private static int integer(String value, int fallback) {
-        return value.isEmpty() ? fallback : Integer.parseInt(value);
+    private static int integer(String value, int fallback, int min, int max) {
+        if (value.isEmpty()) {
+            return fallback;
+        }
+        int v = Integer.parseInt(value);
+        return v >= min && v <= max ? v : fallback;
     }
 }

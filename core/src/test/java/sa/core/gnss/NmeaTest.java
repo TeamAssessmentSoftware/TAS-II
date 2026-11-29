@@ -142,7 +142,7 @@ class NmeaTest {
         GnssFix fix = fixer.accept(Nmea.parse(sentence("GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,1e308,M,46.9,M,,"))
             .orElseThrow()).orElseThrow();
         assertThat(fix.altitudeMsl()).isNaN();
-        assertThat(fix.hae()).as("an unknown height stays unknown").isNaN();
+        assertThat(fix.heightHae()).as("an unknown height stays unknown").isNaN();
         assertThat(fixer.accept(Nmea.parse(sentence("GPGGA,123519,4807.038,N,01131.000,E,-3,08,0.9,545.4,M,46.9,M,,"))
             .orElseThrow())).as("a negative quality is no fix").isEmpty();
     }

@@ -34,10 +34,17 @@ final class WindowsLocationGps implements GpsSource {
         return "Windows location";
     }
 
+    // Windows PowerShell from the system folder, so a program of that name earlier in PATH is never run instead.
+    private static String powershell() {
+        String root = System.getenv("SystemRoot");
+        return java.nio.file.Path.of(root == null || root.isBlank() ? "C:\\Windows" : root, "System32",
+            "WindowsPowerShell", "v1.0", "powershell.exe").toString();
+    }
+
     @Override
     public void run(Consumer<GnssFix> fixes, Consumer<String> status) throws IOException {
         String encoded = Base64.getEncoder().encodeToString(SCRIPT.getBytes(StandardCharsets.UTF_16LE));
-        Process p = new ProcessBuilder("powershell.exe", "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded)
+        Process p = new ProcessBuilder(powershell(), "-NoProfile", "-NonInteractive", "-EncodedCommand", encoded)
             .redirectErrorStream(true).start();
         process = p;
         try (BufferedReader r = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {

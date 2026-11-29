@@ -33,7 +33,8 @@ public final class NmeaFixer {
                 altitudeMsl = g.altitudeMsl();
                 separation = g.geoidSeparation();
                 hdop = Double.isNaN(g.hdop()) ? hdop : g.hdop();
-                quality = g.quality() < QUALITY.length ? QUALITY[g.quality()] : "GPS";
+                int q = g.quality();
+                quality = q > 0 && q < QUALITY.length ? QUALITY[q] : "GPS";
                 return Optional.of(fix(g.latitude(), g.longitude()));
             }
             case Nmea.Rmc r -> {

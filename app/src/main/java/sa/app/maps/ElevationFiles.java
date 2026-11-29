@@ -137,11 +137,15 @@ public final class ElevationFiles {
 
     /** Whether loaded cells cover a whole latitude and longitude box. */
     public boolean covers(double west, double south, double east, double north) {
-        if (best.isEmpty()) {
+        if (best.isEmpty() || Double.isNaN(west + south + east + north)) {
             return false;
         }
-        for (int lat = (int) Math.floor(south); lat < Math.ceil(north); lat++) {
-            for (int lon = (int) Math.floor(west); lon < Math.ceil(east); lon++) {
+        int firstLat = (int) Math.floor(Math.max(-90, Math.min(90, south)));
+        int lastLat = (int) Math.ceil(Math.max(-90, Math.min(90, north)));
+        int firstLon = (int) Math.floor(Math.max(-180, Math.min(180, west)));
+        int lastLon = (int) Math.ceil(Math.max(-180, Math.min(180, east)));
+        for (int lat = firstLat; lat < lastLat; lat++) {
+            for (int lon = firstLon; lon < lastLon; lon++) {
                 if (!best.containsKey(key(lat, lon))) {
                     return false;
                 }
