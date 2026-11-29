@@ -66,6 +66,8 @@ import sa.net.TakServerConnection;
 public final class MainFrame extends JFrame {
 
     private static final String LATER = PaneKit.LATER;
+    private static final String HELP_URL = "https://github.com/TeamAssessmentSoftware/TAS-II#readme";
+    private static final String ISSUE_URL = "https://github.com/TeamAssessmentSoftware/TAS-II/issues/new";
     private boolean fullscreen;
     private static final String KML_IMPORT = "Import a KML or KMZ file as an overlay; you can also drop one on a globe";
     private static final String KML_EXPORT = "Save everything shown on the map as a KML or KMZ file";
@@ -201,6 +203,7 @@ public final class MainFrame extends JFrame {
         reg("media", "Media", "perm_media", Pane.Side.LEFT, false, LayoutPanes::media);
         reg("settings", "Settings", "settings", Pane.Side.LEFT, false, () -> SettingsPane.create(app));
         reg("plugins", "Plugins", "extension", Pane.Side.LEFT, false, () -> sa.app.plugins.PluginsPane.create(app));
+        reg("favorites", "Favorites", "stars", Pane.Side.LEFT, false, () -> sa.app.panes.FavoritesPane.create(app));
         reg("takserver", "TAK Server", "dns", Pane.Side.RIGHT, false, () -> ConnectionsPane.create(app));
         reg("contacts", "Contacts", "groups", Pane.Side.RIGHT, false, () -> ContactsPane.create(app));
         reg("elevation", "Elevation Tools", "landscape_2", Pane.Side.RIGHT, false, LayoutPanes::elevationTools);
@@ -290,8 +293,10 @@ public final class MainFrame extends JFrame {
             .button("passwords", "Server Passwords", "key", "Keys for Google, Bing and Cesium ion",
                 () -> app.docks.setOpen("settings", true))
             .separator()
-            .button("addfav", "Add Favorite", "star", LATER, () -> { })
-            .button("managefav", "Manage Favorites", "stars", LATER, () -> { });
+            .button("addfav", "Add Favorite", "star", "Save the active workspace's view to Favorites",
+                () -> sa.app.panes.FavoritesPane.addCurrent(app, this))
+            .button("managefav", "Manage Favorites", "stars", "Go to, rename or delete saved views",
+                () -> app.docks.setOpen("favorites", true));
 
         ribbon.tab("Data");
         for (String fmt : new String[] {"CSV", "GPX", "KML", "NMEA", "RML"}) {
@@ -364,8 +369,8 @@ public final class MainFrame extends JFrame {
             .button("glinfo", "OpenGL Info", "memory", "The renderer the globes use", () ->
                 JOptionPane.showMessageDialog(this, app.engine == null ? "The globe did not start." : app.engine.rendererInfo()
                     + "\n\n" + tileTraffic(app.engine.networkStats()), "OpenGL Info", JOptionPane.INFORMATION_MESSAGE))
-            .button("help", Product.NAME + " Help", "help", LATER, () -> { })
-            .button("report", "Report Issue", "report", LATER, () -> { });
+            .button("help", Product.NAME + " Help", "help", "Open the " + Product.NAME + " guide", () -> openPage(HELP_URL))
+            .button("report", "Report Issue", "report", "Report a problem or ask for a feature", () -> openPage(ISSUE_URL));
 
         ribbon.tab("Digital Pointer")
             .button("mark", "Mark", "close", "Click the globe to put a red X there; only you see it", this::mark)
@@ -377,8 +382,8 @@ public final class MainFrame extends JFrame {
 
         ribbon.select("Home");
         for (String id : List.of("imageryfiles", "modelfiles", "elevationfiles", "image",
-            "shp", "mapset", "terrain", "addfav", "managefav", "rangefan", "drifter", "help",
-            "report", "dp1", "dp2", "dp3", "importRML", "exportNMEA", "exportRML")) {
+            "shp", "mapset", "terrain", "rangefan", "drifter", "dp1", "dp2", "dp3", "importRML", "exportNMEA",
+            "exportRML")) {
             ribbon.setEnabled(id, false);
         }
         app.docks.addListener((id, open) -> {
@@ -594,8 +599,7 @@ public final class MainFrame extends JFrame {
         JMenuItem layers = new JMenuItem("Maps & Layers", Icons.get("map", 16));
         layers.addActionListener(e -> app.docks.setOpen("maps", true));
         JMenuItem favs = new JMenuItem("Favorites", Icons.get("stars", 16));
-        favs.setEnabled(false);
-        favs.setToolTipText(LATER);
+        favs.addActionListener(e -> app.docks.setOpen("favorites", true));
         m.add(layers);
         m.add(favs);
         return m;
@@ -775,6 +779,21 @@ public final class MainFrame extends JFrame {
         app.workspace.globes().forEach(g -> g.setFullscreen(fullscreen));
         getContentPane().revalidate();
         repaint();
+    }
+
+    // Opens a web page, or copies its address when no browser opens.
+    private void openPage(String url) {
+        Thread.startVirtualThread(() -> {
+            try {
+                sa.app.ui.Browser.open(url);
+            } catch (java.io.IOException | RuntimeException e) {
+                javax.swing.SwingUtilities.invokeLater(() -> {
+                    java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
+                        .setContents(new java.awt.datatransfer.StringSelection(url), null);
+                    app.notify("No browser opened; copied " + url);
+                });
+            }
+        });
     }
 
     public void quit() {

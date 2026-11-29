@@ -105,7 +105,8 @@ public final class FavoritesPane {
                 save(app, views);
             }
         });
-        JButton add = new JButton("Add Current View");
+        JButton add = new JButton("Add");
+        add.setToolTipText("Save the active workspace's view");
         add.addActionListener(e -> addCurrent(app, list));
         JPanel page = new JPanel(new BorderLayout(0, 6));
         page.setBorder(BorderFactory.createEmptyBorder(8, 6, 8, 6));
