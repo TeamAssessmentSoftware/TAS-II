@@ -68,7 +68,9 @@ public final class OverlaysPane {
         DefaultTreeModel treeModel = new DefaultTreeModel(home);
         JTree tree = new JTree(treeModel);
         tree.setRootVisible(true);
-        tree.setRowHeight(30);
+        tree.setFont(tree.getFont().deriveFont(tree.getFont().getSize2D() * 1.1f));
+        tree.setRowHeight(tree.getFontMetrics(tree.getFont()).getHeight() + 16);
+        tree.setCellRenderer(new RowLines());
         tree.setBackground(Theme.palette().background());
         tree.expandRow(0);
         tree.expandRow(1);
