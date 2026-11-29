@@ -39,6 +39,15 @@ public final class Homography {
         return m[6] * x + m[7] * y + m[8];
     }
 
+    /** How far the mapped point moves for a unit step in x or in y from a point, whichever is farther. */
+    public double stretch(double x, double y) {
+        double w = scale(x, y);
+        double u = (m[0] * x + m[1] * y + m[2]) / w;
+        double v = (m[3] * x + m[4] * y + m[5]) / w;
+        return Math.max(Math.hypot(m[0] - m[6] * u, m[3] - m[6] * v), Math.hypot(m[1] - m[7] * u, m[4] - m[7] * v))
+            / Math.abs(w);
+    }
+
     /** The transform that undoes this one. */
     public Homography inverse() {
         double a = m[0];
