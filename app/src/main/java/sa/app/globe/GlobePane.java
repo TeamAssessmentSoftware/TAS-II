@@ -205,10 +205,17 @@ public final class GlobePane extends JComponent {
 
     /** Starts drawing a shape and passes its points on when finished. */
     public void armDraw(Drawings.Kind kind, boolean freehandStroke, String prompt, Consumer<List<GeoPoint>> done) {
+        armDraw(kind, freehandStroke, prompt, done, null);
+    }
+
+    /** Starts drawing a shape, and runs onStop if the tool is stopped instead of finishing. */
+    public void armDraw(Drawings.Kind kind, boolean freehandStroke, String prompt, Consumer<List<GeoPoint>> done,
+                        Runnable onStop) {
         cancelInteraction();
         drawKind = kind;
         freehand = freehandStroke;
         drawDone = done;
+        drawStop = onStop;
         banner = prompt;
         requestFocusInWindow();
         repaint();
@@ -219,6 +226,8 @@ public final class GlobePane extends JComponent {
     }
 
     public void cancelInteraction() {
+        Runnable stop = drawStop;
+        drawStop = null;
         pick = null;
         pickItem = null;
         drawKind = null;
@@ -227,11 +236,19 @@ public final class GlobePane extends JComponent {
         banner = null;
         radial = null;
         repaint();
+        if (stop != null) {
+            stop.run();
+        }
     }
 
     /** Whether this exact map click handler is the one waiting for the next click. */
     public boolean isArmed(Consumer<GeoPoint> onPick) {
         return onPick != null && pick == onPick;
+    }
+
+    /** Whether this exact drawing handler is the one in use. */
+    public boolean isDrawArmed(Consumer<List<GeoPoint>> done) {
+        return done != null && drawDone == done;
     }
 
     public boolean isDrawing() {
