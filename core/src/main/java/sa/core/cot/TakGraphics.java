@@ -110,6 +110,8 @@ public final class TakGraphics {
                 yield pts.size() < 4 ? Optional.empty() : Optional.of(new Shape(ShapeKind.RECTANGLE, center,
                     List.of(pts.subList(0, 4)), List.of(), stroke, weight, style, fill, labels));
             }
+            case RangeFans.TYPE -> RangeFans.read(e).map(f -> new Shape(ShapeKind.RANGE_FAN, center,
+                RangeFans.lines(center, f), List.of(), stroke, weight, style, null, f.rangeValues()));
             case "u-d-c-c", "u-r-b-c-c" -> {
                 List<Ring> rings = rings(e);
                 yield rings.isEmpty() ? Optional.empty() : Optional.of(new Shape(
