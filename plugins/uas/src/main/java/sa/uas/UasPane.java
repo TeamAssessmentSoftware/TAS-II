@@ -178,10 +178,10 @@ final class UasPane {
         };
     }
 
-    private static Optional<Vehicle> selected(JTable table) {
+    private Optional<Vehicle> selected(JTable table) {
         int r = table.getSelectedRow();
-        List<Vehicle> all = ((UasPane) null) == null ? null : null;
-        return Optional.empty();
+        List<Vehicle> all = plugin.vehicles();
+        return r < 0 || r >= all.size() ? Optional.empty() : Optional.of(all.get(r));
     }
 
     private static void fillPorts(JComboBox<String> box) {
