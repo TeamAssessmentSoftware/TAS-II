@@ -110,6 +110,7 @@ public final class MainFrame extends JFrame {
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid));
         sa.app.maps.ElevationTools.restore(app);
         sa.app.maps.ImageryFiles.restore(app);
+        app.imageOverlays.restore();
         app.projects.onBanner((text, argb) -> {
             GlobePane.setProjectBanner(text, argb == null ? null : new Color(argb, true));
             app.workspace.globes().forEach(GlobePane::repaint);
@@ -224,6 +225,8 @@ public final class MainFrame extends JFrame {
         reg("drifter", "Drifter", "sailing", Pane.Side.RIGHT, false, () -> sa.app.panes.DrifterPane.create(app));
         reg("terraindiscovery", "Terrain Discovery", "landscape_2", Pane.Side.RIGHT, false,
             () -> sa.app.maps.ElevationTools.discovery(app));
+        reg(sa.app.maps.ImageOverlays.PANE, "Image Overlay", "image", Pane.Side.RIGHT, false,
+            () -> app.imageOverlays.pane(this));
         reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, () -> ChatsPane.create(app));
         reg("properties", "Properties", "settings", Pane.Side.RIGHT, false, () -> PropertiesPane.create(app));
         reg("datapackages", "Data Packages", "inventory_2", Pane.Side.RIGHT, false, LayoutPanes::dataPackages);
@@ -300,7 +303,8 @@ public final class MainFrame extends JFrame {
             .button("elevationfiles", "Load Elevation Files", "landscape_2", "Load DTED files or a folder of them for"
                 + " 3D terrain and heights", () -> sa.app.maps.ElevationTools.load(this, app))
             .separator()
-            .button("image", "Image", "image", LATER, () -> { })
+            .button("image", "Image", "image", "Lay a picture on the map and move, stretch or turn it to fit",
+                () -> app.imageOverlays.open(this))
             .button("kmlimport", "KML/KMZ Import", "upload_file", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app))
             .button("kmlexport", "KML/KMZ Export", "open_in_new", KML_EXPORT, () -> sa.app.maps.FileImport.export(this, app))
             .button("shp", "SHP", "description", "Import a shapefile as an overlay", () -> sa.app.maps.FileImport.choose(this, app, "SHP"))
@@ -409,7 +413,7 @@ public final class MainFrame extends JFrame {
         ribbon.setIcon("glinfo", Icons.picture("opengl", 34, 30));
 
         ribbon.select("Home");
-        for (String id : List.of("modelfiles", "image",
+        for (String id : List.of("modelfiles",
             "mapset", "importRML", "exportNMEA",
             "exportRML")) {
             ribbon.setEnabled(id, false);
