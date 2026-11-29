@@ -18,6 +18,41 @@ public final class CoordParser {
     private CoordParser() {
     }
 
+    /** The form a position is written in, or null when it does not parse. */
+    public static CoordFormat formatOf(String input) {
+        String s = input == null ? "" : input.trim();
+        try {
+            parse(s);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        try {
+            Mgrs.parse(s);
+            return CoordFormat.MGRS;
+        } catch (IllegalArgumentException ignored) {
+            // Not MGRS.
+        }
+        if (UTM_FORM.matcher(s).matches()) {
+            return CoordFormat.UTM;
+        }
+        Matcher m = NUMBER.matcher(s);
+        int n = 0;
+        while (m.find()) {
+            n++;
+        }
+        return n >= 6 ? CoordFormat.DMS : n >= 4 ? CoordFormat.DDM : CoordFormat.DD;
+    }
+
+    /** The line shown under a location field naming the typed form and the position, or null when it does not parse. */
+    public static String describe(String input) {
+        CoordFormat f = formatOf(input);
+        if (f == null) {
+            return null;
+        }
+        GeoPoint p = parse(input);
+        return String.format(java.util.Locale.ROOT, "%s : Lat %9.5f° Lon %9.5f°", f.label(), p.lat(), p.lon());
+    }
+
     public static GeoPoint parse(String input) {
         String s = input.trim();
         if (s.isEmpty()) {
