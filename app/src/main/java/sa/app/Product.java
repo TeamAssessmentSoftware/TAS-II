@@ -60,13 +60,22 @@ public final class Product {
         return Path.of(xdg != null && !xdg.isBlank() ? xdg : home + "/.config", "tas2");
     }
 
+    /** Map tile and elevation cache folder for this user, per platform convention. */
     public static Path cacheDir() {
-        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
-        if (os.contains("win") || os.contains("mac") || System.getProperty("sa.data") != null) {
+        if (customDataDir()) {
             return dataDir().resolve("cache");
         }
+        String os = System.getProperty("os.name").toLowerCase(Locale.ROOT);
+        String home = System.getProperty("user.home");
+        if (os.contains("win")) {
+            String local = System.getenv("LOCALAPPDATA");
+            return Path.of(local != null && !local.isBlank() ? local : home, ORGANIZATION, NAME, "cache");
+        }
+        if (os.contains("mac")) {
+            return Path.of(home, "Library", "Caches", NAME);
+        }
         String xdg = System.getenv("XDG_CACHE_HOME");
-        return Path.of(xdg != null && !xdg.isBlank() ? xdg : System.getProperty("user.home") + "/.cache", "tas2");
+        return Path.of(xdg != null && !xdg.isBlank() ? xdg : home + "/.cache", "tas2");
     }
 
     private static String versionFromManifest() {

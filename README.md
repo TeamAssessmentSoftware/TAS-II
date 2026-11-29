@@ -46,7 +46,7 @@ To build and install the Linux packages yourself:
 sudo sh app/build/package/install.sh
 ```
 
-Settings are in `~/.config/tas2` on Linux, `%APPDATA%\Team Assessment Software\TAS II` on Windows and `~/Library/Application Support/TAS II` on macOS. Map tiles are cached in `~/.cache/tas2`.
+Settings are in `~/.config/tas2` on Linux, `%APPDATA%\Team Assessment Software\TAS II` on Windows and `~/Library/Application Support/TAS II` on macOS. Map tiles are cached in `~/.cache/tas2` on Linux, `%LOCALAPPDATA%\Team Assessment Software\TAS II\cache` on Windows and `~/Library/Caches/TAS II` on macOS.
 
 ## Layout
 
