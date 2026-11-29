@@ -37,8 +37,12 @@ public final class Drawings {
     /** Breadcrumb trails drawn with the other drawings. */
     public final Tracks tracks = new Tracks();
 
+    /** Recorded positions and the moment being replayed. */
+    public final Playback playback = new Playback();
+
     public Drawings() {
         tracks.addListener(this::fire);
+        playback.addListener(this::fire);
     }
 
     public void addListener(Runnable r) {

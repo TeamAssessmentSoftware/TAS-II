@@ -543,6 +543,19 @@ public final class GlobePane extends JComponent {
                 g.draw(path);
             }
         }
+        // Replayed positions with their names during playback.
+        if (drawings.playback.cursor() != null) {
+            g.setFont(getFont().deriveFont(Font.BOLD, Theme.size(12f)));
+            for (sa.app.model.Playback.Ghost ghost : drawings.playback.at(drawings.playback.cursor())) {
+                cam.project(ghost.point()).ifPresent(s -> {
+                    g.setColor(new Color(0xFF, 0x98, 0x00));
+                    g.fill(new java.awt.geom.Ellipse2D.Double(s.x - 7, s.y - 7, 14, 14));
+                    g.setColor(Color.BLACK);
+                    g.draw(new java.awt.geom.Ellipse2D.Double(s.x - 7, s.y - 7, 14, 14));
+                    tag(g, ghost.title(), s.x, s.y + 20);
+                });
+            }
+        }
         // Bloodhound line between its two ends.
         drawings.bloodhound().ifPresent(b -> {
             GeoPoint from = b.fromUid() == null ? self.position()
@@ -642,6 +655,10 @@ public final class GlobePane extends JComponent {
         g.setFont(getFont().deriveFont(Font.BOLD, Theme.size(12f)));
         for (MapItem item : store.all()) {
             if (store.isHidden(item.uid())) {
+                continue;
+            }
+            // Point items give way to their replayed positions during playback.
+            if (drawings.playback.cursor() != null && item.shape().isEmpty()) {
                 continue;
             }
             // Shapes only get a click target here, since drawShapes draws them.

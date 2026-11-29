@@ -266,7 +266,7 @@ public final class MainFrame extends JFrame {
             () -> NotificationsPane.create(app));
         reg("systemmessages", "System Messages", "terminal", Pane.Side.BOTTOM, false,
             () -> sa.app.panes.SystemMessagesPane.create(app));
-        reg("playback", "Playback", "history", Pane.Side.BOTTOM, false, LayoutPanes::playback);
+        reg("playback", "Playback", "history", Pane.Side.BOTTOM, false, () -> sa.app.panes.PlaybackPane.create(app));
     }
 
     private void reg(String id, String title, String icon, Pane.Side side, boolean flap,
@@ -464,9 +464,15 @@ public final class MainFrame extends JFrame {
         app.store.addListener((item, removed) -> {
             if (item != null && !removed) {
                 app.drawings.tracks.record(item.uid(), item.position(), Instant.now());
+                if (item.shape().isEmpty()) {
+                    app.drawings.playback.record(item.uid(), item.title(), item.position(), Instant.now());
+                }
             }
         });
         app.self.addListener(() -> app.drawings.tracks.record(app.self.uid(), app.self.position(), Instant.now()));
+        // Starts the playback log with what is already on the map.
+        app.store.all().stream().filter(i -> i.shape().isEmpty()).forEach(i -> app.drawings.playback.record(i.uid(),
+            i.title(), i.position(), i.updated() == null ? Instant.now() : i.updated()));
         // Bloodhound stops when either end leaves the map
         app.store.addListener((item, removed) -> app.drawings.bloodhound().ifPresent(b -> {
             if (removed && (app.store.get(b.toUid()).isEmpty()

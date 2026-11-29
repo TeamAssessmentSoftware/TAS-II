@@ -114,8 +114,7 @@ public final class PlaybackPane {
             playback.seek(null);
         });
         playback.addListener(() -> SwingUtilities.invokeLater(show));
-        Timer refresh = new Timer(2000, e -> show.run());
-        refresh.start();
+        app.store.addListener((item, removed) -> SwingUtilities.invokeLater(show));
 
         JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
         controls.setOpaque(false);

@@ -51,26 +51,6 @@ public final class LayoutPanes {
             PaneKit.table("Conversation", "Last message"));
     }
 
-    /** Playback pane with transport controls and a timeline. */
-    public static JComponent playback() {
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.LEFT, 2, 2));
-        controls.setOpaque(false);
-        for (String[] b : new String[][] {{"play_arrow", "Play"}, {"pause", "Pause"}, {"stop", "Stop"},
-            {"skip_previous", "Start"}, {"skip_next", "End"}, {"fast_forward", "Speed"}}) {
-            controls.add(PaneKit.tool(b[0], null, b[1], null));
-        }
-        JComboBox<String> speed = new JComboBox<>(new String[] {"1x", "2x", "4x", "8x", "16x"});
-        speed.setEnabled(false);
-        controls.add(speed);
-        JSlider timeline = new JSlider();
-        timeline.setEnabled(false);
-        JPanel body = new JPanel(new BorderLayout());
-        body.setOpaque(false);
-        body.add(timeline, BorderLayout.NORTH);
-        body.add(new JLabel("Devices"), BorderLayout.WEST);
-        return PaneKit.pane(controls, body);
-    }
-
     /** Data Sync pane for TAK Server missions. */
     public static JComponent dataSync() {
         JTextField search = new JTextField(8);
