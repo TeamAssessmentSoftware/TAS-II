@@ -32,6 +32,8 @@ else()
     # Keep static dependency symbols out of the export table.
     if(NOT APPLE)
         target_link_options(sa_cesium PRIVATE -Wl,--exclude-libs,ALL -Wl,--no-undefined)
+        # Full RELRO makes the relocation tables read only after loading.
+        target_link_options(sa_cesium PRIVATE -Wl,-z,relro -Wl,-z,now)
     endif()
 endif()
 
