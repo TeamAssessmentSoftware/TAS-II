@@ -71,7 +71,8 @@ if [ ! -d "$INSTALLED/$TRIPLET/lib" ]; then
     exit 1
 fi
 
-cmake -S "$HERE" -B "$BUILD/shim" -G Ninja -DCMAKE_BUILD_TYPE=Release \
+# A fresh configure drops package paths cached from an older dependency tree.
+cmake --fresh -S "$HERE" -B "$BUILD/shim" -G Ninja -DCMAKE_BUILD_TYPE=Release \
     -DCMAKE_TOOLCHAIN_FILE="$TOOLCHAIN" -DVCPKG_INSTALLED_DIR="$INSTALLED" \
     -DVCPKG_TARGET_TRIPLET="$TRIPLET" -DVCPKG_OVERLAY_TRIPLETS="$TRIPLETS" -DVCPKG_MANIFEST_MODE=OFF \
     -DCMAKE_PREFIX_PATH="$PREFIX" -DCMAKE_INSTALL_PREFIX="$BUILD/out" \
