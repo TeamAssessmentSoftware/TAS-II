@@ -68,7 +68,7 @@ public final class CotBuilders {
         d.add(XmlElement.of("__group", ordered("name", id.team(), "role", id.role())));
         d.add(XmlElement.of("track", ordered("course", decimal(course), "speed", decimal(speed))));
         XmlElement detail = new XmlElement("detail", Map.of(), d, "");
-        return new CotEvent(id.uid(), "a-f-G-U-C", manual ? "h-e" : "m-g", now, now, now.plus(SA_STALE), lat, lon,
+        return new CotEvent(id.uid(), id.type(), manual ? "h-e" : "m-g", now, now, now.plus(SA_STALE), lat, lon,
             Double.isNaN(hae) ? CotEvent.UNKNOWN : hae, manual ? CotEvent.UNKNOWN : Double.isNaN(ce) ? 10.0 : ce,
             CotEvent.UNKNOWN,
             detail, null, null, null);
