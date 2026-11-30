@@ -15,6 +15,7 @@ import javax.swing.SwingUtilities;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import sa.app.Settings;
+import sa.app.SystemTools;
 
 /** Opens the app's ports in the system firewall when no installer has. */
 public final class FirewallSetup {
@@ -133,7 +134,7 @@ public final class FirewallSetup {
     private static Result windows(Path app, boolean force) {
         String exists = "if (Get-NetFirewallRule -DisplayName '" + RULE + "' -ErrorAction SilentlyContinue) "
             + "{ exit 0 } else { exit 1 }";
-        if (!force && run(List.of("powershell", "-NoProfile", "-NonInteractive", "-Command", exists), 60) == 0) {
+        if (!force && run(List.of(SystemTools.powershell(), "-NoProfile", "-NonInteractive", "-Command", exists), 60) == 0) {
             return Result.NOT_NEEDED;
         }
         String program = app.toAbsolutePath().toString().replace("'", "''");
@@ -143,9 +144,10 @@ public final class FirewallSetup {
             + "New-NetFirewallRule -DisplayName '" + RULE + "' -Direction Inbound -Action Allow -Protocol TCP "
             + "-LocalPort 4242-4251 -Program '" + program + "' | Out-Null";
         String encoded = Base64.getEncoder().encodeToString(add.getBytes(StandardCharsets.UTF_16LE));
-        String elevate = "try { $p = Start-Process powershell -Verb RunAs -Wait -PassThru -WindowStyle Hidden "
+        String elevate = "try { $p = Start-Process -FilePath '" + SystemTools.powershell().replace("'", "''")
+            + "' -Verb RunAs -Wait -PassThru -WindowStyle Hidden "
             + "-ArgumentList '-NoProfile','-EncodedCommand','" + encoded + "'; exit $p.ExitCode } catch { exit 1223 }";
-        int rc = run(List.of("powershell", "-NoProfile", "-Command", elevate), 600);
+        int rc = run(List.of(SystemTools.powershell(), "-NoProfile", "-Command", elevate), 600);
         return rc == 0 ? Result.OPENED : Result.DECLINED;
     }
 
@@ -168,7 +170,7 @@ public final class FirewallSetup {
         String shell = fw + " --add " + quoted + " && " + fw + " --unblockapp " + quoted;
         String script = "do shell script \"" + shell.replace("\\", "\\\\").replace("\"", "\\\"")
             + "\" with administrator privileges";
-        int rc = run(List.of("osascript", "-e", script), 600);
+        int rc = run(List.of("/usr/bin/osascript", "-e", script), 600);
         return rc == 0 ? Result.OPENED : Result.DECLINED;
     }
 
