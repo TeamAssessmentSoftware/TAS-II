@@ -11,6 +11,7 @@
 - TAK Server, Contacts and Properties start open on the right, and a new workspace starts on the whole Earth.
 - Notifications pane and a System Messages console.
 - Panels and workspaces have Disconnect (Ctrl+E), which moves them into their own window, and Enlarge (Ctrl+M). A panel opened from its edge tab shows over the globe and hides on the next click elsewhere until it is pinned, and an enlarged workspace minimizes the panels until it is restored.
+- Ribbon and panel icons follow the TAKX shapes: navigation lock, new workspace, lasso select, Bloodhound, Drifter, measure lines, Bullseye, the favorites buttons and the rest. Export NMEA is no longer grayed out.
 - Playback replays where points have been along a timeline, with play, pause, stop, speed and Go Live.
 - Tracks: Breadcrumbs in an item's menu records its trail; the Tracks pane lists trails with search, new track, stop, remove and clear. Trail color, width and spacing are in Track Preferences.
 - Elevation Tools: HeatMap colors the view by height, Viewshed shows what an observer can see within a radius, and Contours draws lines at an interval you set.

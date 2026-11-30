@@ -248,30 +248,30 @@ public final class MainFrame extends JFrame {
     private void registerPanes() {
         reg("overlays", "Overlays", "layers", Pane.Side.LEFT, true, () -> OverlaysPane.create(app));
         reg("maps", "Maps", "map", Pane.Side.LEFT, true, () -> MapsPane.create(app));
-        reg("multiselector", "MultiSelector Tool", "select", Pane.Side.LEFT, true,
+        reg("multiselector", "MultiSelector Tool", "lasso_select", Pane.Side.LEFT, true,
             () -> sa.app.panes.MultiSelectorPane.create(app));
         reg("citysearch", "City Search", "search", Pane.Side.LEFT, false, () -> CitySearchPane.create(app));
         reg("devices", "Devices", "mobile", Pane.Side.LEFT, false, () -> sa.app.panes.DevicesPane.create(app));
-        reg("files", "Files", "description", Pane.Side.LEFT, false, () -> sa.app.panes.FilesPane.files(app));
-        reg("sensorfeeds", "Sensor Feeds", "sensors", Pane.Side.LEFT, false, () -> sa.app.panes.SensorFeedsPane.create(app));
-        reg("media", "Media", "perm_media", Pane.Side.LEFT, false, () -> sa.app.panes.FilesPane.media(app));
+        reg("files", "Files", "file_copy", Pane.Side.LEFT, false, () -> sa.app.panes.FilesPane.files(app));
+        reg("sensorfeeds", "Sensor Feeds", "router", Pane.Side.LEFT, false, () -> sa.app.panes.SensorFeedsPane.create(app));
+        reg("media", "Media", "photo_library", Pane.Side.LEFT, false, () -> sa.app.panes.FilesPane.media(app));
         reg("settings", "Settings", "settings", Pane.Side.LEFT, false, () -> SettingsPane.create(app));
         reg("plugins", "Plugins", "extension", Pane.Side.LEFT, false, () -> sa.app.plugins.PluginsPane.create(app));
         reg("favorites", "Favorites", "stars", Pane.Side.LEFT, false, () -> sa.app.panes.FavoritesPane.create(app));
-        reg("takserver", "TAK Server", "dns", Pane.Side.RIGHT, true, () -> ConnectionsPane.create(app));
+        reg("takserver", "TAK Server", "shield", Pane.Side.RIGHT, true, () -> ConnectionsPane.create(app));
         reg("contacts", "Contacts", "groups", Pane.Side.RIGHT, true, () -> ContactsPane.create(app));
-        reg("elevation", "Elevation Tools", "landscape_2", Pane.Side.RIGHT, false,
+        reg("elevation", "Elevation Tools", "landscape", Pane.Side.RIGHT, false,
             () -> sa.app.panes.ElevationToolsPane.create(app));
         reg("alert", "ALERT", "warning", Pane.Side.RIGHT, false, () -> AlertPane.create(app));
-        reg("pointdropper", "Point Dropper", "add_location", Pane.Side.RIGHT, false, () -> PointDropperPane.create(app));
+        reg("pointdropper", "Point Dropper", "add_location_alt", Pane.Side.RIGHT, false, () -> PointDropperPane.create(app));
         reg("routes", "Routes", "route", Pane.Side.RIGHT, false, () -> sa.app.panes.RoutesPane.create(app));
-        reg("bloodhound", "Bloodhound", "pets", Pane.Side.RIGHT, false, () -> sa.app.panes.BloodhoundPane.create(app));
-        reg("drifter", "Drifter", "sailing", Pane.Side.RIGHT, false, () -> sa.app.panes.DrifterPane.create(app));
-        reg("terraindiscovery", "Terrain Discovery", "landscape_2", Pane.Side.RIGHT, false,
+        reg("bloodhound", "Bloodhound", "sound_detection_dog_barking", Pane.Side.RIGHT, false, () -> sa.app.panes.BloodhoundPane.create(app));
+        reg("drifter", "Drifter", "architecture", Pane.Side.RIGHT, false, () -> sa.app.panes.DrifterPane.create(app));
+        reg("terraindiscovery", "Terrain Discovery", "landscape_fill", Pane.Side.RIGHT, false,
             () -> sa.app.maps.ElevationTools.discovery(app));
         reg(sa.app.maps.ImageOverlays.PANE, "Image Overlay", "image", Pane.Side.RIGHT, false,
             () -> app.imageOverlays.pane(this));
-        reg(sa.app.maps.MapSetBuilder.PANE, "Map Set Builder", "grid_on", Pane.Side.RIGHT, false,
+        reg(sa.app.maps.MapSetBuilder.PANE, "Map Set Builder", "map_search", Pane.Side.RIGHT, false,
             () -> sa.app.maps.MapSetBuilder.pane(app, this));
         reg("chats", "Chats", "chat_bubble", Pane.Side.RIGHT, false, () -> ChatsPane.create(app));
         reg("properties", "Properties", "settings", Pane.Side.RIGHT, true, () -> PropertiesPane.create(app));
@@ -295,25 +295,25 @@ public final class MainFrame extends JFrame {
     // Builds the ribbon tabs and buttons.
     private void buildRibbon() {
         ribbon.tab("Home")
-            .split("navlock", "Navigation Lock", "explore_off", "Lock the globe to prevent inadvertent navigation",
+            .split("navlock", "Navigation Lock", "nav_lock", "Lock the globe to prevent inadvertent navigation",
                 this::toggleNavLock, this::navLockMenu)
-            .button("newglobe", "New Workspace", "travel_explore", "Open Workspace 2 beside Workspace 1", app.workspace::addGlobe)
+            .button("newglobe", "New Workspace", "globe_add", "Open Workspace 2 beside Workspace 1", app.workspace::addGlobe)
             .separator()
             .toggle("overlays", "Overlays", "layers", "View a list of the items on the globe",
                 on -> app.docks.setOpen("overlays", on))
             .split("maps", "Maps & Favorites", "map", "View and manage map layers and favorites",
                 () -> app.docks.toggle("maps"), this::mapsMenu)
-            .toggle("elevation", "Elevation Tools", "landscape_2", "Elevation Tools", on -> app.docks.setOpen("elevation", on))
-            .split("select", "Select", "select", "Select a group of map features to operate on",
+            .toggle("elevation", "Elevation Tools", "landscape", "Elevation Tools", on -> app.docks.setOpen("elevation", on))
+            .split("select", "Select", "lasso_select", "Select a group of map features to operate on",
                 () -> selectArea(Drawings.Kind.RECTANGLE, false), this::selectMenu)
             .separator()
             .toggle("alert", "ALERT", "warning", "Broadcast an emergency alert", on -> app.docks.setOpen("alert", on))
             .separator()
-            .toggle("pointdropper", "Point Dropper", "add_location", "Add points by clicking or by typing a position",
+            .toggle("pointdropper", "Point Dropper", "add_location_alt", "Add points by clicking or by typing a position",
                 on -> app.docks.setOpen("pointdropper", on))
-            .button("drawtools", "Drawing Tools", "draw", "Select the Draw tab", () -> ribbon.select("Draw"))
+            .button("drawtools", "Drawing Tools", "shapes", "Select the Draw tab", () -> ribbon.select("Draw"))
             .toggle("routes", "Routes", "route", "View and create routes", on -> app.docks.setOpen("routes", on))
-            .button("goto", "Go to Location", "public", "Enter coordinates and go to a location (Ctrl+F)",
+            .button("goto", "Go to Location", "captive_portal", "Enter coordinates and go to a location (Ctrl+F)",
                 () -> GoToDialog.show(this, app))
             .toggle("citysearch", "City Search", "search", "Search for city locations on the globe",
                 on -> app.docks.setOpen("citysearch", on))
@@ -325,13 +325,13 @@ public final class MainFrame extends JFrame {
             .toggle("playback", "Playback", "history", "Review device locations over time",
                 on -> app.docks.setOpen("playback", on))
             .toggle("devices", "Devices", "mobile", "Devices installed and on the globe", on -> app.docks.setOpen("devices", on))
-            .toggle("files", "Files", "description", "Files attached to this project", on -> app.docks.setOpen("files", on))
+            .toggle("files", "Files", "file_copy", "Files attached to this project", on -> app.docks.setOpen("files", on))
             .toggle("properties", "Properties", "settings", "View and edit the selected item",
                 on -> app.docks.setOpen("properties", on))
             .separator()
-            .toggle("sensorfeeds", "Sensor Feeds", "sensors", "Video and sensor feeds", on -> app.docks.setOpen("sensorfeeds", on))
-            .toggle("media", "Media", "perm_media", "Audio, video and image data", on -> app.docks.setOpen("media", on))
-            .toggle("takserver", "TAK Server", "dns", "View and manage your TAK Server connections",
+            .toggle("sensorfeeds", "Sensor Feeds", "router", "Video and sensor feeds", on -> app.docks.setOpen("sensorfeeds", on))
+            .toggle("media", "Media", "photo_library", "Audio, video and image data", on -> app.docks.setOpen("media", on))
+            .toggle("takserver", "TAK Server", "shield", "View and manage your TAK Server connections",
                 on -> app.docks.setOpen("takserver", on))
             .toggle("datapackages", "Data Packages", "inventory_2", "View and manage your Data Packages",
                 on -> app.docks.setOpen("datapackages", on))
@@ -355,25 +355,25 @@ public final class MainFrame extends JFrame {
             .button("modelfiles", "Load Model Files", "folder_open", "Load 3D models: 3D Tiles, or OBJ placed by Pix4D or"
                 + " ContextCapture", () -> sa.app.maps.ModelFiles.load(this, app))
             .separator()
-            .button("elevationfiles", "Load Elevation Files", "landscape_2", "Load DTED files or a folder of them for"
+            .button("elevationfiles", "Load Elevation Files", "landscape", "Load DTED files or a folder of them for"
                 + " 3D terrain and heights", () -> sa.app.maps.ElevationTools.load(this, app))
             .separator()
             .button("image", "Image", "image", "Lay a picture on the map and move, stretch or turn it to fit",
                 () -> app.imageOverlays.open(this))
-            .split("kmlimport", "KML/KMZ Import", "upload_file", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app),
+            .split("kmlimport", "KML/KMZ Import", "call_received", KML_IMPORT, () -> sa.app.maps.FileImport.choose(this, app),
                 this::kmlMenu)
             .button("kmlexport", "KML/KMZ Export", "open_in_new", KML_EXPORT, () -> sa.app.maps.FileImport.export(this, app))
             .button("shp", "SHP", "description", "Import a shapefile as an overlay", () -> sa.app.maps.FileImport.choose(this, app, "SHP"))
-            .button("mapset", "Map Set Builder", "grid_on", "Save maps and terrain heights over an area for use without"
+            .button("mapset", "Map Set Builder", "map_search", "Save maps and terrain heights over an area for use without"
                 + " a network", () -> app.docks.setOpen(sa.app.maps.MapSetBuilder.PANE, true))
-            .button("terrain", "Terrain Discovery", "landscape_2", "See where loaded DTED covers, how fine it is, and its"
+            .button("terrain", "Terrain Discovery", "landscape_fill", "See where loaded DTED covers, how fine it is, and its"
                 + " heights", () -> app.docks.toggle("terraindiscovery"))
-            .button("passwords", "Server Passwords", "key", "Logins for map and Data Sync servers",
+            .button("passwords", "Server Passwords", "database", "Logins for map and Data Sync servers",
                 () -> sa.app.dialogs.ServerPasswordsDialog.show(this, app))
             .separator()
-            .button("addfav", "Add Favorite", "star", "Save the active workspace's view to Favorites",
+            .button("addfav", "Add Favorite", "star_add", "Save the active workspace's view to Favorites",
                 () -> sa.app.panes.FavoritesPane.addCurrent(app, this))
-            .button("managefav", "Manage Favorites", "stars", "Go to, edit or delete saved views",
+            .button("managefav", "Manage Favorites", "star_settings", "Go to, edit or delete saved views",
                 () -> sa.app.panes.FavoritesPane.manage(app, this));
 
         ribbon.tab("Data");
@@ -408,21 +408,21 @@ public final class MainFrame extends JFrame {
                 () -> draw(Drawings.Kind.POLYGON, false))
             .button("freepolygon", "Polygon", "draw", "Draw an area freehand by dragging", () -> draw(Drawings.Kind.POLYGON, true))
             .button("circle", "Circle", "circle", "Click the center, then the edge", () -> draw(Drawings.Kind.CIRCLE, false))
-            .button("ellipse", "Ellipse", "radio_button_unchecked", "Click the center, then each radius",
+            .button("ellipse", "Ellipse", "ellipse_outline", "Click the center, then each radius",
                 () -> draw(Drawings.Kind.ELLIPSE, false))
             .separator()
             .button("callout", "Text Callout", "chat", "Place a text callout", () -> draw(Drawings.Kind.LABEL, false))
-            .button("textlabel", "Text Label", "title", "Place a text label", () -> draw(Drawings.Kind.LABEL, false))
-            .button("rangefan", "RangeFan", "radar", "Click the globe to place a range fan, then set it in Properties",
+            .button("textlabel", "Text Label", "format_shapes", "Place a text label", () -> draw(Drawings.Kind.LABEL, false))
+            .button("rangefan", "RangeFan", "target", "Click the globe to place a range fan, then set it in Properties",
                 this::rangeFan);
 
         ribbon.tab("View")
-            .button("gotoarea", "Go to Area", "location_searching", "Drag a box on the globe to zoom to it",
+            .button("gotoarea", "Go to Area", "zoom_in_map", "Drag a box on the globe to zoom to it",
                 this::goToArea)
             .button("globeview", "Globe View", "public", "Zoom out to see the whole globe",
                 () -> controller().ifPresent(c -> c.flyTo(CameraState.lookingDown(c.state().latitude(),
                     c.state().longitude(), 15_000_000), 1200)))
-            .button("defheading", "Default Heading", "explore", "Turn north up", () -> controller().ifPresent(CameraController::resetHeading))
+            .button("defheading", "Default Heading", "assistant_navigation", "Turn north up", () -> controller().ifPresent(CameraController::resetHeading))
             .button("deftilt", "Default Tilt", "refresh", "Look straight down", () -> controller().ifPresent(CameraController::resetTilt))
             .button("defboth", "Default Heading and Tilt", "sync", "North up, looking straight down",
                 () -> controller().ifPresent(CameraController::resetHeadingAndTilt))
@@ -433,15 +433,15 @@ public final class MainFrame extends JFrame {
             .button("plugins", "Plugins", "extension", "Install and manage plugins", () -> app.docks.toggle("plugins"));
 
         ribbon.tab("Range & Bearing")
-            .button("dynmeasure", "Dynamic Measure", "straighten", "Measure between two clicks until you stop the tool; the line goes when it stops",
+            .button("dynmeasure", "Dynamic Measure", "measure_dynamic", "Measure between two clicks until you stop the tool; the line goes when it stops",
                 () -> measure(true))
-            .button("measure", "Measure", "straighten", "Click two points to measure between them", () -> measure(false))
-            .button("bullseye", "Bullseye", "adjust", "Press the center and drag to the edge", () -> draw(Drawings.Kind.BULLSEYE, false))
-            .button("rbcircle", "R&B Circle", "trip_origin", "Click the center, then the edge",
+            .button("measure", "Measure", "measure_line", "Click two points to measure between them", () -> measure(false))
+            .button("bullseye", "Bullseye", "asterisk", "Press the center and drag to the edge", () -> draw(Drawings.Kind.BULLSEYE, false))
+            .button("rbcircle", "R&B Circle", "adjust", "Click the center, then the edge",
                 () -> draw(Drawings.Kind.RANGE_RING, false))
-            .button("drifter", "Drifter", "sailing", "Move markers on a heading or along a route at a set speed",
+            .button("drifter", "Drifter", "architecture", "Move markers on a heading or along a route at a set speed",
                 () -> app.docks.toggle("drifter"))
-            .button("bloodhound", "Bloodhound", "pets", "Live range and bearing to an item as either moves",
+            .button("bloodhound", "Bloodhound", "sound_detection_dog_barking", "Live range and bearing to an item as either moves",
                 () -> app.docks.toggle("bloodhound"));
 
         ribbon.tab("Help")
@@ -450,8 +450,8 @@ public final class MainFrame extends JFrame {
                 JOptionPane.showMessageDialog(this, app.engine == null ? "The globe did not start." : app.engine.rendererInfo()
                     + "\n\n" + tileTraffic(app.engine.networkStats()), "OpenGL Info", JOptionPane.INFORMATION_MESSAGE,
                     Icons.picture("opengl", 96, 48)))
-            .button("help", Product.NAME + " Help", "help", "Open the " + Product.NAME + " guide", () -> openPage(HELP_URL))
-            .button("report", "Report Issue", "report", "Report a problem or ask for a feature", () -> openPage(ISSUE_URL));
+            .button("help", Product.NAME + " Help", "support", "Open the " + Product.NAME + " guide", () -> openPage(HELP_URL))
+            .button("report", "Report Issue", "warning", "Report a problem or ask for a feature", () -> openPage(ISSUE_URL));
 
         ribbon.tab("Digital Pointer")
             .button("mark", "Mark", "close", "Put a red X where you click the globe, only for you; click Mark again to lock it",
@@ -459,8 +459,8 @@ public final class MainFrame extends JFrame {
             .button("dp1", "DP1", "my_location", DP_TIP, () -> pointer(1))
             .button("dp2", "DP2", "my_location", DP_TIP, () -> pointer(2))
             .button("dp3", "DP3", "my_location", DP_TIP, () -> pointer(3))
-            .button("placereds", "Place Reds", "diamond", "Each click places a hostile point; Esc to stop", this::placeReds)
-            .button("localdp", "Local DP", "public", "Type a position to point at in your own workspaces only", this::localPointer);
+            .button("placereds", "Place Reds", "add_diamond", "Each click places a hostile point; Esc to stop", this::placeReds)
+            .button("localdp", "Local DP", "captive_portal", "Type a position to point at in your own workspaces only", this::localPointer);
 
         for (int n = 1; n <= sa.app.comms.DigitalPointers.COUNT; n++) {
             int index = n;
@@ -470,9 +470,7 @@ public final class MainFrame extends JFrame {
         ribbon.setIcon("glinfo", Icons.picture("opengl", 34, 30));
 
         ribbon.select("Home");
-        for (String id : List.of(
-            "importRML", "exportNMEA",
-            "exportRML")) {
+        for (String id : List.of("importRML", "exportRML")) {
             ribbon.setEnabled(id, false);
         }
         app.docks.addListener((id, open) -> {
