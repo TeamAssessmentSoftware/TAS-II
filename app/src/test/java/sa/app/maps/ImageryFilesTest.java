@@ -97,6 +97,34 @@ class ImageryFilesTest {
     }
 
     @Test
+    void geoPackageTableNamesWithQuotesStillRead(@TempDir Path dir) throws Exception {
+        JsonObject f = vectors().getAsJsonArray("files").asList().stream().map(JsonElement::getAsJsonObject)
+            .filter(o -> o.get("file").getAsString().equals("tiles.gpkg")).findFirst().orElseThrow();
+        Path copy = Files.copy(DIR.resolve("tiles.gpkg"), dir.resolve("quoted.gpkg"));
+        try (java.sql.Connection db = java.sql.DriverManager.getConnection("jdbc:sqlite:" + copy);
+             java.sql.Statement s = db.createStatement();
+             java.sql.ResultSet r = s.executeQuery("SELECT table_name FROM gpkg_contents WHERE data_type = 'tiles'")) {
+            String old = r.getString(1);
+            String renamed = "a\" WHERE 0 --";
+            try (java.sql.Statement w = db.createStatement()) {
+                w.execute("PRAGMA legacy_alter_table = ON");
+                w.execute("ALTER TABLE \"" + old + "\" RENAME TO \"" + renamed.replace("\"", "\"\"") + "\"");
+                for (String t : new String[] {"gpkg_contents", "gpkg_tile_matrix_set", "gpkg_tile_matrix"}) {
+                    try (java.sql.PreparedStatement u = db.prepareStatement("UPDATE " + t
+                        + " SET table_name = ? WHERE table_name = ?")) {
+                        u.setString(1, renamed);
+                        u.setString(2, old);
+                        u.executeUpdate();
+                    }
+                }
+            }
+        }
+        try (ImageryFiles.Source s = ImageryFiles.open(copy)) {
+            checkSamples("quoted.gpkg", s, f, s.maxZoom());
+        }
+    }
+
+    @Test
     void tilesAwayFromTheImageAreEmpty() throws IOException {
         try (ImageryFiles.Source s = ImageryFiles.open(DIR.resolve("geographic.tif"))) {
             assertThat(s.tile(10, 0, 0)).isNull();
