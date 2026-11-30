@@ -2,7 +2,7 @@ package sa.core.geo;
 
 import java.util.Locale;
 
-/** Formats ranges and bearings in the units the user picked. */
+/** Formats ranges, bearings, heights and speeds in the units the user picked. */
 public final class Units {
 
     /** Range units for distances. */
@@ -11,8 +11,20 @@ public final class Units {
     /** Bearing units, degrees or NATO mils of 6400 to the circle. */
     public enum Bearing { DEGREES, MILS }
 
+    /** The north bearings are measured from. */
+    public enum North { TRUE, MAGNETIC, GRID }
+
+    /** Units for heights and elevations. */
+    public enum Altitude { METERS, FEET }
+
+    /** Units for speeds. */
+    public enum Speed { KMH, MPH, KNOTS, MPS }
+
     private static volatile Range range = Range.METRIC;
     private static volatile Bearing bearing = Bearing.DEGREES;
+    private static volatile North north = North.TRUE;
+    private static volatile Altitude altitude = Altitude.METERS;
+    private static volatile Speed speed = Speed.KMH;
 
     private Units() {
     }
@@ -22,12 +34,31 @@ public final class Units {
         bearing = b == null ? Bearing.DEGREES : b;
     }
 
+    /** Sets the north reference, height units and speed units. */
+    public static void set(North n, Altitude a, Speed s) {
+        north = n == null ? North.TRUE : n;
+        altitude = a == null ? Altitude.METERS : a;
+        speed = s == null ? Speed.KMH : s;
+    }
+
     public static Range range() {
         return range;
     }
 
     public static Bearing bearing() {
         return bearing;
+    }
+
+    public static North north() {
+        return north;
+    }
+
+    public static Altitude altitude() {
+        return altitude;
+    }
+
+    public static Speed speed() {
+        return speed;
     }
 
     /** A distance in meters written in the chosen range units. */
@@ -42,12 +73,57 @@ public final class Units {
         };
     }
 
-    /** A true bearing in degrees written in the chosen bearing units. */
+    /** A height in meters written in the chosen altitude units. */
+    public static String height(double meters) {
+        return altitude == Altitude.FEET ? String.format(Locale.ROOT, "%.0f ft", meters * 3.28084)
+            : String.format(Locale.ROOT, "%.0f m", meters);
+    }
+
+    /** A speed in meters per second written in the chosen speed units. */
+    public static String speed(double metersPerSecond) {
+        return switch (speed) {
+            case KMH -> String.format(Locale.ROOT, "%.1f km/h", metersPerSecond * 3.6);
+            case MPH -> String.format(Locale.ROOT, "%.1f mph", metersPerSecond * 2.2369363);
+            case KNOTS -> String.format(Locale.ROOT, "%.1f kn", metersPerSecond * 1.9438445);
+            case MPS -> String.format(Locale.ROOT, "%.1f m/s", metersPerSecond);
+        };
+    }
+
+    /** A true bearing in degrees written in the chosen units, from true north. */
     public static String bearing(double degrees, boolean tenths) {
+        return format(degrees, "T", tenths);
+    }
+
+    /** A true bearing taken at a place, written in the chosen units from the chosen north. */
+    public static String bearing(double degrees, GeoPoint at, boolean tenths) {
+        if (at == null || north == North.TRUE) {
+            return format(degrees, "T", tenths);
+        }
+        if (north == North.MAGNETIC) {
+            return format(degrees - MagneticModel.declination(at.latitude(), at.longitude()), "M", tenths);
+        }
+        return format(degrees - gridConvergence(at.latitude(), at.longitude()), "G", tenths);
+    }
+
+    /** The angle in degrees from true north to MGRS grid north, clockwise. */
+    public static double gridConvergence(double latitude, double longitude) {
+        if (latitude > 84) {
+            return longitude;
+        }
+        if (latitude < -80) {
+            return -longitude;
+        }
+        double zone = Math.floor((longitude + 180) / 6);
+        double central = zone * 6 - 177;
+        double dl = Math.toRadians(((longitude - central) % 360 + 540) % 360 - 180);
+        return Math.toDegrees(Math.atan(Math.tan(dl) * Math.sin(Math.toRadians(latitude))));
+    }
+
+    private static String format(double degrees, String ref, boolean tenths) {
         double d = (degrees % 360 + 360) % 360;
         if (bearing == Bearing.MILS) {
-            return String.format(Locale.ROOT, "%04.0f mils", d * 6400 / 360);
+            return String.format(Locale.ROOT, "%04.0f mils%s", d * 6400 / 360, "T".equals(ref) ? "" : " " + ref);
         }
-        return String.format(Locale.ROOT, tenths ? "%.1f°T" : "%03.0f°T", d);
+        return String.format(Locale.ROOT, tenths ? "%.1f°%s" : "%03.0f°%s", d, ref);
     }
 }
