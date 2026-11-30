@@ -693,8 +693,8 @@ public final class ImageryFiles {
                 return null;
             }
             int row = geopackage ? y : (1 << z) - 1 - y;
-            try (PreparedStatement q = db.prepareStatement("SELECT tile_data FROM \"" + table
-                + "\" WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?")) {
+            try (PreparedStatement q = db.prepareStatement("SELECT tile_data FROM " + quoted(table)
+                + " WHERE zoom_level = ? AND tile_column = ? AND tile_row = ?")) {
                 q.setInt(1, z);
                 q.setInt(2, x);
                 q.setInt(3, row);
