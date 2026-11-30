@@ -84,7 +84,7 @@ public final class MapCatalog {
     private static JsonObject load() {
         try (InputStream in = MapCatalog.class.getResourceAsStream("/sa/app/maps/catalog.json")) {
             if (in == null) {
-                throw new IllegalStateException("catalog.json missing; run tools/maps/import_tas_catalog.py");
+                throw new IllegalStateException("catalog.json missing; run tools/catalog/import_tas_maps.py");
             }
             return JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8)).getAsJsonObject();
         } catch (IOException e) {
