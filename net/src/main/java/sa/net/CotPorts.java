@@ -74,6 +74,9 @@ public final class CotPorts implements AutoCloseable {
     private final List<Listener> inputs = new ArrayList<>();
     private final List<Port> outputs = new ArrayList<>();
     private final List<String> problems = new ArrayList<>();
+    // Sends on its own thread so a slow host never holds up the caller.
+    private final java.util.concurrent.ExecutorService sender = java.util.concurrent.Executors.newSingleThreadExecutor(
+        r -> Thread.ofPlatform().daemon().name("cot-out").unstarted(r));
 
     public CotPorts(String ownUid, CotSink sink) {
         this.ownUid = ownUid;
@@ -120,6 +123,14 @@ public final class CotPorts implements AutoCloseable {
             return;
         }
         byte[] bytes = TakProtocol.encodeMesh(e, 0);
+        try {
+            sender.execute(() -> deliver(targets, bytes));
+        } catch (java.util.concurrent.RejectedExecutionException closed) {
+            // Closing.
+        }
+    }
+
+    private static void deliver(List<Port> targets, byte[] bytes) {
         for (Port p : targets) {
             try {
                 if (p.protocol() == Protocol.UDP) {
@@ -142,6 +153,7 @@ public final class CotPorts implements AutoCloseable {
 
     @Override
     public synchronized void close() {
+        sender.shutdownNow();
         inputs.forEach(Listener::close);
         inputs.clear();
         outputs.clear();

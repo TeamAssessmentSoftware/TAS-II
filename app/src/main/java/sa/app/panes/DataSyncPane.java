@@ -114,6 +114,17 @@ public final class DataSyncPane {
             });
         };
         JButton reload = PaneKit.tool("refresh", null, "Refresh", refresh);
+        // Refreshes on its own at the interval set in Tool Preferences while a server is connected.
+        long[] last = {System.currentTimeMillis()};
+        javax.swing.Timer auto = new javax.swing.Timer(30_000, e -> {
+            long minutes = app.settings.getLong(sa.app.Settings.DATASYNC_REFRESH_MINUTES, 0);
+            if (minutes > 0 && table.isShowing() && !app.comms.servers().isEmpty()
+                && System.currentTimeMillis() - last[0] >= minutes * 60_000) {
+                last[0] = System.currentTimeMillis();
+                refresh.run();
+            }
+        });
+        auto.start();
         JButton port = PaneKit.tool("settings", null, "Set a server's API port", () -> {
             List<TakServerConnection> conns = new ArrayList<>(app.comms.servers().values());
             if (conns.isEmpty()) {

@@ -97,7 +97,11 @@ public final class DataPackagesPane {
                 if (!copy.equals(fc.getSelectedFile().toPath())) {
                     Files.copy(fc.getSelectedFile().toPath(), copy, StandardCopyOption.REPLACE_EXISTING);
                 }
-                load(app, copy, log);
+                if (app.settings.getBool(sa.app.Settings.PACKAGES_LOAD_ON_IMPORT, true)) {
+                    load(app, copy, log);
+                } else {
+                    log.add(TIME.format(Instant.now()) + "  Imported " + copy.getFileName());
+                }
             } catch (IOException e) {
                 app.notify("Cannot import: " + e.getMessage());
             }

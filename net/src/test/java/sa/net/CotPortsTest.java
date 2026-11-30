@@ -18,7 +18,8 @@ import sa.core.cot.TakProtocol;
 class CotPortsTest {
 
     private static CotEvent marker(String uid) {
-        return CotBuilders.marker(uid, "a-h-G", "Target", 47.1, -122.2, "", Instant.parse("2026-11-29T00:00:00Z"));
+        return CotBuilders.marker(uid, "a-h-G", "Target", 47.1, -122.2, "", new CotBuilders.Identity("other", "OTHER",
+            "Cyan", "Team Member", "pc", "linux", "TAS II", "0.1"), Instant.parse("2026-11-29T00:00:00Z"));
     }
 
     private static int freePort() throws Exception {

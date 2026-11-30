@@ -363,9 +363,18 @@ public final class ItemGraphics {
         };
     }
 
+    /** Bloodhound line color while the target is far. */
+    public static volatile Color bloodhoundColor = new Color(0xFF9800);
+    /** Range in meters under which the bloodhound line turns yellow, or 0 for never. */
+    public static volatile double bloodhoundOuter;
+    /** Range in meters under which the bloodhound line turns red, or 0 for never. */
+    public static volatile double bloodhoundInner;
+
     /** Draws the Bloodhound line with range and bearing. */
     static void drawBloodhound(Graphics2D g, Surface cam, GeoPoint from, GeoPoint to) {
-        Color orange = new Color(0xFF9800);
+        double range = Geodesy.inverse(from, to).distanceMeters();
+        Color orange = bloodhoundInner > 0 && range <= bloodhoundInner ? new Color(0xFF3B30)
+            : bloodhoundOuter > 0 && range <= bloodhoundOuter ? new Color(0xFFEB3B) : bloodhoundColor;
         Path2D.Double path = project(cam, densify(List.of(from, to), false));
         if (path != null) {
             g.setStroke(new BasicStroke(5, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));

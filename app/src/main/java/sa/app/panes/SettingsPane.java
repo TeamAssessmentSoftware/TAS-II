@@ -420,18 +420,158 @@ public final class SettingsPane {
     }
 
     private static JComponent networkPreferences(AppContext app) {
-        JCheckBox mesh = new JCheckBox("Mesh SA on the local network (239.2.3.1:6969)",
-            app.settings.getBool(Settings.MESH_ENABLED, true));
+        Settings s = app.settings;
+        JCheckBox mesh = new JCheckBox("Mesh SA (239.2.3.1:6969)",
+            s.getBool(Settings.MESH_ENABLED, true));
         mesh.addActionListener(e -> {
             app.comms.setMeshEnabled(mesh.isSelected());
-            app.settings.set(Settings.MESH_ENABLED, Boolean.toString(mesh.isSelected()));
+            s.set(Settings.MESH_ENABLED, Boolean.toString(mesh.isSelected()));
         });
         String ifaces = System.getProperty("sa.mesh.interfaces", "");
         int port = app.comms.directPort();
-        return form(new String[] {"", "Interfaces", "Direct TCP port", "TAK Servers"}, mesh,
+        JComponent general = form(new String[] {"This computer", "", "Interfaces", "Direct TCP port", "TAK Servers"},
+            new JLabel(String.join(", ", addresses())), mesh,
             new JLabel(ifaces.isBlank() ? "every interface that is up" : ifaces),
             new JLabel(port > 0 ? port + " (chats and alerts sent straight to this device)" : "not open"),
             PaneKit.command("Open TAK Server", "dns", () -> app.docks.setOpen("takserver", true)));
+
+        JCheckBox systemCas = new JCheckBox("Also trust the system certificate authorities",
+            s.getBool(Settings.TRUST_SYSTEM_CAS, false));
+        systemCas.addActionListener(e -> {
+            s.set(Settings.TRUST_SYSTEM_CAS, Boolean.toString(systemCas.isSelected()));
+            applyNetwork(app);
+        });
+        JComponent tls = form(new String[] {"", ""}, systemCas, PaneKit.hint("For servers set up with their own"
+            + " trust store. Takes effect the next time a server connects."));
+
+        javax.swing.table.DefaultTableModel model = new javax.swing.table.DefaultTableModel(
+            new Object[] {"On", "Port"}, 0) {
+            @Override
+            public Class<?> getColumnClass(int c) {
+                return c == 0 ? Boolean.class : String.class;
+            }
+
+            @Override
+            public boolean isCellEditable(int r, int c) {
+                return c == 0;
+            }
+        };
+        java.util.List<sa.net.CotPorts.Port> list = new java.util.ArrayList<>(savedPorts(s));
+        JLabel status = PaneKit.hint(" ");
+        Runnable reload = () -> {
+            model.setRowCount(0);
+            list.forEach(p -> model.addRow(new Object[] {p.enabled(), p.label()}));
+        };
+        Runnable save = () -> {
+            s.set(Settings.NET_PORTS, String.join("\n", list.stream().map(Object::toString).toList()));
+            java.util.List<String> problems = applyNetwork(app);
+            status.setText(problems.isEmpty() ? " " : "<html>" + escaped(String.join("; ", problems)) + "</html>");
+        };
+        reload.run();
+        model.addTableModelListener(e -> {
+            int r = e.getFirstRow();
+            if (e.getColumn() == 0 && r >= 0 && r < list.size()) {
+                sa.net.CotPorts.Port p = list.get(r);
+                list.set(r, new sa.net.CotPorts.Port(p.direction(), p.protocol(), p.host(), p.port(),
+                    Boolean.TRUE.equals(model.getValueAt(r, 0))));
+                save.run();
+            }
+        });
+        javax.swing.JTable table = new javax.swing.JTable(model);
+        table.getColumnModel().getColumn(0).setMaxWidth(40);
+        table.setPreferredScrollableViewportSize(new java.awt.Dimension(300, 110));
+        JButton add = new JButton("Add");
+        add.addActionListener(e -> addPort(table, list, reload, save));
+        JButton remove = new JButton("Remove");
+        remove.addActionListener(e -> {
+            int r = table.getSelectedRow();
+            if (r >= 0 && r < list.size()) {
+                list.remove(r);
+                reload.run();
+                save.run();
+            }
+        });
+        JPanel io = PaneKit.column();
+        for (JComponent c : new JComponent[] {new javax.swing.JScrollPane(table), PaneKit.row(add, remove), status,
+            PaneKit.hint("Inputs listen for CoT on a UDP port, or join a multicast group when one is given. Outputs"
+                + " copy everything this device sends to a host over UDP or TCP.")}) {
+            c.setAlignmentX(Component.LEFT_ALIGNMENT);
+            io.add(c);
+        }
+        io.setBorder(BorderFactory.createEmptyBorder(8, 6, 8, 6));
+
+        PaneKit.Stack page = new PaneKit.Stack();
+        page.add(new PaneKit.Section("Network", general));
+        page.add(new PaneKit.Section("Input/Output Management", io));
+        page.add(new PaneKit.Section("Certificates", tls));
+        return page.scroller();
+    }
+
+    // Asks for a new input or output and adds it to the list.
+    private static void addPort(JComponent parent, java.util.List<sa.net.CotPorts.Port> list, Runnable reload,
+                                Runnable save) {
+        JComboBox<String> kind = new JComboBox<>(new String[] {"UDP input", "UDP output", "TCP output"});
+        JTextField host = new JTextField(16);
+        javax.swing.JSpinner number = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(4242, 1, 65_535, 1));
+        number.setEditor(new javax.swing.JSpinner.NumberEditor(number, "#"));
+        JComponent f = form(new String[] {"Type", "Host or group", "Port", ""}, kind, host, number,
+            PaneKit.hint("Leave the host empty for an input on every local address."));
+        if (javax.swing.JOptionPane.showConfirmDialog(parent, f, "Add Input or Output",
+            javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.PLAIN_MESSAGE)
+            != javax.swing.JOptionPane.OK_OPTION) {
+            return;
+        }
+        int k = kind.getSelectedIndex();
+        try {
+            list.add(new sa.net.CotPorts.Port(k == 0 ? sa.net.CotPorts.Direction.INPUT : sa.net.CotPorts.Direction.OUTPUT,
+                k == 2 ? sa.net.CotPorts.Protocol.TCP : sa.net.CotPorts.Protocol.UDP, host.getText(),
+                ((Number) number.getValue()).intValue(), true));
+        } catch (IllegalArgumentException ex) {
+            javax.swing.JOptionPane.showMessageDialog(parent, ex.getMessage(), "Add Input or Output",
+                javax.swing.JOptionPane.WARNING_MESSAGE);
+            return;
+        }
+        reload.run();
+        save.run();
+    }
+
+    private static java.util.List<sa.net.CotPorts.Port> savedPorts(Settings s) {
+        java.util.List<sa.net.CotPorts.Port> out = new java.util.ArrayList<>();
+        for (String line : s.get(Settings.NET_PORTS, "").split("\n")) {
+            if (!line.isBlank()) {
+                try {
+                    out.add(sa.net.CotPorts.Port.parse(line));
+                } catch (IllegalArgumentException ignored) {
+                    // A damaged line is dropped.
+                }
+            }
+        }
+        return out;
+    }
+
+    /** Applies the saved inputs, outputs and certificate options, returning a line for each port that failed. */
+    public static java.util.List<String> applyNetwork(AppContext app) {
+        sa.net.TakServerConnection.trustSystemCas = app.settings.getBool(Settings.TRUST_SYSTEM_CAS, false);
+        return app.comms.setPorts(savedPorts(app.settings));
+    }
+
+    // The IPv4 addresses of this computer's network interfaces that are up.
+    private static java.util.List<String> addresses() {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        try {
+            for (java.net.NetworkInterface n : java.util.Collections.list(java.net.NetworkInterface.getNetworkInterfaces())) {
+                if (n.isUp() && !n.isLoopback()) {
+                    for (java.net.InetAddress a : java.util.Collections.list(n.getInetAddresses())) {
+                        if (a instanceof java.net.Inet4Address) {
+                            out.add(a.getHostAddress());
+                        }
+                    }
+                }
+            }
+        } catch (java.net.SocketException ignored) {
+            // No interfaces to show.
+        }
+        return out.isEmpty() ? java.util.List.of("no network") : out;
     }
 
     // Builds the GPS Preferences page, where the position source is chosen.
@@ -547,7 +687,67 @@ public final class SettingsPane {
         });
         page.add(PaneKit.hint("Keys are kept in " + s.keysWhere() + "."));
         page.add(PaneKit.row(save, saved));
-        return page.scroller();
+        JPanel keys = PaneKit.column();
+        keys.add(page);
+
+        PaneKit.Stack all = new PaneKit.Stack();
+        all.add(new PaneKit.Section("Bloodhound", bloodhoundPreferences(app)));
+        JCheckBox loadOnImport = new JCheckBox("Load items when importing",
+            s.getBool(Settings.PACKAGES_LOAD_ON_IMPORT, true));
+        loadOnImport.addActionListener(e -> s.set(Settings.PACKAGES_LOAD_ON_IMPORT,
+            Boolean.toString(loadOnImport.isSelected())));
+        all.add(new PaneKit.Section("Data Packages", form(new String[] {""}, loadOnImport)));
+        javax.swing.JSpinner refresh = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            (int) Math.min(1440, Math.max(0, s.getLong(Settings.DATASYNC_REFRESH_MINUTES, 0))), 0, 1440, 1));
+        refresh.addChangeListener(e -> s.set(Settings.DATASYNC_REFRESH_MINUTES, refresh.getValue().toString()));
+        all.add(new PaneKit.Section("Data Sync", form(new String[] {"Refresh feeds every (min)", ""}, refresh,
+            PaneKit.hint("0 refreshes only when you press Refresh."))));
+        JComboBox<String> affiliation = new JComboBox<>(SymbolPane.AFFILIATIONS);
+        affiliation.setSelectedIndex((int) Math.min(3, Math.max(0, s.getLong(Settings.SYMBOL_AFFILIATION, 0))));
+        affiliation.addActionListener(e -> s.set(Settings.SYMBOL_AFFILIATION,
+            Integer.toString(affiliation.getSelectedIndex())));
+        all.add(new PaneKit.Section("MilStd2525", form(new String[] {"Default affiliation", ""}, affiliation,
+            PaneKit.hint("Used when the 2525 pane opens."))));
+        all.add(new PaneKit.Section("Map Service Keys", keys));
+        return all.scroller();
+    }
+
+    // Bloodhound line color and the ranges where it turns yellow and red.
+    private static JComponent bloodhoundPreferences(AppContext app) {
+        Settings s = app.settings;
+        JButton color = new JButton(" ");
+        color.setBackground(new java.awt.Color((int) s.getLong(Settings.BLOODHOUND_COLOR, 0xFFFF9800L), true));
+        color.addActionListener(e -> {
+            java.awt.Color c = javax.swing.JColorChooser.showDialog(color, "Bloodhound Color", color.getBackground());
+            if (c != null) {
+                color.setBackground(c);
+                s.set(Settings.BLOODHOUND_COLOR, Long.toString(c.getRGB() & 0xFFFFFFFFL));
+                applyTools(app);
+            }
+        });
+        javax.swing.JSpinner outer = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            (int) Math.max(0, s.getLong(Settings.BLOODHOUND_OUTER, 0)), 0, 1_000_000, 50));
+        javax.swing.JSpinner inner = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            (int) Math.max(0, s.getLong(Settings.BLOODHOUND_INNER, 0)), 0, 1_000_000, 50));
+        javax.swing.event.ChangeListener save = e -> {
+            s.set(Settings.BLOODHOUND_OUTER, outer.getValue().toString());
+            s.set(Settings.BLOODHOUND_INNER, inner.getValue().toString());
+            applyTools(app);
+        };
+        outer.addChangeListener(save);
+        inner.addChangeListener(save);
+        return form(new String[] {"Line color", "Yellow within (m)", "Red within (m)", ""}, color, outer, inner,
+            PaneKit.hint("0 keeps the line in its own color."));
+    }
+
+    /** Applies the saved tool settings. */
+    public static void applyTools(AppContext app) {
+        Settings s = app.settings;
+        sa.app.globe.ItemGraphics.bloodhoundColor = new java.awt.Color((int) s.getLong(Settings.BLOODHOUND_COLOR,
+            0xFFFF9800L), true);
+        sa.app.globe.ItemGraphics.bloodhoundOuter = Math.max(0, s.getLong(Settings.BLOODHOUND_OUTER, 0));
+        sa.app.globe.ItemGraphics.bloodhoundInner = Math.max(0, s.getLong(Settings.BLOODHOUND_INNER, 0));
+        app.workspace.globes().forEach(java.awt.Component::repaint);
     }
 
     // Label and field grid for preference pages.

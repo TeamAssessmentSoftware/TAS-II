@@ -62,6 +62,14 @@ public final class Settings {
     public static final String DEVICE_TRACK_RECORD = "deviceTrack.record";
     public static final String DEVICE_TRACK_COLOR = "deviceTrack.color";
     public static final String DEVICE_TRACK_WIDTH = "deviceTrack.width";
+    public static final String BLOODHOUND_COLOR = "bloodhound.color";
+    public static final String BLOODHOUND_OUTER = "bloodhound.outerMeters";
+    public static final String BLOODHOUND_INNER = "bloodhound.innerMeters";
+    public static final String PACKAGES_LOAD_ON_IMPORT = "packages.loadOnImport";
+    public static final String DATASYNC_REFRESH_MINUTES = "datasync.refreshMinutes";
+    public static final String SYMBOL_AFFILIATION = "mil2525.affiliation";
+    public static final String NET_PORTS = "net.ports";
+    public static final String TRUST_SYSTEM_CAS = "net.trustSystemCas";
 
     private final Path file;
     private final Properties props = new Properties();

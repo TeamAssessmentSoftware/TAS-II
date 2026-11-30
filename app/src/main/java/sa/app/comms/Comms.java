@@ -48,6 +48,7 @@ public final class Comms implements AutoCloseable {
     private final sa.net.DirectLink direct = new sa.net.DirectLink(this::received);
     private final int directPort;
     private final MeshTransport mesh;
+    private final sa.net.CotPorts ports;
     private final Map<String, TakServerConnection> servers = new ConcurrentHashMap<>();
     private final List<Runnable> statusListeners = new CopyOnWriteArrayList<>();
     // Listeners for the tx and rx lights, told true for sent and false for received.
@@ -62,6 +63,7 @@ public final class Comms implements AutoCloseable {
         this.self = self;
         this.store = store;
         this.mesh = new MeshTransport(self.uid(), this::received);
+        this.ports = new sa.net.CotPorts(self.uid(), this::received);
         this.directPort = direct.start();
         timer.scheduleAtFixedRate(() -> {
             if (reporting && System.currentTimeMillis() - lastSentAt >= reportSeconds * 1000L) {
@@ -94,6 +96,12 @@ public final class Comms implements AutoCloseable {
         reporting = on;
         reportSeconds = Math.max(1, everySeconds);
         dynamic = onMove;
+    }
+
+    /** Opens the user's extra inputs and outputs, returning a line for each that failed. */
+    public List<String> setPorts(List<sa.net.CotPorts.Port> list) {
+        ports.apply(list);
+        return ports.problems();
     }
 
     /** Sets whether received markers and unknown markers are removed, and how many minutes after going stale. */
@@ -223,6 +231,7 @@ public final class Comms implements AutoCloseable {
             mesh.send(e);
         }
         servers.values().forEach(s -> s.send(e));
+        ports.send(e);
         // Alerts also go directly to each contact.
         if (e.type().startsWith("b-a-") && SwingUtilities.isEventDispatchThread()) {
             sendDirect(e, contactEndpoints(null));
@@ -306,7 +315,8 @@ public final class Comms implements AutoCloseable {
         // Our own items echoed back by others stay ours.
         boolean ours = e.detailChild("creator").map(c -> self.uid().equals(c.attr("uid"))).orElse(false);
         MapItem.Origin origin = ours ? MapItem.Origin.MINE
-            : source.startsWith("mesh") || source.startsWith("direct") ? MapItem.Origin.MESH : MapItem.Origin.SERVER;
+            : source.startsWith("mesh") || source.startsWith("direct") || source.startsWith("udp:") ? MapItem.Origin.MESH
+            : MapItem.Origin.SERVER;
         store.putLater(MapItem.from(e, origin));
     }
 
@@ -319,6 +329,7 @@ public final class Comms implements AutoCloseable {
         timer.shutdownNow();
         direct.close();
         mesh.close();
+        ports.close();
         servers.values().forEach(TakServerConnection::close);
     }
 }

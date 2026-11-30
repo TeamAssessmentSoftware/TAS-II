@@ -227,14 +227,62 @@ public final class TakServerConnection implements AutoCloseable {
             kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm());
             kmf.init(ks, config.clientCertPassword());
         }
-        TrustManagerFactory tmf = null;
+        javax.net.ssl.TrustManager[] trust = null;
         if (config.trustStore() != null) {
             KeyStore ts = load(config.trustStore(), config.trustStorePassword());
-            tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+            TrustManagerFactory tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
             tmf.init(ts);
+            trust = tmf.getTrustManagers();
+            if (trustSystemCas) {
+                TrustManagerFactory system = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+                system.init((KeyStore) null);
+                trust = new javax.net.ssl.TrustManager[] {new EitherTrust(x509(trust), x509(system.getTrustManagers()))};
+            }
         }
-        ssl.init(kmf == null ? null : kmf.getKeyManagers(), tmf == null ? null : tmf.getTrustManagers(), null);
+        ssl.init(kmf == null ? null : kmf.getKeyManagers(), trust, null);
         return ssl;
+    }
+
+    /** When true, a server with its own trust store is also trusted through the system certificate authorities. */
+    public static volatile boolean trustSystemCas;
+
+    private static javax.net.ssl.X509TrustManager x509(javax.net.ssl.TrustManager[] all) throws GeneralSecurityException {
+        for (javax.net.ssl.TrustManager t : all) {
+            if (t instanceof javax.net.ssl.X509TrustManager x) {
+                return x;
+            }
+        }
+        throw new GeneralSecurityException("no X.509 trust manager");
+    }
+
+    // Trusts a server chain that either the server's own trust store or the system store accepts.
+    private record EitherTrust(javax.net.ssl.X509TrustManager first, javax.net.ssl.X509TrustManager second)
+        implements javax.net.ssl.X509TrustManager {
+
+        @Override
+        public void checkClientTrusted(java.security.cert.X509Certificate[] chain, String auth)
+            throws java.security.cert.CertificateException {
+            first.checkClientTrusted(chain, auth);
+        }
+
+        @Override
+        public void checkServerTrusted(java.security.cert.X509Certificate[] chain, String auth)
+            throws java.security.cert.CertificateException {
+            try {
+                first.checkServerTrusted(chain, auth);
+            } catch (java.security.cert.CertificateException e) {
+                second.checkServerTrusted(chain, auth);
+            }
+        }
+
+        @Override
+        public java.security.cert.X509Certificate[] getAcceptedIssuers() {
+            java.security.cert.X509Certificate[] a = first.getAcceptedIssuers();
+            java.security.cert.X509Certificate[] b = second.getAcceptedIssuers();
+            java.security.cert.X509Certificate[] out = java.util.Arrays.copyOf(a, a.length + b.length);
+            System.arraycopy(b, 0, out, a.length, b.length);
+            return out;
+        }
     }
 
     private static KeyStore load(Path p, char[] password) throws IOException, GeneralSecurityException {

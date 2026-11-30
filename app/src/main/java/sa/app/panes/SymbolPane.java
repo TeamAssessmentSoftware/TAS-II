@@ -42,7 +42,8 @@ public final class SymbolPane {
         JTextField search = new JTextField(8);
         search.putClientProperty("JTextField.placeholderText", "Search");
         JComboBox<String> shape = new JComboBox<>(DIMENSIONS);
-        JComboBox<String> affiliation = new JComboBox<>(new String[] {"Friend", "Hostile", "Neutral", "Unknown"});
+        JComboBox<String> affiliation = new JComboBox<>(AFFILIATIONS);
+        affiliation.setSelectedIndex((int) Math.min(3, Math.max(0, app.settings.getLong(sa.app.Settings.SYMBOL_AFFILIATION, 0))));
         JTextField designation = new JTextField(10);
         designation.putClientProperty("JTextField.placeholderText", "Unique Designation");
         JTextField higher = new JTextField(10);
@@ -129,6 +130,9 @@ public final class SymbolPane {
         return o instanceof DefaultMutableTreeNode t && t.getUserObject() instanceof SymbolCatalog.Node n
             && !n.code().isEmpty() ? java.util.Optional.of(n) : java.util.Optional.empty();
     }
+
+    /** Affiliations offered for new 2525 points, in menu order. */
+    public static final String[] AFFILIATIONS = {"Friend", "Hostile", "Neutral", "Unknown"};
 
     private static Affiliation affiliationOf(JComboBox<String> box) {
         return switch (box.getSelectedIndex()) {

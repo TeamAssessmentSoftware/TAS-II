@@ -121,6 +121,8 @@ public final class MainFrame extends JFrame {
         sa.app.panes.SettingsPane.applyTracks(app);
         sa.app.panes.SettingsPane.applyUnits(app);
         sa.app.panes.SettingsPane.applyControl(app);
+        sa.app.panes.SettingsPane.applyTools(app);
+        sa.app.panes.SettingsPane.applyNetwork(app).forEach(line -> app.notify("Cannot open " + line));
         app.comms.addTrafficListener(status::blink);
         // Shows incoming emergencies as red notifications.
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid, AppContext.NoteType.ERROR));
