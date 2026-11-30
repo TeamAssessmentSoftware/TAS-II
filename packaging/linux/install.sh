@@ -31,6 +31,7 @@ fetch() {
     get "$BASE/SHA256SUMS" "$dir/SHA256SUMS"
     name=""
     for f in $(awk '{print $2}' "$dir/SHA256SUMS"); do
+        # shellcheck disable=SC2254 # want is a file name pattern.
         case "$f" in $want) name="$f"; break ;; esac
     done
     [ -n "$name" ] || { echo "The latest release has no package matching $want." >&2; exit 1; }

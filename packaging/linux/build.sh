@@ -24,7 +24,8 @@ RUNTIME_SHA="617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46"
 
 # Downloads a pinned tool once into the tools cache and refuses it if the hash differs
 fetch() {
-    local url="$1" sha="$2" file="$TOOLS/$(basename "${1//%2B/+}")"
+    local url="$1" sha="$2" file
+    file="$TOOLS/$(basename "${1//%2B/+}")"
     mkdir -p "$TOOLS"
     if [ ! -f "$file" ] || ! echo "$sha  $file" | sha256sum -c --quiet - 2>/dev/null; then
         curl -fsSL "$url" -o "$file.part"

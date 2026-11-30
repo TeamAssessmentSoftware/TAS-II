@@ -70,4 +70,4 @@ for d in "${distros[@]}"; do
         status=1
     fi
 done
-exit $status
+exit "$status"

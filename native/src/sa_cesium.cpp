@@ -550,7 +550,7 @@ struct sa_tileset {
 constexpr uint32_t TILE_LOADS = 40;
 
 struct sa_view {
-    sa_tileset* ts;
+    sa_tileset* ts = nullptr;
     TilesetViewGroup group;
     std::vector<int64_t> tiles;
     int32_t pending = 0;
