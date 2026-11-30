@@ -605,8 +605,8 @@ public final class ImageryFiles {
                                 throw new IOException("only Web Mercator GeoPackage tiles on the world grid are supported");
                             }
                         }
-                        try (ResultSet r = s.executeQuery("SELECT min(zoom_level), max(zoom_level) FROM \"" + table
-                            + "\"")) {
+                        try (ResultSet r = s.executeQuery("SELECT min(zoom_level), max(zoom_level) FROM "
+                            + quoted(table))) {
                             r.next();
                             minZoom = r.getInt(1);
                             maxZoom = r.getInt(2);
