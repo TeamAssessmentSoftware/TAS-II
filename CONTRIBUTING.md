@@ -21,4 +21,7 @@
 8. @AI Download and install local code scanners / security tools for additional code scanning following rule #1.   
 ```
 
-**Notice** Please do not make large or excessive changes to the platform as we would like to keep it as aligned as possible with TAKX, Additionally if you want to implement any custom tools or features please consider adding plugins instead as an easier alternative. This project is not affiliated or endorsed by tak.gov. This project is meant to be a creative recreation of it, with better cross platform support. and should be used responsibly. 
+**Notice** 
+```
+Please do not make large or excessive changes to the platform as we would like to keep it as aligned as possible with TAKX, Additionally if you want to implement any custom tools or features please consider adding plugins instead as an easier alternative. This project is not affiliated or endorsed by tak.gov. This project is meant to be a creative recreation of it, with better cross platform support. and should be used responsibly.
+``` 
