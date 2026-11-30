@@ -44,6 +44,9 @@ if [ ! -f "$PREFIX/share/cesium-native/cmake/cesium-nativeConfig.cmake" ]; then
         mkdir -p "$DEPS/src"
         git clone --depth 1 --branch "$CESIUM_VERSION" --recurse-submodules --shallow-submodules \
             https://github.com/CesiumGS/cesium-native.git "$SRC"
+        # Points Cesium Native's ezvcpkg at the newer ports snapshot.
+        sed -i.orig -E "/ezvcpkg_fetch\(/,/\)/s/COMMIT [0-9a-f]{40}/COMMIT $VCPKG_COMMIT/" "$SRC/CMakeLists.txt"
+        grep -q "COMMIT $VCPKG_COMMIT" "$SRC/CMakeLists.txt" || { echo "could not set the vcpkg commit" >&2; exit 1; }
     fi
     cmake -S "$SRC" -B "$CNBUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCESIUM_TESTS_ENABLED=OFF -DCESIUM_ENABLE_CLANG_TIDY=OFF \
