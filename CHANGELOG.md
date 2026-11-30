@@ -12,6 +12,10 @@
 - Notifications pane and a System Messages console.
 - Panels and workspaces have Disconnect (Ctrl+E), which moves them into their own window, and Enlarge (Ctrl+M). A panel opened from its edge tab shows over the globe and hides on the next click elsewhere until it is pinned, and an enlarged workspace minimizes the panels until it is restored.
 - Ribbon and panel icons follow the TAKX shapes: navigation lock, new workspace, lasso select, Bloodhound, Drifter, measure lines, Bullseye, the favorites buttons and the rest. Export NMEA is no longer grayed out.
+- Native libraries are built from a newer vcpkg snapshot: curl 8.23.0, OpenSSL 3.6.5, SQLite 3.54.1, zlib 1.4, libjpeg-turbo 3.2.1 and draco 1.5.9. curl 8.19.0 had eight published advisories.
+- A GeoPackage whose tile table name holds a double quote now loads instead of breaking the query.
+- Data package import reads only the manifest and CoT files, so a large attachment no longer stops the items loading, and refuses a package whose CoT files unpack past 128 MB. Exported packages never name an entry with a parent step.
+- The Windows firewall setup starts PowerShell from the system folder, as location already did.
 - Playback replays where points have been along a timeline, with play, pause, stop, speed and Go Live.
 - Tracks: Breadcrumbs in an item's menu records its trail; the Tracks pane lists trails with search, new track, stop, remove and clear. Trail color, width and spacing are in Track Preferences.
 - Elevation Tools: HeatMap colors the view by height, Viewshed shows what an observer can see within a radius, and Contours draws lines at an interval you set.
