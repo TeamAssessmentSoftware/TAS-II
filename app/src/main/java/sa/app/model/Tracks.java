@@ -66,6 +66,15 @@ public final class Tracks {
         }
     }
 
+    /** Starts or stops recording an item, doing nothing when it is already in that state. */
+    public synchronized void setRecording(String uid, String name, boolean on) {
+        if (on && !isRecording(uid)) {
+            start(uid, name);
+        } else if (!on) {
+            stop(uid);
+        }
+    }
+
     public synchronized boolean isRecording(String uid) {
         Track t = tracks.get(uid);
         return t != null && t.recording();

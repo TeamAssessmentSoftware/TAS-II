@@ -410,12 +410,8 @@ public final class SettingsPane {
         sa.app.globe.GlobePane.deviceTrackColor = new java.awt.Color((int) s.getLong(Settings.DEVICE_TRACK_COLOR,
             0xFF00E5FFL), true);
         sa.app.globe.GlobePane.deviceTrackWidth = (float) parse(s.get(Settings.DEVICE_TRACK_WIDTH, "3"), 3);
-        boolean record = s.getBool(Settings.DEVICE_TRACK_RECORD, false);
-        if (record && !app.drawings.tracks.isRecording(app.self.uid())) {
-            app.drawings.tracks.start(app.self.uid(), app.self.callsign());
-        } else if (!record && app.drawings.tracks.isRecording(app.self.uid())) {
-            app.drawings.tracks.stop(app.self.uid());
-        }
+        app.drawings.tracks.setRecording(app.self.uid(), app.self.callsign(),
+            s.getBool(Settings.DEVICE_TRACK_RECORD, false));
         app.workspace.globes().forEach(java.awt.Component::repaint);
     }
 
