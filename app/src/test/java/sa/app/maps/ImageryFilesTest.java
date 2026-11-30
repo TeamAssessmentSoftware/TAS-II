@@ -101,10 +101,12 @@ class ImageryFilesTest {
         JsonObject f = vectors().getAsJsonArray("files").asList().stream().map(JsonElement::getAsJsonObject)
             .filter(o -> o.get("file").getAsString().equals("tiles.gpkg")).findFirst().orElseThrow();
         Path copy = Files.copy(DIR.resolve("tiles.gpkg"), dir.resolve("quoted.gpkg"));
-        try (java.sql.Connection db = java.sql.DriverManager.getConnection("jdbc:sqlite:" + copy);
-             java.sql.Statement s = db.createStatement();
-             java.sql.ResultSet r = s.executeQuery("SELECT table_name FROM gpkg_contents WHERE data_type = 'tiles'")) {
-            String old = r.getString(1);
+        try (java.sql.Connection db = java.sql.DriverManager.getConnection("jdbc:sqlite:" + copy)) {
+            String old;
+            try (java.sql.Statement s = db.createStatement();
+                 java.sql.ResultSet r = s.executeQuery("SELECT table_name FROM gpkg_contents WHERE data_type = 'tiles'")) {
+                old = r.getString(1);
+            }
             String renamed = "a\" WHERE 0 --";
             try (java.sql.Statement w = db.createStatement()) {
                 w.execute("PRAGMA legacy_alter_table = ON");
