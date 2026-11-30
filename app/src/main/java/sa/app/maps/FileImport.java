@@ -243,6 +243,10 @@ public final class FileImport {
 
     /** Exports the map's visible items as GPX or CSV, named as on the Data tab. */
     public static void export(Component parent, AppContext app, String format) {
+        if (format.equals("NMEA")) {
+            exportNmea(parent, app);
+            return;
+        }
         if (!format.equals("GPX") && !format.equals("CSV")) {
             export(parent, app);
             return;
@@ -283,6 +287,48 @@ public final class FileImport {
             app.notify("Exported " + features.size() + " features to " + out);
         } catch (IOException e) {
             LOG.warn("could not export to {}", out, e);
+            JOptionPane.showMessageDialog(parent, "Could not write " + out + ": " + e.getMessage(), title,
+                JOptionPane.WARNING_MESSAGE);
+        }
+    }
+
+    // Saves one recorded track as an NMEA log.
+    private static void exportNmea(Component parent, AppContext app) {
+        String title = "NMEA Export";
+        List<sa.app.model.Tracks.Track> tracks = app.drawings.tracks.all().stream()
+            .filter(t -> !t.fixes().isEmpty()).toList();
+        if (tracks.isEmpty()) {
+            JOptionPane.showMessageDialog(parent, "There are no recorded tracks. Start one with Breadcrumbs on an"
+                + " item's menu or in Tracks.", title, JOptionPane.INFORMATION_MESSAGE);
+            return;
+        }
+        javax.swing.JComboBox<String> pick = new javax.swing.JComboBox<>(tracks.stream()
+            .map(t -> t.name() + " (" + t.fixes().size() + " points)").toArray(String[]::new));
+        if (JOptionPane.showConfirmDialog(parent, pick, "Track to Export", JOptionPane.OK_CANCEL_OPTION,
+            JOptionPane.PLAIN_MESSAGE) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        sa.app.model.Tracks.Track track = tracks.get(pick.getSelectedIndex());
+        JFileChooser fc = new JFileChooser();
+        fc.setDialogTitle(title);
+        fc.setFileFilter(new FileNameExtensionFilter("NMEA log (.nmea)", "nmea"));
+        fc.setSelectedFile(new File(track.name().replaceAll("[\\\\/:*?\"<>|]", "_") + ".nmea"));
+        if (fc.showSaveDialog(parent) != JFileChooser.APPROVE_OPTION) {
+            return;
+        }
+        Path out = fc.getSelectedFile().toPath();
+        if (!out.getFileName().toString().toLowerCase(Locale.ROOT).endsWith(".nmea")) {
+            out = out.resolveSibling(out.getFileName() + ".nmea");
+        }
+        if (Files.exists(out) && JOptionPane.showConfirmDialog(parent, out.getFileName() + " exists. Replace it?",
+            title, JOptionPane.OK_CANCEL_OPTION) != JOptionPane.OK_OPTION) {
+            return;
+        }
+        try {
+            Files.writeString(out, sa.core.gnss.NmeaLog.write(track.fixes().stream()
+                .map(f -> new sa.core.gnss.NmeaLog.Sample(f.time(), f.point())).toList()));
+            app.notify("Exported " + track.fixes().size() + " points to " + out);
+        } catch (IOException e) {
             JOptionPane.showMessageDialog(parent, "Could not write " + out + ": " + e.getMessage(), title,
                 JOptionPane.WARNING_MESSAGE);
         }
