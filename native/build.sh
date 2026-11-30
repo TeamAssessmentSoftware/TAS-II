@@ -36,7 +36,7 @@ if [ "$(uname -s)" = Darwin ]; then
     [ "$(uname -m)" = arm64 ] && arch="arm64"
     TRIPLET="$arch-osx-${OSX_MIN//./-}"
 fi
-PREFIX="$DEPS/cesium-native-${CESIUM_VERSION#v}$SUFFIX"
+PREFIX="$DEPS/cesium-native-${DEPS_ID#v}$SUFFIX"
 CNBUILD="$SRC/build$SUFFIX"
 
 if [ ! -f "$PREFIX/share/cesium-native/cmake/cesium-nativeConfig.cmake" ]; then
