@@ -21,7 +21,20 @@ public final class CotBuilders {
 
     /** Sender details for the beacon. */
     public record Identity(String uid, String callsign, String team, String role, String device, String os,
-                           String appName, String appVersion) {
+                           String appName, String appVersion, String type, String email, String urn) {
+
+        public static final String DEFAULT_TYPE = "a-f-G-U-C";
+
+        public Identity {
+            type = type == null || type.isBlank() ? DEFAULT_TYPE : type;
+            email = email == null ? "" : email.strip();
+            urn = urn == null ? "" : urn.strip();
+        }
+
+        public Identity(String uid, String callsign, String team, String role, String device, String os,
+                        String appName, String appVersion) {
+            this(uid, callsign, team, role, device, os, appName, appVersion, DEFAULT_TYPE, "", "");
+        }
     }
 
     /** Our position report, marked manual when set by hand. */
