@@ -3,11 +3,14 @@
 set -euo pipefail
 
 CESIUM_VERSION="v0.66.0"
+# The vcpkg ports snapshot used for Cesium Native's dependencies, newer than the one it ships with.
+VCPKG_COMMIT="93ad765c7b66ab9ce97469ec23a90b15c3a14ee5"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 # The portable build overrides this folder.
 BUILD="${SA_NATIVE_BUILD:-$HERE/build}"
 DEPS="${TAS2_DEPS:-$HOME/.cache/tas2-deps}"
-SRC="$DEPS/src/cesium-native-$CESIUM_VERSION"
+DEPS_ID="$CESIUM_VERSION-vcpkg-${VCPKG_COMMIT:0:10}"
+SRC="$DEPS/src/cesium-native-$DEPS_ID"
 JOBS="${JOBS:-$(nproc 2>/dev/null || sysctl -n hw.ncpu)}"
 
 # On macOS the shim and every dependency are built for the oldest macOS the app supports.
