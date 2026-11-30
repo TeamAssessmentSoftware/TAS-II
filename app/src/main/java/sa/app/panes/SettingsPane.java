@@ -57,10 +57,14 @@ public final class SettingsPane {
             new Page("Network Preferences", "Adjust network parameters", "lan", networkPreferences(app)),
             new Page("Tool Preferences", "Adjust preferences related to tools and plugins, including map service keys",
                 "build", toolPreferences(app)),
+            new Page("Control Preferences", "Adjust when stale markers are removed", "history",
+                controlPreferences(app)),
             new Page("File & Directory Preferences", "See and open the folders " + sa.app.Product.NAME + " keeps its"
                 + " data in", "folder", fileDirectoryPreferences()),
             new Page("Track Preferences", "Adjust how trails and tracks are recorded and displayed", "timeline",
                 trackPreferences(app)),
+            new Page("Device Track Preferences", "Adjust how this device's own track is recorded and drawn",
+                "route", deviceTrackPreferences(app)),
         };
         PaneKit.Stack list = new PaneKit.Stack();
         for (Page p : pages) {
@@ -284,10 +288,34 @@ public final class SettingsPane {
             s.set(Settings.BEARING_UNITS, sa.core.geo.Units.Bearing.values()[bearing.getSelectedIndex()].name());
             applyUnits(app);
         };
+        JComboBox<String> north = new JComboBox<>(new String[] {"True North", "Magnetic North", "Grid North"});
+        north.setSelectedIndex(sa.core.geo.Units.north().ordinal());
+        JComboBox<String> altitude = new JComboBox<>(new String[] {"Meters", "Feet"});
+        altitude.setSelectedIndex(sa.core.geo.Units.altitude().ordinal());
+        JComboBox<String> speed = new JComboBox<>(new String[] {"Kilometers per hour", "Miles per hour", "Knots",
+            "Meters per second"});
+        speed.setSelectedIndex(sa.core.geo.Units.speed().ordinal());
+        Runnable more = () -> {
+            s.set(Settings.NORTH_REFERENCE, sa.core.geo.Units.North.values()[north.getSelectedIndex()].name());
+            s.set(Settings.ALTITUDE_UNITS, sa.core.geo.Units.Altitude.values()[altitude.getSelectedIndex()].name());
+            s.set(Settings.SPEED_UNITS, sa.core.geo.Units.Speed.values()[speed.getSelectedIndex()].name());
+            applyUnits(app);
+        };
         range.addActionListener(e -> units.run());
         bearing.addActionListener(e -> units.run());
-        return form(new String[] {"Coordinate display", "Map detail", "", "Range units", "Bearing units", "", "", "",
-            "Popup seconds"}, format, detail, note, range, bearing, center, labels, popups, seconds);
+        for (JComboBox<String> c : java.util.List.of(north, altitude, speed)) {
+            c.addActionListener(e -> more.run());
+        }
+        JComponent unitForm = form(new String[] {"Coordinate display", "Bearing units", "North reference",
+            "Range units", "Altitude units", "Speed units", ""}, format, bearing, north, range, altitude, speed,
+            PaneKit.hint("Magnetic north uses the World Magnetic Model 2025 from NOAA."));
+        JComponent overlay = form(new String[] {"", "", "", "Popup seconds"}, center, labels, popups, seconds);
+        JComponent map = form(new String[] {"Map detail", ""}, detail, note);
+        PaneKit.Stack page = new PaneKit.Stack();
+        page.add(new PaneKit.Section("Unit Display Format", unitForm));
+        page.add(new PaneKit.Section("Overlay Preferences", overlay));
+        page.add(new PaneKit.Section("Map Preferences", map));
+        return page.scroller();
     }
 
     /** Applies the saved range and bearing units. */
@@ -302,6 +330,92 @@ public final class SettingsPane {
             b = sa.core.geo.Units.Bearing.DEGREES;
         }
         sa.core.geo.Units.set(r, b);
+        sa.core.geo.Units.set(pick(sa.core.geo.Units.North.class, app.settings.get(Settings.NORTH_REFERENCE, "")),
+            pick(sa.core.geo.Units.Altitude.class, app.settings.get(Settings.ALTITUDE_UNITS, "")),
+            pick(sa.core.geo.Units.Speed.class, app.settings.get(Settings.SPEED_UNITS, "")));
+        app.workspace.globes().forEach(java.awt.Component::repaint);
+    }
+
+    // Reads a saved choice, or null when it is missing or unknown.
+    private static <E extends Enum<E>> E pick(Class<E> type, String name) {
+        try {
+            return Enum.valueOf(type, name);
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    // Options for removing markers that have gone stale.
+    private static JComponent controlPreferences(AppContext app) {
+        Settings s = app.settings;
+        JCheckBox markers = new JCheckBox("Expire non-archived markers on stale-out", s.getBool(Settings.EXPIRE_STALE, true));
+        JCheckBox unknown = new JCheckBox("Expire unknown markers on stale-out", s.getBool(Settings.EXPIRE_UNKNOWN, true));
+        javax.swing.JSpinner minutes = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            (int) Math.min(10_080, Math.max(0, s.getLong(Settings.EXPIRE_MINUTES, 60))), 0, 10_080, 5));
+        Runnable apply = () -> {
+            s.set(Settings.EXPIRE_STALE, Boolean.toString(markers.isSelected()));
+            s.set(Settings.EXPIRE_UNKNOWN, Boolean.toString(unknown.isSelected()));
+            s.set(Settings.EXPIRE_MINUTES, minutes.getValue().toString());
+            applyControl(app);
+        };
+        markers.addActionListener(e -> apply.run());
+        unknown.addActionListener(e -> apply.run());
+        minutes.addChangeListener(e -> apply.run());
+        return form(new String[] {"", "", "Remove after stale (min)", ""}, markers, unknown, minutes,
+            PaneKit.hint("Markers received from others are removed once they have been stale this long. Archived"
+                + " markers stay."));
+    }
+
+    // Styling and recording of our own device track.
+    private static JComponent deviceTrackPreferences(AppContext app) {
+        Settings s = app.settings;
+        JCheckBox record = new JCheckBox("Record my device track", s.getBool(Settings.DEVICE_TRACK_RECORD, false));
+        JButton color = new JButton(" ");
+        color.setBackground(new java.awt.Color((int) s.getLong(Settings.DEVICE_TRACK_COLOR, 0xFF00E5FFL), true));
+        color.addActionListener(e -> {
+            java.awt.Color c = javax.swing.JColorChooser.showDialog(color, "Device Track Color", color.getBackground());
+            if (c != null) {
+                color.setBackground(c);
+                s.set(Settings.DEVICE_TRACK_COLOR, Long.toString(c.getRGB() & 0xFFFFFFFFL));
+                applyControl(app);
+            }
+        });
+        javax.swing.JSpinner width = new javax.swing.JSpinner(new javax.swing.SpinnerNumberModel(
+            parse(s.get(Settings.DEVICE_TRACK_WIDTH, "3"), 3), 1.0, 10.0, 0.5));
+        width.addChangeListener(e -> {
+            s.set(Settings.DEVICE_TRACK_WIDTH, width.getValue().toString());
+            applyControl(app);
+        });
+        record.addActionListener(e -> {
+            s.set(Settings.DEVICE_TRACK_RECORD, Boolean.toString(record.isSelected()));
+            applyControl(app);
+        });
+        return form(new String[] {"", "Track color", "Line width"}, record, color, width);
+    }
+
+    private static double parse(String text, double fallback) {
+        try {
+            double v = Double.parseDouble(text);
+            return Double.isFinite(v) ? Math.min(10, Math.max(1, v)) : fallback;
+        } catch (NumberFormatException e) {
+            return fallback;
+        }
+    }
+
+    /** Applies the saved stale-out and device track settings. */
+    public static void applyControl(AppContext app) {
+        Settings s = app.settings;
+        app.comms.setExpiry(s.getBool(Settings.EXPIRE_STALE, true), s.getBool(Settings.EXPIRE_UNKNOWN, true),
+            s.getLong(Settings.EXPIRE_MINUTES, 60));
+        sa.app.globe.GlobePane.deviceTrackColor = new java.awt.Color((int) s.getLong(Settings.DEVICE_TRACK_COLOR,
+            0xFF00E5FFL), true);
+        sa.app.globe.GlobePane.deviceTrackWidth = (float) parse(s.get(Settings.DEVICE_TRACK_WIDTH, "3"), 3);
+        boolean record = s.getBool(Settings.DEVICE_TRACK_RECORD, false);
+        if (record && !app.drawings.tracks.isRecording(app.self.uid())) {
+            app.drawings.tracks.start(app.self.uid(), app.self.callsign());
+        } else if (!record && app.drawings.tracks.isRecording(app.self.uid())) {
+            app.drawings.tracks.stop(app.self.uid());
+        }
         app.workspace.globes().forEach(java.awt.Component::repaint);
     }
 

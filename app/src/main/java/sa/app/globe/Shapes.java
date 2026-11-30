@@ -33,7 +33,7 @@ public final class Shapes {
     static String label(Drawings.Kind kind, List<GeoPoint> pts, String title) {
         if ((kind == Drawings.Kind.MEASURE || kind == Drawings.Kind.ARROW) && pts.size() >= 2) {
             Geodesy.Inverse r = Geodesy.inverse(pts.get(0), pts.get(pts.size() - 1));
-            return distance(r.distanceMeters()) + "  " + String.format(Locale.ROOT, "%.1f°T", r.initialBearing());
+            return distance(r.distanceMeters()) + "  " + sa.core.geo.Units.bearing(r.initialBearing(), pts.get(0), true);
         }
         if ((kind == Drawings.Kind.CIRCLE || kind == Drawings.Kind.RANGE_RING
             || kind == Drawings.Kind.BULLSEYE) && pts.size() >= 2) {

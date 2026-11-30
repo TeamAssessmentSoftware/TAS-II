@@ -113,8 +113,13 @@ public final class Units {
         if (latitude < -80) {
             return -longitude;
         }
-        double zone = Math.floor((longitude + 180) / 6);
-        double central = zone * 6 - 177;
+        double zone = Math.floor((longitude + 180) / 6) + 1;
+        if (latitude >= 56 && latitude < 64 && longitude >= 3 && longitude < 12) {
+            zone = 32;
+        } else if (latitude >= 72 && longitude >= 0 && longitude < 42) {
+            zone = longitude < 9 ? 31 : longitude < 21 ? 33 : longitude < 33 ? 35 : 37;
+        }
+        double central = zone * 6 - 183;
         double dl = Math.toRadians(((longitude - central) % 360 + 540) % 360 - 180);
         return Math.toDegrees(Math.atan(Math.tan(dl) * Math.sin(Math.toRadians(latitude))));
     }

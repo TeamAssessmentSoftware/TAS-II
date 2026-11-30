@@ -50,6 +50,18 @@ public final class Settings {
     public static final String TRACK_COLOR = "tracks.color";
     public static final String TRACK_WIDTH = "tracks.width";
     public static final String TRACK_STEP = "tracks.minStep";
+    public static final String SELF_TYPE = "self.type";
+    public static final String EMAIL = "self.email";
+    public static final String URN = "self.urn";
+    public static final String EXPIRE_STALE = "control.expireOnStale";
+    public static final String EXPIRE_UNKNOWN = "control.expireUnknown";
+    public static final String EXPIRE_MINUTES = "control.expireMinutes";
+    public static final String NORTH_REFERENCE = "ui.northReference";
+    public static final String ALTITUDE_UNITS = "ui.altitudeUnits";
+    public static final String SPEED_UNITS = "ui.speedUnits";
+    public static final String DEVICE_TRACK_RECORD = "deviceTrack.record";
+    public static final String DEVICE_TRACK_COLOR = "deviceTrack.color";
+    public static final String DEVICE_TRACK_WIDTH = "deviceTrack.width";
 
     private final Path file;
     private final Properties props = new Properties();

@@ -20,7 +20,7 @@ def main():
         proj = pyproj.Proj(proj="utm", zone=zone, south=lat < 0, ellps="WGS84")
         gamma = proj.get_factors(lon, lat).meridian_convergence
         rows.append({"lat": lat, "lon": lon, "convergence": gamma})
-    OUT.write_text(json.dumps(rows, indent=1) + "\n")
+    OUT.write_text(json.dumps({"points": rows}, indent=1) + "\n")
 
 
 if __name__ == "__main__":

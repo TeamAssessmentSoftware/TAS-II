@@ -84,10 +84,10 @@ public final class PropertiesPane {
                 r = row(grid, r, "MGRS", CoordFormat.MGRS.format(item.position()));
                 r = row(grid, r, "Lat/Lon", CoordFormat.DD.format(item.position()));
                 if (item.position().hasHeight()) {
-                    r = row(grid, r, "Height", String.format(Locale.ROOT, "%.0f ft HAE", item.position().heightHae() * 3.28084));
+                    r = row(grid, r, "Height", sa.core.geo.Units.height(item.position().heightHae()) + " HAE");
                 }
                 if (app.self.position() != null) {
-                    r = row(grid, r, "From you", ItemList.rangeBearing(Geodesy.inverse(app.self.position(), item.position())));
+                    r = row(grid, r, "From you", ItemList.rangeBearing(app.self.position(), item.position()));
                 }
                 r = row(grid, r, "Source", item.origin().name().toLowerCase(Locale.ROOT));
                 r = row(grid, r, "Updated", item.updated() == null ? "" : TIME.format(item.updated()));

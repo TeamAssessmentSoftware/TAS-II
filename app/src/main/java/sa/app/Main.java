@@ -61,6 +61,8 @@ public final class Main {
     private static void start(Settings settings, GlobeEngine engine, String failure, Map<String, String> args) {
         Self self = new Self(settings.get(Settings.UID, ""), settings.get(Settings.CALLSIGN, ""),
             settings.get(Settings.TEAM, "Cyan"), settings.get(Settings.ROLE, "Team Member"));
+        self.setProfile(settings.get(Settings.SELF_TYPE, ""), settings.get(Settings.EMAIL, ""),
+            settings.get(Settings.URN, ""));
         MapItemStore store = new MapItemStore();
         Comms comms = new Comms(self, store);
         sa.app.model.Drawings drawings = new sa.app.model.Drawings();

@@ -81,7 +81,7 @@ public final class ItemGraphics {
             List<GeoPoint> l = s.lines().get(0);
             arrowHead(g, cam, l.get(0), l.get(1), stroke);
             Geodesy.Inverse r = Geodesy.inverse(l.get(0), l.get(1));
-            String text = rangeBearing(r.distanceMeters(), r.initialBearing());
+            String text = rangeBearing(r.distanceMeters(), r.initialBearing(), l.get(0));
             Optional<Point2D.Double> a = cam.project(l.get(0));
             Optional<Point2D.Double> b = cam.project(l.get(1));
             if (a.isPresent() && b.isPresent()) {
@@ -378,7 +378,7 @@ public final class ItemGraphics {
         arrowHead(g, cam, from, to, orange);
         Geodesy.Inverse r = Geodesy.inverse(from, to);
         GeoPoint mid = Geodesy.direct(from, r.initialBearing(), r.distanceMeters() / 2);
-        String text = Shapes.distance(r.distanceMeters()) + "  " + String.format(Locale.ROOT, "%.0f°T", r.initialBearing());
+        String text = Shapes.distance(r.distanceMeters()) + "  " + sa.core.geo.Units.bearing(r.initialBearing(), from, false);
         cam.project(mid).ifPresent(p -> tagBox(g, text, p.x, p.y));
     }
 
@@ -467,9 +467,9 @@ public final class ItemGraphics {
         g.drawString(text, x, (int) baseline);
     }
 
-    /** Range and true bearing with one decimal, as written along lines. */
-    static String rangeBearing(double meters, double bearing) {
-        return sa.core.geo.Units.distance(meters) + "  " + sa.core.geo.Units.bearing(bearing, true);
+    /** Range and bearing from a start point with one decimal, as written along lines. */
+    static String rangeBearing(double meters, double bearing, GeoPoint from) {
+        return sa.core.geo.Units.distance(meters) + "  " + sa.core.geo.Units.bearing(bearing, from, true);
     }
 
     // Outlined text laid along a line between two screen points and kept upright.

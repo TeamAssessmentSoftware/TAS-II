@@ -173,7 +173,7 @@ final class RouteTools {
                 remaining.setText(" ");
                 return;
             }
-            range.setText(ItemList.rangeBearing(Geodesy.inverse(me, p.at())));
+            range.setText(ItemList.rangeBearing(me, p.at()));
             double rest = Geodesy.inverse(me, p.at()).distanceMeters();
             for (int i = next[0]; i < legs.size() - 1; i++) {
                 rest += Geodesy.inverse(legs.get(i).at(), legs.get(i + 1).at()).distanceMeters();

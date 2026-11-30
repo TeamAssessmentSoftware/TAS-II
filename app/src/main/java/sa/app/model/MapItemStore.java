@@ -152,14 +152,21 @@ public final class MapItemStore {
         return selected == null ? Optional.empty() : get(selected);
     }
 
-    /** Drops stale contacts and received markers. */
+    /** Drops stale contacts and received markers an hour after they go stale. */
     public void sweep(Instant now) {
+        sweep(now, true, true, java.time.Duration.ofHours(1));
+    }
+
+    /** Drops received items once they have been stale for the grace time, unknown ones and unarchived ones as chosen. */
+    public void sweep(Instant now, boolean expireMarkers, boolean expireUnknown, java.time.Duration grace) {
         List<String> drop = new ArrayList<>();
         for (MapItem i : items.values()) {
             boolean received = i.origin() == MapItem.Origin.MESH || i.origin() == MapItem.Origin.SERVER
                 || i.origin() == MapItem.Origin.PLUGIN;
             boolean archived = i.lastEvent() != null && i.lastEvent().detailChild("archive").isPresent();
-            if (received && !archived && i.stale() != null && now.isAfter(i.stale().plusSeconds(3600))) {
+            boolean unknown = i.cotType() != null && i.cotType().startsWith("a-u");
+            boolean expires = unknown ? expireUnknown : expireMarkers;
+            if (received && !archived && expires && i.stale() != null && now.isAfter(i.stale().plus(grace))) {
                 drop.add(i.uid());
             }
         }

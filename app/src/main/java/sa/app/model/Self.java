@@ -10,11 +10,21 @@ public final class Self {
 
     public enum Fix { NONE, MANUAL, GPS }
 
+    /** Marker types offered under Display Type, as name and CoT type. */
+    public static final List<java.util.Map.Entry<String, String>> DISPLAY_TYPES = List.of(
+        java.util.Map.entry("Ground", "a-f-G-U-C"), java.util.Map.entry("Infantry", "a-f-G-U-C-I"),
+        java.util.Map.entry("Armored", "a-f-G-U-C-A"), java.util.Map.entry("Ground Vehicle", "a-f-G-E-V"),
+        java.util.Map.entry("Air", "a-f-A"), java.util.Map.entry("Rotary Wing", "a-f-A-M-H"),
+        java.util.Map.entry("Sea Surface", "a-f-S"));
+
     private final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private volatile String uid;
     private volatile String callsign;
     private volatile String team;
     private volatile String role;
+    private volatile String type = sa.core.cot.CotBuilders.Identity.DEFAULT_TYPE;
+    private volatile String email = "";
+    private volatile String urn = "";
     private volatile GeoPoint manual;
     private volatile GnssFix gps;
     private volatile boolean stale;
@@ -87,6 +97,28 @@ public final class Self {
         this.callsign = callsign;
         this.team = team;
         this.role = role;
+        fire();
+    }
+
+    /** The CoT type our marker goes out as. */
+    public String type() {
+        return type;
+    }
+
+    public String email() {
+        return email;
+    }
+
+    /** The unit reference number, or empty. */
+    public String urn() {
+        return urn;
+    }
+
+    /** Sets the marker type, email and unit reference number sent with our position. */
+    public void setProfile(String type, String email, String urn) {
+        this.type = type == null || type.isBlank() ? sa.core.cot.CotBuilders.Identity.DEFAULT_TYPE : type;
+        this.email = email == null ? "" : email.strip();
+        this.urn = urn == null ? "" : urn.strip();
         fire();
     }
 

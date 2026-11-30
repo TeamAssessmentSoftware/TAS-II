@@ -33,6 +33,9 @@ public final class Comms implements AutoCloseable {
     private volatile GeoPoint lastSent;
     private volatile long lastSentAt;
     private volatile String lastWho = "";
+    private volatile boolean expireMarkers = true;
+    private volatile boolean expireUnknown = true;
+    private volatile long expireMinutes = 60;
 
     private final Self self;
     private final MapItemStore store;
@@ -65,8 +68,8 @@ public final class Comms implements AutoCloseable {
                 beacon();
             }
         }, 2, 1, TimeUnit.SECONDS);
-        timer.scheduleAtFixedRate(() -> SwingUtilities.invokeLater(() -> store.sweep(Instant.now())),
-            60, 60, TimeUnit.SECONDS);
+        timer.scheduleAtFixedRate(() -> SwingUtilities.invokeLater(() -> store.sweep(Instant.now(), expireMarkers,
+            expireUnknown, java.time.Duration.ofMinutes(expireMinutes))), 60, 60, TimeUnit.SECONDS);
         self.addListener(() -> {
             try {
                 timer.execute(() -> {
@@ -93,9 +96,20 @@ public final class Comms implements AutoCloseable {
         dynamic = onMove;
     }
 
+    /** Sets whether received markers and unknown markers are removed, and how many minutes after going stale. */
+    public void setExpiry(boolean markers, boolean unknown, long minutes) {
+        expireMarkers = markers;
+        expireUnknown = unknown;
+        expireMinutes = Math.max(0, minutes);
+    }
+
+    private String who() {
+        return String.join("|", self.callsign(), self.team(), self.role(), self.type(), self.email(), self.urn());
+    }
+
     private boolean reportDue() {
         GeoPoint p = self.position();
-        String who = self.callsign() + "|" + self.team() + "|" + self.role();
+        String who = who();
         if (p == null || self.fix() != Self.Fix.GPS || !who.equals(lastWho) || lastSent == null) {
             return true;
         }
@@ -218,7 +232,7 @@ public final class Comms implements AutoCloseable {
 
     public CotBuilders.Identity identity() {
         return new CotBuilders.Identity(self.uid(), self.callsign(), self.team(), self.role(), HOST,
-            System.getProperty("os.name"), Product.NAME, Product.VERSION);
+            System.getProperty("os.name"), Product.NAME, Product.VERSION, self.type(), self.email(), self.urn());
     }
 
     // Looked up once so a slow resolver cannot stall the beacon.
@@ -240,7 +254,7 @@ public final class Comms implements AutoCloseable {
             }
             lastSent = p;
             lastSentAt = System.currentTimeMillis();
-            lastWho = self.callsign() + "|" + self.team() + "|" + self.role();
+            lastWho = who();
             sa.core.gnss.GnssFix g = self.gps();
             publish(CotBuilders.selfSa(identity(), endpoint(), p.latitude(), p.longitude(), p.heightHae(),
                 self.fix() == Self.Fix.MANUAL, g == null ? Double.NaN : g.course(), g == null ? Double.NaN : g.speed(),

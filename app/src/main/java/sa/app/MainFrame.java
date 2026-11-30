@@ -120,6 +120,7 @@ public final class MainFrame extends JFrame {
         sa.app.panes.SettingsPane.applyReporting(app);
         sa.app.panes.SettingsPane.applyTracks(app);
         sa.app.panes.SettingsPane.applyUnits(app);
+        sa.app.panes.SettingsPane.applyControl(app);
         app.comms.addTrafficListener(status::blink);
         // Shows incoming emergencies as red notifications.
         app.comms.addAlertListener((uid, text) -> app.notify(text, uid, AppContext.NoteType.ERROR));

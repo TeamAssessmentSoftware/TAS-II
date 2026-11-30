@@ -533,9 +533,11 @@ public final class GlobePane extends JComponent {
             drawShape(g, cam, s.kind(), s.points(), s.color(), s.title(), false);
         }
         // Breadcrumb trails under the items.
-        g.setStroke(new BasicStroke(trackWidth, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(trackColor);
         for (sa.app.model.Tracks.Track t : drawings.tracks.all()) {
+            boolean mine = t.uid().equals(self.uid());
+            g.setStroke(new BasicStroke(mine ? deviceTrackWidth : trackWidth, BasicStroke.CAP_ROUND,
+                BasicStroke.JOIN_ROUND));
+            g.setColor(mine ? deviceTrackColor : trackColor);
             List<GeoPoint> line = new ArrayList<>(t.fixes().size());
             t.fixes().forEach(f -> line.add(f.point()));
             Path2D.Double path = line.size() < 2 ? null : ItemGraphics.project(cam, line);
@@ -927,9 +929,12 @@ public final class GlobePane extends JComponent {
             lines.add("Callsign: " + self.callsign());
             lines.add(format.format(me));
             GnssFix fix = self.gps();
-            lines.add(reading(fix == null ? Double.NaN : fix.altitudeMsl() * 3.28084) + " ft MSL      "
-                + reading(fix != null && fix.moving() ? fix.course() : Double.NaN) + " °T");
-            lines.add(reading(fix == null ? Double.NaN : fix.speed() * 3.6) + " kph        +/- "
+            boolean alt = fix != null && !Double.isNaN(fix.altitudeMsl());
+            boolean course = fix != null && fix.moving() && !Double.isNaN(fix.course());
+            boolean speed = fix != null && !Double.isNaN(fix.speed());
+            lines.add((alt ? sa.core.geo.Units.height(fix.altitudeMsl()) : "---") + " MSL      "
+                + (course ? sa.core.geo.Units.bearing(fix.course(), me, false) : "---"));
+            lines.add((speed ? sa.core.geo.Units.speed(fix.speed()) : "---") + "        +/- "
                 + reading(fix == null ? Double.NaN : fix.accuracy()) + "m");
             for (int i = 0; i < 4; i++) {
                 colors.add(p.cyan());
@@ -962,7 +967,7 @@ public final class GlobePane extends JComponent {
             return "N/A";
         }
         return switch (elevation.at(at, sa.app.maps.Elevation.zoomFor(eyeHeight))) {
-            case sa.app.maps.Elevation.Reading.Meters m -> String.format(Locale.ROOT, "%,.2f m msl", m.value());
+            case sa.app.maps.Elevation.Reading.Meters m -> sa.core.geo.Units.height(m.value()) + " msl";
             case sa.app.maps.Elevation.Reading.Loading l -> "...";
             case sa.app.maps.Elevation.Reading.Unavailable u -> "N/A";
         };
@@ -1114,6 +1119,10 @@ public final class GlobePane extends JComponent {
     public static volatile Color trackColor = new Color(0xFF, 0xD5, 0x4F);
     /** Width in pixels breadcrumb trails are drawn with. */
     public static volatile float trackWidth = 2.5f;
+    /** Color of our own device track. */
+    public static volatile Color deviceTrackColor = new Color(0x00, 0xE5, 0xFF);
+    /** Line width of our own device track. */
+    public static volatile float deviceTrackWidth = 3f;
 
     /** Sets whether radial menus recenter the globe on the clicked spot first. */
     public static void setCenterOnClick(boolean on) {

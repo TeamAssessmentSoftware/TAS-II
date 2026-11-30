@@ -66,4 +66,27 @@ class MapItemStoreTest {
             assertThat(store.undo("boat", T0)).isFalse();
         });
     }
+
+    @Test
+    void staleOutFollowsTheControlPreferences() throws Exception {
+        SwingUtilities.invokeAndWait(() -> {
+            Instant late = T0.plus(Duration.ofDays(1)).plus(Duration.ofMinutes(31));
+            MapItemStore store = new MapItemStore();
+            store.put(item(47.0, T0, MapItem.Origin.MESH));
+            store.sweep(late, false, true, Duration.ofMinutes(30));
+            assertThat(store.get("boat")).isPresent();
+            store.sweep(late, true, false, Duration.ofMinutes(60));
+            assertThat(store.get("boat")).isPresent();
+            store.sweep(late, true, false, Duration.ofMinutes(30));
+            assertThat(store.get("boat")).isEmpty();
+            CotEvent u = new CotEvent("thing", "a-u-G", "h-e", T0, T0, T0.plus(Duration.ofDays(1)), 47, -122,
+                CotEvent.UNKNOWN, CotEvent.UNKNOWN, CotEvent.UNKNOWN, new XmlElement("detail", Map.of(), List.of(), ""),
+                null, null, null);
+            store.put(MapItem.from(u, MapItem.Origin.MESH));
+            store.sweep(late, true, false, Duration.ofMinutes(30));
+            assertThat(store.get("thing")).isPresent();
+            store.sweep(late, false, true, Duration.ofMinutes(30));
+            assertThat(store.get("thing")).isEmpty();
+        });
+    }
 }

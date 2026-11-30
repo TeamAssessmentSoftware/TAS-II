@@ -100,7 +100,7 @@ final class ItemList extends JList<MapItem> {
             add(text, BorderLayout.CENTER);
             title.setText(v.title());
             String where = CoordFormat.MGRS.format(v.position());
-            String rb = app.self.position() == null ? "" : rangeBearing(Geodesy.inverse(app.self.position(), v.position()));
+            String rb = app.self.position() == null ? "" : rangeBearing(app.self.position(), v.position());
             detail.setText(where + (rb.isEmpty() ? "" : "   " + rb));
             setBackground(selected ? Theme.palette().line() : Theme.palette().background());
             title.setForeground(Theme.palette().text());
@@ -114,8 +114,10 @@ final class ItemList extends JList<MapItem> {
         return sa.core.geo.Units.distance(meters);
     }
 
-    static String rangeBearing(Geodesy.Inverse r) {
-        return sa.core.geo.Units.distance(r.distanceMeters()) + " " + sa.core.geo.Units.bearing(r.initialBearing(), false);
+    static String rangeBearing(sa.core.geo.GeoPoint from, sa.core.geo.GeoPoint to) {
+        Geodesy.Inverse r = Geodesy.inverse(from, to);
+        return sa.core.geo.Units.distance(r.distanceMeters()) + " "
+            + sa.core.geo.Units.bearing(r.initialBearing(), from, false);
     }
 
     private record FrameIcon(Affiliation a) implements Icon {

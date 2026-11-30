@@ -59,7 +59,7 @@ public final class BloodhoundPane {
                 : app.store.get(b.fromUid()).map(MapItem::title).orElse(b.fromUid());
             String toName = app.store.get(b.toUid()).map(MapItem::title).orElse(b.toUid());
             status.setText("From " + fromName + " to " + toName);
-            range.setText(a == null || z == null ? "Waiting for positions" : ItemList.rangeBearing(Geodesy.inverse(a, z)));
+            range.setText(a == null || z == null ? "Waiting for positions" : ItemList.rangeBearing(a, z));
         };
         fromSelf.addActionListener(e -> from.setEnabled(!fromSelf.isSelected()));
         from.setEnabled(false);

@@ -107,4 +107,18 @@ class CotCodecTest {
         assertThat(CotXml.plain(1.0E-7)).isEqualTo("0.0000001");
         assertThat(CotXml.plain(9_999_999)).isEqualTo("9999999.0");
     }
+
+    @Test
+    void beaconCarriesTypeEmailAndUnitReference() {
+        CotBuilders.Identity id = new CotBuilders.Identity("TAS2-me", "ME", "Cyan", "Team Member", "pc", "linux",
+            "TAS II", "0.1", "a-f-A", "me@example.org", "12345");
+        CotEvent e = CotBuilders.selfSa(id, 1, 2, 3, true, Instant.parse("2026-11-29T00:00:00Z"));
+        assertThat(e.type()).isEqualTo("a-f-A");
+        assertThat(e.detailChild("contact").orElseThrow().attr("emailAddress")).isEqualTo("me@example.org");
+        assertThat(e.detailChild("vmf").orElseThrow().attr("urn")).isEqualTo("12345");
+        CotEvent plain = CotXml.parse(CotXml.write(CotBuilders.selfSa(new CotBuilders.Identity("TAS2-me", "ME", "Cyan",
+            "Team Member", "pc", "linux", "TAS II", "0.1"), 1, 2, 3, true, Instant.parse("2026-11-29T00:00:00Z"))));
+        assertThat(plain.type()).isEqualTo("a-f-G-U-C");
+        assertThat(plain.detailChild("vmf")).isEmpty();
+    }
 }
