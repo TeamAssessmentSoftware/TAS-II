@@ -1,5 +1,39 @@
 # Changes
 
+## 0.1.2, 29 November 2026
+
+- Drawing works like TAKX: arrows, squares, rectangles, circles, ellipses and the R&B circle draw with a press and drag, new shapes are blue with a cyan fill and no label, and a new shape opens in Properties, where its name, line color, width and fill opacity can be changed.
+- Bullseye draws spokes every 30 degrees and a north arrow. Measure lines are red arrows with the range and bearing along the line.
+- Item menus depend on what was clicked, the globe centers on the clicked spot first (Radial Wheel Center on Click in Display Preferences), Editable shows a shape's handles, and overlapping items ask which one you meant.
+- View tab: Go to Area zooms to a box you drag, and Keep in View lists the items marked from their menus with a choice of workspace.
+- Point Dropper and Go to Location show the position they read under the field and keep OK off until the text is a position.
+- The application menu's Screen Shot has Entire Application, Globe and GeoTIFF. The GeoTIFF is north up in WGS 84 and opens in GIS tools.
+- TAK Server, Contacts and Properties start open on the right, and a new workspace starts on the whole Earth.
+- Notifications pane and a System Messages console.
+- Playback replays where points have been along a timeline, with play, pause, stop, speed and Go Live.
+- Tracks: Breadcrumbs in an item's menu records its trail; the Tracks pane lists trails with search, new track, stop, remove and clear. Trail color, width and spacing are in Track Preferences.
+- Elevation Tools: HeatMap colors the view by height, Viewshed shows what an observer can see within a radius, and Contours draws lines at an interval you set.
+- MultiSelector: Select draws a box at once, with Polygon and Lasso in its menu, and the pane sends, hides or deletes everything selected.
+- Bloodhound has its own pane with the item to track, navigate from self or from another item, and the live range and bearing.
+- Routes: edit a route's points and navigate along it checkpoint by checkpoint.
+- Devices shows the GPS receiver and its status. Files and Media keep files with the project, open them, drop them on the map and save them as data packages. Sensor Feeds keeps video stream addresses and opens them in the system player.
+- Data Packages makes packages from your items or a selection, imports them, and keeps a transfer log. Data Sync lists a TAK Server's feeds and creates, subscribes to and loads them.
+- 2525 pane: browse warfighting symbols, search, filter by dimension, set the affiliation, designation, higher formation and comments, and drop the point on the map. Point Dropper's search opens it.
+- Contacts: add and remove groups.
+- Create New asks for the project's title, ID, description and dates; Open shows the Project Explorer with a picture of each project's map; Save As asks for a name; Project Settings has Details, Map Objects and Notes tabs.
+- Package shows what it will pack and includes the project's files. Project Cleaner filters by age and removes a project's files with it. Clear Content sits behind two switches and can also empty the downloaded map caches.
+- Add Favorite asks for the name, place, elevation, heading, tilt and whether it belongs to you or the project; Manage Favorites edits them.
+- Server Passwords saves logins for map and Data Sync servers in the system keychain.
+- Connect to Imagery Server remembers servers and lists a WMS or WMTS server's layers.
+- KML/KMZ Import can add a file as an overlay or as your own map objects. Exports let you pick what to include and leave out points at 0,0. Load Imagery Files takes a folder. Image overlays can keep a copy of the picture with the project.
+- My Preferences: display type (how your marker shows to others), email and unit reference number, sent the way ATAK sends them, and Prepare to Clone, which gives a copied installation its own device ID.
+- Display Preferences: north reference (true, magnetic from the World Magnetic Model 2025, or grid), altitude units and speed units, used in readouts and on lines.
+- Network Preferences: this computer's addresses, extra CoT inputs (UDP, unicast or multicast) and outputs (UDP or TCP), and an option to also trust the system certificate authorities.
+- Tool Preferences: Bloodhound line color and the ranges where it turns yellow and red, loading a data package's items on import, Data Sync auto refresh, and the default 2525 affiliation.
+- Control Preferences remove stale markers after a time you set, and Device Track Preferences record and style your own track.
+- NMEA export saves a recorded track as an NMEA log.
+- Preferences: Location and Reporting Preferences (send my location, dynamic or constant, how often) under My Preferences, range units (metric, imperial or nautical) and bearing units (degrees or mils) used everywhere distances show, overlay and notification options, and the folders TAS II keeps its data in.
+
 ## 0.1.1, 29 November 2026
 
 - Packages for Windows (x64) and macOS 13.3 or later (Intel, and Apple silicon through Rosetta 2), installed by the one-line commands in the README.
