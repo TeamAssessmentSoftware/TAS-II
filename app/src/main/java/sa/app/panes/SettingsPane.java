@@ -105,22 +105,49 @@ public final class SettingsPane {
         team.setSelectedItem(s.get(Settings.TEAM, "Cyan"));
         JComboBox<String> role = new JComboBox<>(Self.ROLES.toArray(String[]::new));
         role.setSelectedItem(s.get(Settings.ROLE, "Team Member"));
+        JComboBox<String> type = new JComboBox<>(Self.DISPLAY_TYPES.stream().map(java.util.Map.Entry::getKey)
+            .toArray(String[]::new));
+        Self.DISPLAY_TYPES.stream().filter(t -> t.getValue().equals(app.self.type())).findFirst()
+            .ifPresent(t -> type.setSelectedItem(t.getKey()));
+        JTextField email = new JTextField(s.get(Settings.EMAIL, ""), 16);
+        JTextField urn = new JTextField(s.get(Settings.URN, ""), 16);
         JLabel saved = new JLabel(" ");
         JButton save = new JButton("Save");
         save.addActionListener(e -> {
             String cs = callsign.getText().trim();
+            String mail = email.getText().strip();
             if (cs.isEmpty()) {
                 saved.setText("A callsign is needed.");
                 return;
             }
+            if (!mail.isEmpty() && !mail.matches("[^@\\s\"<>]+@[^@\\s\"<>]+\\.[^@\\s\"<>]+")) {
+                saved.setText("That email address does not look right.");
+                return;
+            }
+            String cot = Self.DISPLAY_TYPES.get(type.getSelectedIndex()).getValue();
             s.set(Settings.CALLSIGN, cs);
             s.set(Settings.TEAM, (String) team.getSelectedItem());
             s.set(Settings.ROLE, (String) role.getSelectedItem());
+            s.set(Settings.SELF_TYPE, cot);
+            s.set(Settings.EMAIL, mail);
+            s.set(Settings.URN, urn.getText().strip());
+            app.self.setProfile(cot, mail, urn.getText());
             app.self.setIdentity(cs, (String) team.getSelectedItem(), (String) role.getSelectedItem());
             saved.setText("Saved.");
         });
-        JComponent identity = form(new String[] {"Callsign", "Team", "Role", ""}, callsign, team, role,
-            PaneKit.row(save, saved));
+        JButton clone = new JButton("Prepare to Clone");
+        clone.addActionListener(e -> {
+            if (javax.swing.JOptionPane.showConfirmDialog(clone, "<html>A new device ID is made the next time "
+                + sa.app.Product.NAME + " starts, so a copy of this installation does not share it.<br>Your"
+                + " callsign and other settings stay.</html>", "Prepare to Clone", javax.swing.JOptionPane.OK_CANCEL_OPTION)
+                == javax.swing.JOptionPane.OK_OPTION) {
+                s.set(Settings.UID, "");
+                saved.setText("A new device ID is made at the next start.");
+            }
+        });
+        JComponent identity = form(new String[] {"Callsign", "Team", "Role", "Display type", "Email",
+            "Unit reference number", "", ""}, callsign, team, role, type, email, urn, PaneKit.row(save, saved),
+            PaneKit.row(clone));
 
         JCheckBox report = new JCheckBox("Send my location", s.getBool(Settings.REPORT_ON, true));
         JComboBox<String> strategy = new JComboBox<>(new String[] {"Dynamic", "Constant"});
