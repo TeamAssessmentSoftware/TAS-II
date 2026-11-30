@@ -211,6 +211,18 @@ public final class MainFrame extends JFrame {
                 toggleFullscreen();
             }
         }, javax.swing.KeyStroke.getKeyStroke("ESCAPE"), javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        // Ctrl+E and Ctrl+M act on the focused panel, or on the workspace when no panel has the focus.
+        getRootPane().registerKeyboardAction(e -> {
+            if (!app.docks.toggleDetachedFor(getFocusOwner())) {
+                app.workspace.toggleDetachedActive();
+            }
+        }, sa.app.ui.dock.DockManager.DETACH_KEY, javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        getRootPane().registerKeyboardAction(e -> {
+            if (!app.docks.toggleEnlargedFor(getFocusOwner())) {
+                app.workspace.toggleEnlargedActive();
+            }
+        }, sa.app.ui.dock.DockManager.ENLARGE_KEY, javax.swing.JComponent.WHEN_IN_FOCUSED_WINDOW);
+        app.workspace.onEnlarge(app.docks::setCollapsed);
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(Theme.palette().chrome());
