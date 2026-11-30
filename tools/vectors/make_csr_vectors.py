@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Writes PKCS#10 certificate request test vectors made by the cryptography package, with the keys that signed them."""
+"""Writes PKCS#10 certificate request test vectors made by the cryptography package, with only their public parts."""
 import base64
 import json
 import pathlib
@@ -18,7 +18,7 @@ SUBJECTS = [
     [["CN", "alice"], ["O", "TAK"], ["OU", "TAK"]],
     [["CN", "bravo-2"], ["O", "Example Org"], ["OU", "Blue Team"], ["L", "Olympia"], ["ST", "WA"], ["C", "US"]],
     [["CN", "émile"], ["EMAILADDRESS", "e@example.com"], ["DC", "example"]],
-    [["CN", "x" * 200], ["OU", "long names use two length bytes"]],
+    [["CN", "x" * 64], ["O", "y" * 64], ["OU", "long names use two length bytes"]],
 ]
 SIZES = [2048, 2048, 3072, 2048, 2048]
 
@@ -29,10 +29,10 @@ for subject, bits in zip(SUBJECTS, SIZES):
     csr = x509.CertificateSigningRequestBuilder().subject_name(name).sign(key, hashes.SHA256())
     cases.append({
         "subject": subject,
-        "privateKey": base64.b64encode(key.private_bytes(serialization.Encoding.DER, serialization.PrivateFormat.PKCS8,
-                                                         serialization.NoEncryption())).decode(),
         "publicKey": base64.b64encode(key.public_key().public_bytes(serialization.Encoding.DER,
                                                                     serialization.PublicFormat.SubjectPublicKeyInfo)).decode(),
+        "info": base64.b64encode(csr.tbs_certrequest_bytes).decode(),
+        "signature": base64.b64encode(csr.signature).decode(),
         "csr": base64.b64encode(csr.public_bytes(serialization.Encoding.DER)).decode(),
     })
 

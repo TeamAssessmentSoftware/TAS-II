@@ -17,6 +17,7 @@ import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SpinnerNumberModel;
 import javax.swing.Timer;
+import javax.swing.UIManager;
 import sa.app.AppContext;
 import sa.app.Settings;
 import sa.app.ui.PaneKit;
@@ -69,6 +70,9 @@ public final class ConnectionsPane {
                     ? Theme.palette().ok() : Theme.palette().text());
                 JButton remove = PaneKit.command("Remove", "delete", () -> {
                     app.comms.removeServer(c.config().label());
+                    if (sa.app.comms.ServerEnrollment.isEnrolled(c.config())) {
+                        sa.app.comms.ServerEnrollment.forget(app.settings, c.config().label());
+                    }
                     save(app);
                 });
                 servers.add(PaneKit.row(state, remove));
@@ -89,7 +93,8 @@ public final class ConnectionsPane {
             TakServerConnection.Config k = c.config();
             sb.append(String.join("\t", k.label(), k.host(), Integer.toString(k.port()), Boolean.toString(k.tls()),
                 k.clientCert() == null ? "" : k.clientCert().toString(),
-                k.trustStore() == null ? "" : k.trustStore().toString(), Boolean.toString(k.checkName()))).append('\n');
+                k.trustStore() == null ? "" : k.trustStore().toString(), Boolean.toString(k.checkName()),
+                Boolean.toString(sa.app.comms.ServerEnrollment.isEnrolled(k)))).append('\n');
         }
         app.settings.set(Settings.SERVERS, sb.toString().strip());
     }
@@ -99,24 +104,32 @@ public final class ConnectionsPane {
         java.util.List<String[]> out = new java.util.ArrayList<>();
         for (String line : app.settings.get(Settings.SERVERS, "").split("\n")) {
             String[] f = line.split("\t", -1);
-            // Older entries have six fields and keep the name check on.
-            if ((f.length == 6 || f.length == 7) && !f[1].isBlank()) {
+            // Older entries have six or seven fields, without the name check or the enrolled flag.
+            if (f.length >= 6 && f.length <= 8 && !f[1].isBlank()) {
                 out.add(f);
             }
         }
         return out;
     }
 
-    /** Reconnects saved plain TCP servers and fills in the form for TLS ones. */
+    /** Reconnects saved plain TCP and enrolled servers, and fills in the form for other TLS ones. */
     public static void restore(AppContext app) {
         for (String[] f : saved(app)) {
-            if (!Boolean.parseBoolean(f[3])) {
-                try {
+            try {
+                if (!Boolean.parseBoolean(f[3])) {
                     app.comms.addServer(new TakServerConnection.Config(f[0], f[1], Integer.parseInt(f[2]), false,
                         null, null, null, null));
-                } catch (IllegalArgumentException e) {
-                    // Skip a broken entry.
+                } else if (f.length == 8 && Boolean.parseBoolean(f[7])) {
+                    TakServerConnection.Config c = sa.app.comms.ServerEnrollment.saved(app.settings, f[0], f[1],
+                        Integer.parseInt(f[2]), Boolean.parseBoolean(f[6]));
+                    if (c != null) {
+                        app.comms.addServer(c);
+                    } else {
+                        app.notify(f[0] + ": its enrolled certificate is gone; enroll again from TAK Server");
+                    }
                 }
+            } catch (IllegalArgumentException e) {
+                // Skip a broken entry.
             }
         }
     }
@@ -138,60 +151,231 @@ public final class ConnectionsPane {
         JSpinner port = new JSpinner(new SpinnerNumberModel(8089, 1, 65535, 1));
         port.setEditor(new JSpinner.NumberEditor(port, "#"));
         JCheckBox tls = new JCheckBox("TLS", true);
+        JCheckBox useAuth = new JCheckBox("Use Authentication");
+        JTextField user = new JTextField(14);
+        JPasswordField password = new JPasswordField(14);
+        JCheckBox enroll = new JCheckBox("Enroll for Client Certificates");
+        enroll.setToolTipText("Sign in with the user name and password to have the server issue this computer a "
+            + "client certificate, as ATAK and TAKX do");
+        JSpinner enrollPort = new JSpinner(new SpinnerNumberModel(8446, 1, 65535, 1));
+        enrollPort.setEditor(new JSpinner.NumberEditor(enrollPort, "#"));
         JTextField cert = new JTextField(14);
         JPasswordField certPass = new JPasswordField(14);
         JTextField trust = new JTextField(14);
         JPasswordField trustPass = new JPasswordField(14);
         JCheckBox checkName = new JCheckBox("Check the certificate's name", true);
         checkName.setToolTipText("Turn off only for a server you reach by an address its certificate does not name. "
-            + "It needs the server's own trust store; without one the name is always checked.");
-        tls.addActionListener(e -> port.setValue(tls.isSelected() ? 8089 : 8087));
-        // Prefill the form with a saved TLS server.
+            + "It needs the server's own trust store or a confirmed fingerprint; without one the name is always checked.");
+        JButton certBrowse = browse(cert);
+        Runnable states = () -> {
+            boolean secure = tls.isSelected();
+            useAuth.setEnabled(secure);
+            boolean auth = secure && useAuth.isSelected();
+            user.setEnabled(auth);
+            password.setEnabled(auth);
+            enroll.setEnabled(auth);
+            boolean enrolling = auth && enroll.isSelected();
+            enrollPort.setEnabled(enrolling);
+            cert.setEnabled(secure && !enrolling);
+            certPass.setEnabled(secure && !enrolling);
+            certBrowse.setEnabled(secure && !enrolling);
+            trust.setEnabled(secure);
+            trustPass.setEnabled(secure);
+            checkName.setEnabled(secure);
+        };
+        tls.addActionListener(e -> {
+            port.setValue(tls.isSelected() ? 8089 : 8087);
+            states.run();
+        });
+        useAuth.addActionListener(e -> states.run());
+        enroll.addActionListener(e -> states.run());
+        // Prefill the form with a saved TLS server that is not connected.
         saved(app).stream().filter(s -> Boolean.parseBoolean(s[3])
                 && !app.comms.servers().containsKey(s[0])).findFirst().ifPresent(s -> {
             name.setText(s[0]);
             host.setText(s[1]);
             port.setValue(Integer.parseInt(s[2]));
-            cert.setText(s[4]);
-            trust.setText(s[5]);
+            boolean enrolled = s.length == 8 && Boolean.parseBoolean(s[7]);
+            useAuth.setSelected(enrolled);
+            enroll.setSelected(enrolled);
+            cert.setText(enrolled ? "" : s[4]);
+            trust.setText(enrolled ? "" : s[5]);
             checkName.setSelected(s.length < 7 || Boolean.parseBoolean(s[6]));
         });
+        states.run();
         int r = 0;
         r = row(f, r, "Name", name);
         r = row(f, r, "Address", host);
         r = row(f, r, "Port", PaneKit.row(port, tls));
-        r = row(f, r, "Client certificate", PaneKit.row(cert, browse(cert)));
+        r = row(f, r, "", useAuth);
+        r = row(f, r, "User name", user);
+        r = row(f, r, "Password", password);
+        r = row(f, r, "", enroll);
+        r = row(f, r, "Enrollment port", enrollPort);
+        r = row(f, r, "Client certificate", PaneKit.row(cert, certBrowse));
         r = row(f, r, "Its password", certPass);
         r = row(f, r, "Trust store", PaneKit.row(trust, browse(trust)));
         r = row(f, r, "Its password", trustPass);
         r = row(f, r, "", checkName);
-        JLabel error = new JLabel(" ");
+        // A wrapping status line, so a long message never squeezes the form's fields.
+        javax.swing.JTextArea error = new javax.swing.JTextArea(" ", 1, 24);
+        error.setEditable(false);
+        error.setFocusable(false);
+        error.setLineWrap(true);
+        error.setWrapStyleWord(true);
+        error.setOpaque(false);
+        error.setBorder(null);
+        error.setFont(UIManager.getFont("Label.font"));
         error.setForeground(Theme.palette().alert());
-        JButton connect = PaneKit.command("Connect", "lan", () -> {
+        JButton[] connect = new JButton[1];
+        connect[0] = PaneKit.command("Connect", "lan", () -> {
+            TakServerConnection.Config typed;
             try {
-                TakServerConnection.Config cfg = new TakServerConnection.Config(name.getText().trim(),
+                typed = new TakServerConnection.Config(name.getText().trim(),
                     host.getText().trim().toLowerCase(Locale.ROOT), (Integer) port.getValue(), tls.isSelected(),
                     path(cert), certPass.getPassword(), path(trust), trustPass.getPassword(), checkName.isSelected());
-                app.comms.addServer(cfg);
-                save(app);
-                error.setText(" ");
             } catch (IllegalArgumentException ex) {
                 error.setText(ex.getMessage());
+                return;
             }
+            if (!(tls.isSelected() && useAuth.isSelected() && enroll.isSelected())) {
+                app.comms.addServer(typed);
+                save(app);
+                error.setText(" ");
+                return;
+            }
+            if (user.getText().isBlank() || password.getPassword().length == 0) {
+                error.setText("Enter the user name and password the server gave you");
+                return;
+            }
+            sa.app.comms.ServerEnrollment.Request request = new sa.app.comms.ServerEnrollment.Request(typed.label(),
+                typed.host(), typed.port(), (Integer) enrollPort.getValue(), user.getText().trim(),
+                password.getPassword(), typed.trustStore(), typed.trustStorePassword(), null, typed.checkName());
+            connect[0].setEnabled(false);
+            error.setForeground(Theme.palette().text());
+            error.setText("Enrolling with " + typed.host() + "...");
+            enrollInBackground(app, request, connect[0], error, password);
         });
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = r++;
         c.gridx = 1;
         c.anchor = GridBagConstraints.WEST;
-        f.add(connect, c);
+        f.add(connect[0], c);
         c.gridy = r;
+        c.gridx = 0;
+        c.gridwidth = 2;
+        c.fill = GridBagConstraints.HORIZONTAL;
         f.add(error, c);
         JPanel wrap = new JPanel(new BorderLayout());
         wrap.setOpaque(false);
         wrap.add(f, BorderLayout.NORTH);
-        wrap.add(PaneKit.hint("Certificates are PKCS#12 (.p12), as TAK Server and its data packages issue them."),
-            BorderLayout.SOUTH);
+        wrap.add(PaneKit.hint("Certificates are PKCS#12 (.p12), as TAK Server and its data packages issue them. "
+            + "With enrollment, the server issues the certificate and TAS II keeps it, with its password in the "
+            + "system keychain."), BorderLayout.SOUTH);
         return wrap;
+    }
+
+    // Enrolls off the event thread, asks before trusting an unknown enrollment certificate, then connects.
+    private static void enrollInBackground(AppContext app, sa.app.comms.ServerEnrollment.Request request,
+                                           JButton connect, javax.swing.JTextArea status, JPasswordField password) {
+        Thread t = new Thread(() -> {
+            sa.app.comms.ServerEnrollment.Request next = request;
+            while (true) {
+                try {
+                    TakServerConnection.Config cfg = sa.app.comms.ServerEnrollment.enroll(app.settings, app.self.uid(),
+                        next);
+                    javax.swing.SwingUtilities.invokeLater(() -> {
+                        app.comms.addServer(cfg);
+                        save(app);
+                        password.setText("");
+                        status.setText("Enrolled; connecting with the new certificate");
+                        connect.setEnabled(true);
+                    });
+                    return;
+                } catch (sa.net.CertEnrollment.UntrustedServer u) {
+                    String pin = askToTrust(next.host(), next.enrollPort(), u);
+                    if (pin == null) {
+                        finish(status, connect, "Enrollment canceled; the server's certificate was not trusted");
+                        return;
+                    }
+                    next = new sa.app.comms.ServerEnrollment.Request(next.label(), next.host(), next.streamPort(),
+                        next.enrollPort(), next.user(), next.password(), next.trustStore(), next.trustStorePassword(),
+                        pin, next.checkName());
+                } catch (java.io.IOException | java.security.GeneralSecurityException | RuntimeException e) {
+                    org.slf4j.LoggerFactory.getLogger(ConnectionsPane.class).warn("enrollment with {} failed",
+                        next.host(), e);
+                    finish(status, connect, "Could not enroll: " + message(e));
+                    return;
+                }
+            }
+        }, "sa-enroll");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    // Shows the enrollment certificate's fingerprint and returns it when the user trusts it, or null.
+    private static String askToTrust(String host, int port, sa.net.CertEnrollment.UntrustedServer u) {
+        String[] answer = new String[1];
+        try {
+            javax.swing.SwingUtilities.invokeAndWait(() -> {
+                java.security.cert.X509Certificate c = u.certificate();
+                JPanel body = PaneKit.column();
+                // Plain text areas, since the address and the certificate names must never render as HTML.
+                javax.swing.JTextArea text = new javax.swing.JTextArea("The certificate on " + host + ":" + port
+                    + " is not signed by an authority this computer trusts. Compare its fingerprint with the one your "
+                    + "server administrator gives you, and only continue if they match.\n\nIssued to: "
+                    + c.getSubjectX500Principal().getName() + "\nIssued by: " + c.getIssuerX500Principal().getName(),
+                    6, 48);
+                text.setEditable(false);
+                text.setLineWrap(true);
+                text.setWrapStyleWord(true);
+                text.setOpaque(false);
+                text.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+                body.add(text);
+                // The fingerprint gets the full width in a fixed-width font, so it is easy to read and copy.
+                JLabel fpHeading = new JLabel("SHA-256 fingerprint");
+                fpHeading.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+                body.add(fpHeading);
+                javax.swing.JTextArea fp = new javax.swing.JTextArea(u.fingerprint().replaceAll("(([0-9A-F]{2}:){16})", "$1\n"), 2, 48);
+                fp.setEditable(false);
+                fp.setFont(new java.awt.Font(java.awt.Font.MONOSPACED, java.awt.Font.PLAIN, fp.getFont().getSize()));
+                fp.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+                body.add(fp);
+                int choice = javax.swing.JOptionPane.showOptionDialog(null, body, "Untrusted Server Certificate",
+                    javax.swing.JOptionPane.OK_CANCEL_OPTION, javax.swing.JOptionPane.WARNING_MESSAGE, null,
+                    new Object[] {"Trust and Enroll", "Cancel"}, "Cancel");
+                answer[0] = choice == 0 ? u.fingerprint() : null;
+            });
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return null;
+        } catch (java.lang.reflect.InvocationTargetException e) {
+            return null;
+        }
+        return answer[0];
+    }
+
+    private static void finish(javax.swing.JTextArea status, JButton connect, String text) {
+        javax.swing.SwingUtilities.invokeLater(() -> {
+            status.setForeground(Theme.palette().alert());
+            status.setText(text);
+            connect.setEnabled(true);
+        });
+    }
+
+    private static String message(Exception e) {
+        String m = e.getMessage();
+        if (e instanceof java.net.ConnectException || e instanceof java.net.SocketTimeoutException) {
+            return "the enrollment port did not answer";
+        }
+        if (e instanceof java.net.UnknownHostException) {
+            return "no such address";
+        }
+        if (e instanceof javax.net.ssl.SSLHandshakeException && m != null && (m.contains("No subject alternative")
+            || m.contains("No name matching"))) {
+            return "the server's certificate does not name this address; connect by the name on its certificate";
+        }
+        return m == null ? e.getClass().getSimpleName() : m;
     }
 
     private static Path path(JTextField f) {

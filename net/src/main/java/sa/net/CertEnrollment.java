@@ -112,10 +112,13 @@ public final class CertEnrollment {
         String config = request(login, trust, "GET", "/Marti/api/tls/config", null);
         List<CertRequest.NamePart> subject = new ArrayList<>();
         subject.add(new CertRequest.NamePart("CN", login.user()));
+        // TAK Server wants exactly its name entries after the CN, so an entry we cannot write is an error.
         for (CertRequest.NamePart p : nameEntries(config)) {
-            if (CertRequest.knows(p.name()) && !p.name().equalsIgnoreCase("CN")) {
-                subject.add(p);
+            if (!CertRequest.knows(p.name())) {
+                throw new GeneralSecurityException("the server asks for a certificate name part TAS II cannot write: "
+                    + p.name());
             }
+            subject.add(p);
         }
         KeyPairGenerator g = KeyPairGenerator.getInstance("RSA");
         g.initialize(2048);
@@ -184,8 +187,8 @@ public final class CertEnrollment {
             raw.setSoTimeout(TIMEOUT_MS);
             try (SSLSocket s = (SSLSocket) ssl.getSocketFactory().createSocket(raw, login.host(), login.port(), true)) {
                 SSLParameters params = s.getSSLParameters();
-                // A pinned certificate or the user's own trust store may skip the name check, the system CAs never.
-                if (trust.checkName() || (trust.trustStore() == null && trust.pinnedSha256() == null)) {
+                // A confirmed fingerprint already names the exact certificate, so only the CAs need the name check.
+                if (trust.pinnedSha256() == null && (trust.checkName() || trust.trustStore() == null)) {
                     params.setEndpointIdentificationAlgorithm("HTTPS");
                 }
                 s.setSSLParameters(params);
@@ -262,6 +265,8 @@ public final class CertEnrollment {
             case 401 -> new Refused(code, "the server refused the user name or password");
             case 403 -> new Refused(code, "the server does not let " + login.user() + " enroll for a certificate");
             case 404 -> new Refused(code, "the server does not offer certificate enrollment on port " + login.port());
+            case 400, 500 -> new Refused(code, "the server would not sign the request; check the user name, and that "
+                + "certificate enrollment is set up on the server");
             default -> new Refused(code, "the server answered " + code + (parts.length > 2 ? " " + parts[2] : ""));
         };
     }
@@ -360,9 +365,14 @@ public final class CertEnrollment {
                 if (chain == null || chain.length == 0) {
                     throw new CertificateException("the server sent no certificate");
                 }
-                if (pin != null && pin.equals(normal(sha256(chain[0])))) {
-                    chain[0].checkValidity();
-                    return;
+                // With a pin, only that exact certificate is accepted, never another one a CA signed.
+                if (pin != null) {
+                    if (pin.equals(normal(sha256(chain[0])))) {
+                        chain[0].checkValidity();
+                        return;
+                    }
+                    seen.set(chain[0]);
+                    throw new CertificateException("the server's certificate is not the one confirmed earlier");
                 }
                 try {
                     checked.checkServerTrusted(chain, auth);

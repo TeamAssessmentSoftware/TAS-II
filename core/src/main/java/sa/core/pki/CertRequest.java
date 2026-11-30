@@ -18,6 +18,10 @@ public final class CertRequest {
     public record NamePart(String name, String value) {
     }
 
+    private static final int UTF8 = 0x0c;
+    private static final int PRINTABLE = 0x13;
+    private static final int IA5 = 0x16;
+
     // Subject name attributes by their short names, with the string type each is written as.
     private static final Map<String, Attr> ATTRS = Map.of(
         "CN", new Attr(new int[] {2, 5, 4, 3}, UTF8),
@@ -30,9 +34,6 @@ public final class CertRequest {
         "E", new Attr(new int[] {1, 2, 840, 113549, 1, 9, 1}, IA5),
         "DC", new Attr(new int[] {0, 9, 2342, 19200300, 100, 1, 25}, IA5));
 
-    private static final int UTF8 = 0x0c;
-    private static final int PRINTABLE = 0x13;
-    private static final int IA5 = 0x16;
     private static final int[] SHA256_WITH_RSA = {1, 2, 840, 113549, 1, 1, 11};
 
     private record Attr(int[] oid, int stringTag) {
@@ -51,11 +52,20 @@ public final class CertRequest {
         if (!(keys.getPublic() instanceof RSAPublicKey)) {
             throw new GeneralSecurityException("only RSA keys are supported");
         }
-        byte[] info = seq(cat(integer(0), name(subject), keys.getPublic().getEncoded(), tlv(0xa0, new byte[0])));
+        byte[] info = info(subject, keys.getPublic().getEncoded());
         Signature sig = Signature.getInstance("SHA256withRSA");
         sig.initSign(keys.getPrivate());
         sig.update(info);
-        byte[] signature = sig.sign();
+        return wrap(info, sig.sign());
+    }
+
+    // The signed part of the request, for a subject and a public key in its X.509 encoding.
+    static byte[] info(List<NamePart> subject, byte[] publicKey) throws GeneralSecurityException {
+        return seq(cat(integer(0), name(subject), publicKey, tlv(0xa0, new byte[0])));
+    }
+
+    // Puts the signed part and its SHA-256 with RSA signature together into the request.
+    static byte[] wrap(byte[] info, byte[] signature) {
         byte[] algorithm = seq(cat(oid(SHA256_WITH_RSA), new byte[] {0x05, 0x00}));
         byte[] bits = new byte[signature.length + 1];
         System.arraycopy(signature, 0, bits, 1, signature.length);
@@ -92,7 +102,7 @@ public final class CertRequest {
         out.write(arcs[0] * 40 + arcs[1]);
         for (int i = 2; i < arcs.length; i++) {
             long v = arcs[i] & 0xffffffffL;
-            int shift = 63 - Long.numberOfLeadingZeros(Math.max(v, 1)) ;
+            int shift = 63 - Long.numberOfLeadingZeros(Math.max(v, 1));
             for (int s = shift - shift % 7; s > 0; s -= 7) {
                 out.write((int) ((v >>> s) & 0x7f) | 0x80);
             }
