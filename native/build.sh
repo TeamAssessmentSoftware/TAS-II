@@ -49,7 +49,8 @@ if [ ! -f "$PREFIX/share/cesium-native/cmake/cesium-nativeConfig.cmake" ]; then
         grep -q "COMMIT $VCPKG_COMMIT" "$SRC/CMakeLists.txt" || { echo "could not set the vcpkg commit" >&2; exit 1; }
     fi
     # Asks for the TurboJPEG library, which newer libjpeg-turbo ports only build as a feature.
-    sed -i -E 's/PACKAGES_PRIVATE libjpeg-turbo\)/PACKAGES_PRIVATE "libjpeg-turbo[turbojpeg]")/' "$SRC/CMakeLists.txt"
+    sed -i.bak 's/PACKAGES_PRIVATE libjpeg-turbo)/PACKAGES_PRIVATE "libjpeg-turbo[turbojpeg]")/' "$SRC/CMakeLists.txt"
+    rm -f "$SRC/CMakeLists.txt.bak"
     grep -q 'libjpeg-turbo\[turbojpeg\]' "$SRC/CMakeLists.txt" || { echo "could not request turbojpeg" >&2; exit 1; }
     cmake -S "$SRC" -B "$CNBUILD" -G Ninja -DCMAKE_BUILD_TYPE=Release \
         -DCESIUM_TESTS_ENABLED=OFF -DCESIUM_ENABLE_CLANG_TIDY=OFF \
