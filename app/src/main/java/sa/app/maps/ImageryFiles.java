@@ -638,6 +638,11 @@ public final class ImageryFiles {
             }
         }
 
+        // A table name from the file written as an SQL identifier, with any double quotes in it doubled.
+        private static String quoted(String name) {
+            return "\"" + name.replace("\"", "\"\"") + "\"";
+        }
+
         private static double[] extent(Statement s, String sql, boolean mercator) throws SQLException {
             try (ResultSet r = s.executeQuery(sql)) {
                 if (!r.next()) {
