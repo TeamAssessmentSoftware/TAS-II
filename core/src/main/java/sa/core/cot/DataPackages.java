@@ -21,6 +21,7 @@ public final class DataPackages {
     public static final String MANIFEST = "MANIFEST/manifest.xml";
     private static final Pattern ZIP_ENTRY = Pattern.compile("zipEntry=\"([^\"]+)\"");
     private static final int MAX_ENTRY = 16 * 1024 * 1024;
+    private static final long MAX_TOTAL = 128L * 1024 * 1024;
 
     private DataPackages() {
     }
@@ -35,7 +36,7 @@ public final class DataPackages {
                              List<java.nio.file.Path> attachments) throws IOException {
         Map<String, CotEvent> entries = new LinkedHashMap<>();
         for (CotEvent e : events) {
-            String safe = e.uid().replaceAll("[\\\\/:*?\"<>|]", "_");
+            String safe = entryName(e.uid());
             entries.put(safe + "/" + safe + ".cot", e);
         }
         StringBuilder m = new StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
@@ -48,7 +49,7 @@ public final class DataPackages {
             .append("      <Parameter name=\"isCoT\" value=\"true\"/>\n    </Content>\n"));
         Map<String, java.nio.file.Path> fileEntries = new LinkedHashMap<>();
         for (java.nio.file.Path f : attachments) {
-            String safe = f.getFileName().toString().replaceAll("[\\\\/:*?\"<>|]", "_");
+            String safe = entryName(f.getFileName().toString());
             String entry = "files/" + safe;
             for (int i = 2; fileEntries.containsKey(entry); i++) {
                 entry = "files/" + i + "_" + safe;
@@ -78,10 +79,17 @@ public final class DataPackages {
     /** Reads the CoT events a package's manifest lists, skipping entries that do not parse. */
     public static List<CotEvent> read(InputStream in) throws IOException {
         Map<String, byte[]> files = new LinkedHashMap<>();
+        long total = 0;
         try (ZipInputStream zip = new ZipInputStream(in, StandardCharsets.UTF_8)) {
             for (ZipEntry e = zip.getNextEntry(); e != null; e = zip.getNextEntry()) {
-                if (!e.isDirectory()) {
-                    files.put(e.getName(), limited(zip));
+                // Attachments are left in the zip, since only the manifest and CoT files are read here.
+                if (!e.isDirectory() && (e.getName().equals(MANIFEST) || e.getName().endsWith(".cot"))) {
+                    byte[] data = limited(zip);
+                    total += data.length;
+                    if (total > MAX_TOTAL) {
+                        throw new IOException("the package's CoT files add up to more than " + MAX_TOTAL + " bytes");
+                    }
+                    files.put(e.getName(), data);
                 }
             }
         }
@@ -107,6 +115,12 @@ public final class DataPackages {
             }
         }
         return out;
+    }
+
+    // A zip entry name from a UID or file name, with path separators, reserved characters and parent steps replaced.
+    static String entryName(String name) {
+        String safe = name.replaceAll("[\\\\/:*?\"<>|]", "_").replace("..", "__");
+        return safe.isBlank() ? "_" : safe;
     }
 
     private static byte[] limited(InputStream in) throws IOException {
