@@ -1,8 +1,11 @@
 package sa.app.ui.dock;
 
+import java.awt.AWTEvent;
 import java.awt.BorderLayout;
 import java.awt.CardLayout;
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Cursor;
 import java.awt.Dimension;
 import java.awt.FlowLayout;
@@ -10,10 +13,19 @@ import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics;
 import java.awt.Graphics2D;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.RenderingHints;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.event.ComponentAdapter;
+import java.awt.event.ComponentEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.awt.event.WindowAdapter;
+import java.awt.event.WindowEvent;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -26,14 +38,26 @@ import javax.swing.Box;
 import javax.swing.BoxLayout;
 import javax.swing.Icon;
 import javax.swing.JComponent;
+import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JLayeredPane;
 import javax.swing.JPanel;
+import javax.swing.JPopupMenu;
+import javax.swing.JRootPane;
+import javax.swing.KeyStroke;
+import javax.swing.SwingUtilities;
+import javax.swing.WindowConstants;
 import sa.app.ui.Icons;
 import sa.app.ui.Palette;
 import sa.app.ui.Theme;
 
-/** Left, right and bottom docks with tabs and edge flaps. */
+/** Left, right and bottom docks with tabs, edge flaps, flyouts and panels in their own windows. */
 public final class DockManager {
+
+    /** Shortcut that moves a panel into its own window and back. */
+    public static final KeyStroke DETACH_KEY = KeyStroke.getKeyStroke("ctrl E");
+    /** Shortcut that makes a panel as big as possible and back. */
+    public static final KeyStroke ENLARGE_KEY = KeyStroke.getKeyStroke("ctrl M");
 
     // Edge flap sizes in pixels: strip thickness, icon size, padding and the gap between flaps.
     private static final int FLAP_THICK = 28;
@@ -43,8 +67,13 @@ public final class DockManager {
 
     private final Map<String, Pane> panes = new LinkedHashMap<>();
     private final Map<String, JComponent> built = new HashMap<>();
-    private final Map<Pane.Side, SideDock> sides = new HashMap<>();
+    private final Map<Pane.Side, SideDock> sides = new EnumMap<>(Pane.Side.class);
     private final List<BiConsumer<String, Boolean>> listeners = new ArrayList<>();
+    private final Map<String, JDialog> floating = new HashMap<>();
+    private final Map<String, Rectangle> floatBounds = new HashMap<>();
+    private final Map<Pane.Side, List<String>> collapsed = new EnumMap<>(Pane.Side.class);
+    private SideDock enlarged;
+    private boolean autoHide;
 
     public DockManager() {
         for (Pane.Side s : Pane.Side.values()) {
@@ -74,7 +103,24 @@ public final class DockManager {
 
     public boolean isOpen(String id) {
         Pane p = panes.get(id);
-        return p != null && sides.get(p.side()).open.contains(id);
+        return p != null && (floating.containsKey(id) || sides.get(p.side()).open.contains(id));
+    }
+
+    /** Whether a pane is in its own window. */
+    public boolean isDetached(String id) {
+        return floating.containsKey(id);
+    }
+
+    /** Whether a pane is showing over the globe from its flap and hides on the next click elsewhere. */
+    public boolean isFlyout(String id) {
+        Pane p = pane(id);
+        SideDock dock = sides.get(p.side());
+        return id.equals(dock.shown) && dock.flyout;
+    }
+
+    /** Whether the dock holding a pane is as big as it can be. */
+    public boolean isEnlarged(String id) {
+        return enlarged != null && enlarged == sides.get(pane(id).side()) && id.equals(enlarged.shown);
     }
 
     /** Opens a pane or minimizes it to its flap. */
@@ -86,21 +132,213 @@ public final class DockManager {
         Pane p = pane(id);
         SideDock dock = sides.get(p.side());
         if (open) {
-            dock.pin(id);
-            dock.open(p, built.computeIfAbsent(id, k -> p.content().get()));
+            JDialog w = floating.get(id);
+            if (w != null) {
+                w.toFront();
+            } else {
+                dock.pin(id);
+                dock.flyout = false;
+                dock.open(p, content(p));
+            }
         } else {
+            dispose(id);
             dock.minimize(id);
         }
         listeners.forEach(l -> l.accept(id, open));
+    }
+
+    /** Shows a pane over the globe from its flap until a click lands elsewhere or it is pinned. */
+    public void flyout(String id) {
+        Pane p = pane(id);
+        SideDock dock = sides.get(p.side());
+        if (floating.containsKey(id) || dock.shown != null && !dock.flyout) {
+            setOpen(id, true);
+            return;
+        }
+        for (String other : List.copyOf(dock.open)) {
+            if (!other.equals(id)) {
+                setOpen(other, false);
+            }
+        }
+        installAutoHide();
+        dock.pin(id);
+        dock.flyout = true;
+        dock.open(p, content(p));
+        listeners.forEach(l -> l.accept(id, true));
+    }
+
+    /** Pins a flyout so it stays open in its dock. */
+    public void pinOpen(String id) {
+        SideDock dock = sides.get(pane(id).side());
+        if (dock.flyout && id.equals(dock.shown)) {
+            dock.flyout = false;
+            dock.showPane(id);
+        }
     }
 
     /** Closes the pane and takes its flap away. */
     public void close(String id) {
         Pane p = pane(id);
         SideDock dock = sides.get(p.side());
+        dispose(id);
         dock.minimize(id);
         dock.unpin(id);
         listeners.forEach(l -> l.accept(id, false));
+    }
+
+    /** Moves a pane out of its dock into its own window. */
+    public void detach(String id) {
+        Pane p = pane(id);
+        if (floating.containsKey(id) || !isOpen(id)) {
+            return;
+        }
+        SideDock dock = sides.get(p.side());
+        Rectangle at = floatBounds.get(id);
+        if (at == null) {
+            Point screen = dock.frame.isShowing() ? dock.frame.getLocationOnScreen() : new Point(100, 100);
+            at = new Rectangle(screen.x + 40, screen.y + 40, Math.max(320, dock.size),
+                Math.max(360, Math.min(700, dock.frame.getHeight())));
+        }
+        Window owner = SwingUtilities.getWindowAncestor(dock);
+        dock.minimize(id);
+        JComponent content = content(p);
+        JDialog w = new JDialog(owner, p.title());
+        w.setDefaultCloseOperation(WindowConstants.DO_NOTHING_ON_CLOSE);
+        w.addWindowListener(new WindowAdapter() {
+            @Override
+            public void windowClosing(WindowEvent e) {
+                setOpen(id, false);
+            }
+        });
+        Palette pal = Theme.palette();
+        JPanel header = new JPanel(new BorderLayout());
+        header.setBackground(pal.chrome());
+        JLabel name = new JLabel(p.title(), Icons.get(p.icon(), 14, pal.icon()), JLabel.LEFT);
+        name.setFont(name.getFont().deriveFont(Font.PLAIN, Theme.size(12f)));
+        name.setBorder(BorderFactory.createEmptyBorder(2, 6, 2, 6));
+        header.add(name, BorderLayout.CENTER);
+        JPanel buttons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 2));
+        buttons.setOpaque(false);
+        buttons.add(button("login", "Put this panel back into the frame (Ctrl+E)", () -> attach(id)));
+        header.add(buttons, BorderLayout.EAST);
+        JPanel root = new JPanel(new BorderLayout());
+        root.setBackground(pal.background());
+        root.add(header, BorderLayout.NORTH);
+        root.add(content, BorderLayout.CENTER);
+        w.setContentPane(root);
+        w.getRootPane().registerKeyboardAction(e -> attach(id), DETACH_KEY, JComponent.WHEN_IN_FOCUSED_WINDOW);
+        w.setBounds(at);
+        floating.put(id, w);
+        w.setVisible(true);
+    }
+
+    /** Puts a pane that is in its own window back into its dock. */
+    public void attach(String id) {
+        if (!floating.containsKey(id)) {
+            return;
+        }
+        Pane p = pane(id);
+        dispose(id);
+        SideDock dock = sides.get(p.side());
+        dock.pin(id);
+        dock.flyout = false;
+        dock.open(p, content(p));
+    }
+
+    /** Makes the dock holding a pane as big as it can be, or back to its own size. */
+    public void toggleEnlarged(String id) {
+        SideDock dock = sides.get(pane(id).side());
+        if (enlarged == dock) {
+            enlarged = null;
+        } else if (id.equals(dock.shown)) {
+            dock.flyout = false;
+            enlarged = dock;
+        }
+        sides.values().forEach(SideDock::refresh);
+    }
+
+    /** Minimizes every docked pane while a workspace fills the window, and reopens them afterward. */
+    public void setCollapsed(boolean on) {
+        if (on) {
+            enlarged = null;
+            for (SideDock d : sides.values()) {
+                if (d.shown != null && !d.flyout && !collapsed.containsKey(d.side)) {
+                    List<String> was = new ArrayList<>(d.open);
+                    was.remove(d.shown);
+                    was.add(d.shown);
+                    collapsed.put(d.side, was);
+                    was.forEach(o -> setOpen(o, false));
+                }
+            }
+        } else {
+            Map<Pane.Side, List<String>> again = new EnumMap<>(collapsed);
+            collapsed.clear();
+            again.values().forEach(ids -> ids.forEach(o -> setOpen(o, true)));
+        }
+    }
+
+    /** Moves the pane holding the focus into its own window or back, returning false when no pane has it. */
+    public boolean toggleDetachedFor(Component focus) {
+        String id = paneHolding(focus);
+        if (id == null) {
+            return false;
+        }
+        if (floating.containsKey(id)) {
+            attach(id);
+        } else {
+            detach(id);
+        }
+        return true;
+    }
+
+    /** Enlarges the docked pane holding the focus, returning false when no docked pane has it. */
+    public boolean toggleEnlargedFor(Component focus) {
+        String id = paneHolding(focus);
+        if (id == null || floating.containsKey(id)) {
+            return false;
+        }
+        toggleEnlarged(id);
+        return true;
+    }
+
+    private String paneHolding(Component focus) {
+        if (focus == null) {
+            return null;
+        }
+        for (SideDock d : sides.values()) {
+            if (d.shown != null && SwingUtilities.isDescendingFrom(focus, d.host)) {
+                return d.shown;
+            }
+        }
+        Window w = focus instanceof Window ww ? ww : SwingUtilities.getWindowAncestor(focus);
+        return floating.entrySet().stream().filter(e -> e.getValue() == w).map(Map.Entry::getKey).findFirst()
+            .orElse(null);
+    }
+
+    private JComponent content(Pane p) {
+        return built.computeIfAbsent(p.id(), k -> p.content().get());
+    }
+
+    private void dispose(String id) {
+        JDialog w = floating.remove(id);
+        if (w != null) {
+            floatBounds.put(id, w.getBounds());
+            w.getContentPane().removeAll();
+            w.dispose();
+        }
+    }
+
+    // Hides a flyout when a press lands anywhere else in its window.
+    private void installAutoHide() {
+        if (autoHide) {
+            return;
+        }
+        autoHide = true;
+        Toolkit.getDefaultToolkit().addAWTEventListener(e -> {
+            if (e.getID() == MouseEvent.MOUSE_PRESSED && e.getSource() instanceof Component c) {
+                sides.values().forEach(d -> d.pressedAt(c));
+            }
+        }, AWTEvent.MOUSE_EVENT_MASK);
     }
 
     private Pane pane(String id) {
@@ -111,15 +349,31 @@ public final class DockManager {
         return p;
     }
 
+    private static JLabel button(String icon, String tip, Runnable action) {
+        JLabel l = new JLabel(Icons.get(icon, 14, Theme.palette().textDim()));
+        l.setToolTipText(tip);
+        l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
+        l.addMouseListener(new MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                action.run();
+            }
+        });
+        return l;
+    }
+
     private final class SideDock extends JPanel {
         private final Pane.Side side;
         private final JPanel flaps = new JPanel();
         private final JPanel frame = new JPanel(new BorderLayout());
+        private final JPanel host = new JPanel(new BorderLayout());
         private final JPanel tabs = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
+        private final JPanel windowButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 2));
         private final JPanel body = new JPanel(new CardLayout());
         private final Set<String> pinned = new LinkedHashSet<>();
         private final List<String> open = new ArrayList<>();
         private String shown;
+        private boolean flyout;
         private int size;
 
         SideDock(Pane.Side side) {
@@ -142,15 +396,7 @@ public final class DockManager {
             header.setBackground(p.chrome());
             tabs.setOpaque(false);
             header.add(tabs, BorderLayout.CENTER);
-            JPanel windowButtons = new JPanel(new FlowLayout(FlowLayout.RIGHT, 3, 2));
             windowButtons.setOpaque(false);
-            windowButtons.add(windowButton("open_in_new", "Float (not available yet)", null));
-            windowButtons.add(windowButton("minimize", "Minimize", () -> {
-                if (shown != null) {
-                    setOpen(shown, false);
-                }
-            }));
-            windowButtons.add(windowButton("crop_square", "Maximize (not available yet)", null));
             header.add(windowButtons, BorderLayout.EAST);
             frame.add(header, BorderLayout.NORTH);
             JPanel bordered = new JPanel(new BorderLayout());
@@ -161,7 +407,6 @@ public final class DockManager {
             frame.setVisible(false);
 
             JComponent grip = new Grip();
-            JPanel host = new JPanel(new BorderLayout());
             host.add(frame, BorderLayout.CENTER);
             switch (side) {
                 case LEFT -> {
@@ -178,21 +423,48 @@ public final class DockManager {
                 }
             }
             add(host, BorderLayout.CENTER);
+            addComponentListener(new ComponentAdapter() {
+                @Override
+                public void componentResized(ComponentEvent e) {
+                    placeHost();
+                }
+
+                @Override
+                public void componentMoved(ComponentEvent e) {
+                    placeHost();
+                }
+
+                @Override
+                public void componentShown(ComponentEvent e) {
+                    placeHost();
+                }
+
+                @Override
+                public void componentHidden(ComponentEvent e) {
+                    placeHost();
+                }
+            });
         }
 
-        private JLabel windowButton(String icon, String tip, Runnable action) {
-            JLabel l = new JLabel(Icons.get(icon, 14, action == null ? Theme.palette().line() : Theme.palette().textDim()));
-            l.setToolTipText(tip);
-            if (action != null) {
-                l.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
-                l.addMouseListener(new MouseAdapter() {
-                    @Override
-                    public void mouseClicked(MouseEvent e) {
-                        action.run();
-                    }
-                });
+        // Rebuilds the header buttons for the shown pane's state.
+        private void updateButtons() {
+            windowButtons.removeAll();
+            String id = shown;
+            if (id != null) {
+                windowButtons.add(button("open_in_new", "Disconnect this panel from the frame (Ctrl+E)",
+                    () -> detach(id)));
+                if (flyout) {
+                    windowButtons.add(button("keep", "Pin this panel to keep it open", () -> pinOpen(id)));
+                } else {
+                    windowButtons.add(button("minimize", "Minimize", () -> setOpen(id, false)));
+                }
+                boolean big = enlarged == this;
+                windowButtons.add(button(big ? "filter_none" : "crop_square",
+                    big ? "Restore this panel to its size (Ctrl+M)" : "Make this panel as big as possible (Ctrl+M)",
+                    () -> toggleEnlarged(id)));
             }
-            return l;
+            windowButtons.revalidate();
+            windowButtons.repaint();
         }
 
         void pin(String id) {
@@ -243,6 +515,13 @@ public final class DockManager {
 
         private void showPane(String id) {
             shown = id;
+            if (id == null) {
+                flyout = false;
+                if (enlarged == this) {
+                    enlarged = null;
+                    sides.values().forEach(SideDock::refresh);
+                }
+            }
             tabs.removeAll();
             for (String o : open) {
                 tabs.add(new Tab(panes.get(o)));
@@ -251,18 +530,92 @@ public final class DockManager {
             if (id != null) {
                 ((CardLayout) body.getLayout()).show(body, id);
             }
+            refresh();
+        }
+
+        void refresh() {
+            updateButtons();
+            placeHost();
             flaps.repaint();
             revalidate();
             repaint();
+        }
+
+        // Puts the dock's panel over the globe while it is a flyout, and back in the dock otherwise.
+        private void placeHost() {
+            JRootPane root = getRootPane();
+            JLayeredPane layers = root == null ? null : root.getLayeredPane();
+            boolean over = flyout && shown != null && layers != null && isShowing();
+            Container was = host.getParent();
+            if (over) {
+                if (was != layers) {
+                    if (was != null) {
+                        was.remove(host);
+                    }
+                    layers.add(host, JLayeredPane.PALETTE_LAYER);
+                }
+                host.setBounds(flyoutBounds(layers));
+                host.revalidate();
+                layers.repaint();
+            } else if (was != this) {
+                if (was != null) {
+                    was.remove(host);
+                    was.repaint();
+                }
+                add(host, BorderLayout.CENTER);
+                revalidate();
+            }
+        }
+
+        private Rectangle flyoutBounds(JLayeredPane layers) {
+            Point at = SwingUtilities.convertPoint(this, 0, 0, layers);
+            return switch (side) {
+                case LEFT -> new Rectangle(at.x + flaps.getWidth(), at.y, size, getHeight());
+                case RIGHT -> new Rectangle(at.x + getWidth() - flaps.getWidth() - size, at.y, size, getHeight());
+                case BOTTOM -> new Rectangle(at.x, at.y + getHeight() - flaps.getHeight() - size, getWidth(), size);
+            };
+        }
+
+        // Hides the flyout when the press is in the same window but outside the flyout, its flaps and popups.
+        void pressedAt(Component c) {
+            String id = shown;
+            if (!flyout || id == null || host.getParent() == this || c instanceof Window
+                || SwingUtilities.isDescendingFrom(c, host) || SwingUtilities.isDescendingFrom(c, this)
+                || SwingUtilities.getAncestorOfClass(JPopupMenu.class, c) != null
+                || SwingUtilities.getWindowAncestor(c) != SwingUtilities.getWindowAncestor(this)) {
+                return;
+            }
+            SwingUtilities.invokeLater(() -> {
+                if (flyout && id.equals(shown)) {
+                    setOpen(id, false);
+                }
+            });
+        }
+
+        // Room the open panel takes beside the flaps, which fills the space left when enlarged.
+        private int extent() {
+            if (shown == null || host.getParent() != this) {
+                return 0;
+            }
+            Container parent = getParent();
+            if (enlarged != this || parent == null) {
+                return size;
+            }
+            if (side == Pane.Side.BOTTOM) {
+                return Math.max(size, parent.getHeight() - flaps.getPreferredSize().height);
+            }
+            SideDock other = sides.get(side == Pane.Side.LEFT ? Pane.Side.RIGHT : Pane.Side.LEFT);
+            int otherWidth = other.isVisible() ? other.getPreferredSize().width : 0;
+            return Math.max(size, parent.getWidth() - otherWidth - flaps.getPreferredSize().width);
         }
 
         @Override
         public Dimension getPreferredSize() {
             Dimension f = flaps.getPreferredSize();
             if (side == Pane.Side.BOTTOM) {
-                return new Dimension(100, (pinned.isEmpty() ? 0 : f.height) + (shown == null ? 0 : size));
+                return new Dimension(100, (pinned.isEmpty() ? 0 : f.height) + extent());
             }
-            return new Dimension(f.width + (shown == null ? 0 : size), 100);
+            return new Dimension(f.width + extent(), 100);
         }
 
         // Pane tab with icon, title and close button.
@@ -312,7 +665,11 @@ public final class DockManager {
                 addMouseListener(new MouseAdapter() {
                     @Override
                     public void mousePressed(MouseEvent e) {
-                        setOpen(pane.id(), !pane.id().equals(shown));
+                        if (pane.id().equals(shown)) {
+                            setOpen(pane.id(), false);
+                        } else {
+                            flyout(pane.id());
+                        }
                     }
 
                     @Override
@@ -346,7 +703,7 @@ public final class DockManager {
                 g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
                 g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
                 Palette p = Theme.palette();
-                boolean on = pane.id().equals(shown);
+                boolean on = pane.id().equals(shown) || floating.containsKey(pane.id());
                 if (hover) {
                     g.setColor(p.backgroundLighter());
                     g.fillRoundRect(1, 1, getWidth() - 2, getHeight() - 2, 6, 6);
@@ -395,6 +752,11 @@ public final class DockManager {
                             case RIGHT, BOTTOM -> -d;
                         };
                         size = Math.max(160, Math.min(1000, startSize + grow));
+                        if (enlarged == SideDock.this) {
+                            enlarged = null;
+                            sides.values().forEach(SideDock::refresh);
+                        }
+                        placeHost();
                         SideDock.this.revalidate();
                     }
                 };
