@@ -40,6 +40,64 @@ public final class ServerEnrollment {
         return config(r.label(), r.host(), r.streamPort(), r.checkName(), filePassword);
     }
 
+    /** Keeps a connection package's certificates under a new password and returns the TLS settings that use them. */
+    public static TakServerConnection.Config importCertificates(Settings settings, String label, String host, int port,
+                                                                byte[] clientP12, char[] clientPassword,
+                                                                byte[] trustP12, char[] trustPassword)
+        throws IOException, GeneralSecurityException {
+        java.security.KeyStore client = java.security.KeyStore.getInstance("PKCS12");
+        client.load(new java.io.ByteArrayInputStream(clientP12), clientPassword);
+        String alias = null;
+        for (String a : java.util.Collections.list(client.aliases())) {
+            if (client.isKeyEntry(a)) {
+                alias = a;
+                break;
+            }
+        }
+        if (alias == null) {
+            throw new GeneralSecurityException("the package's client certificate has no private key");
+        }
+        java.security.cert.Certificate[] chain = client.getCertificateChain(alias);
+        java.security.Key key = client.getKey(alias, clientPassword);
+        java.security.KeyStore trust = java.security.KeyStore.getInstance("PKCS12");
+        trust.load(null, null);
+        int n = 0;
+        if (trustP12 != null) {
+            java.security.KeyStore given = java.security.KeyStore.getInstance("PKCS12");
+            given.load(new java.io.ByteArrayInputStream(trustP12), trustPassword);
+            for (String a : java.util.Collections.list(given.aliases())) {
+                java.security.cert.Certificate c = given.getCertificate(a);
+                if (c != null) {
+                    trust.setCertificateEntry("ca" + n++, c);
+                }
+            }
+        }
+        // Without a trust store, the authorities in the client certificate's chain sign the server.
+        for (int i = 1; n == 0 && chain != null && i < chain.length; i++) {
+            trust.setCertificateEntry("ca" + i, chain[i]);
+        }
+        if (trust.size() == 0) {
+            throw new GeneralSecurityException("the package has no authority to check the server against");
+        }
+        byte[] random = new byte[24];
+        new SecureRandom().nextBytes(random);
+        char[] filePassword = Base64.getUrlEncoder().withoutPadding().encodeToString(random).toCharArray();
+        java.security.KeyStore out = java.security.KeyStore.getInstance("PKCS12");
+        out.load(null, null);
+        out.setKeyEntry("client", key, filePassword, chain);
+        Path dir = folder();
+        Files.createDirectories(dir);
+        Product.makePrivate(dir);
+        try (var o = Files.newOutputStream(clientFile(label))) {
+            out.store(o, filePassword);
+        }
+        try (var o = Files.newOutputStream(trustFile(label))) {
+            trust.store(o, filePassword);
+        }
+        settings.setKey(keyName(label), new String(filePassword));
+        return config(label, host, port, false, filePassword);
+    }
+
     /** TLS settings for a server enrolled earlier, or null when its files or password are gone. */
     public static TakServerConnection.Config saved(Settings settings, String label, String host, int port,
                                                    boolean checkName) {

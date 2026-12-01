@@ -76,6 +76,18 @@ public final class ConnectionsPane {
                     save(app);
                 });
                 servers.add(PaneKit.row(state, remove));
+                if (c.state() != TakServerConnection.State.CONNECTED && !c.lastError().isBlank()) {
+                    // Plain text that wraps, since the reason can be long and comes from the network.
+                    javax.swing.JTextArea why = new javax.swing.JTextArea(c.lastError());
+                    why.setEditable(false);
+                    why.setLineWrap(true);
+                    why.setWrapStyleWord(true);
+                    why.setOpaque(false);
+                    why.setForeground(Theme.palette().textDim());
+                    why.setAlignmentX(java.awt.Component.LEFT_ALIGNMENT);
+                    why.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 6, 4, 6));
+                    servers.add(why);
+                }
             }
             servers.revalidate();
             servers.repaint();
@@ -138,7 +150,7 @@ public final class ConnectionsPane {
         return switch (c.state()) {
             case CONNECTED -> "connected" + (c.usesProtobuf() ? " (TAK protocol 1)" : " (XML)");
             case CONNECTING -> "connecting";
-            case WAITING_TO_RETRY -> "retrying" + (c.lastError().isBlank() ? "" : ": " + c.lastError());
+            case WAITING_TO_RETRY -> "retrying";
             case STOPPED -> "stopped";
         };
     }
@@ -256,11 +268,87 @@ public final class ConnectionsPane {
             error.setText("Enrolling with " + typed.host() + "...");
             enrollInBackground(app, request, connect[0], error, password);
         });
+        JButton importPackage = PaneKit.command("Import Connection Package", "package_2", () -> {
+            JFileChooser fc = new JFileChooser();
+            fc.setFileFilter(new javax.swing.filechooser.FileNameExtensionFilter("TAK connection packages (.zip)", "zip"));
+            if (fc.showOpenDialog(f) != JFileChooser.APPROVE_OPTION) {
+                return;
+            }
+            java.nio.file.Path file = fc.getSelectedFile().toPath();
+            error.setForeground(Theme.palette().alert());
+            java.util.List<sa.net.ConnectionPackage.Server> servers;
+            try {
+                if (java.nio.file.Files.size(file) > sa.net.ConnectionPackage.MAX_BYTES) {
+                    error.setText(file.getFileName() + " is too large to be a connection package");
+                    return;
+                }
+                servers = sa.net.ConnectionPackage.read(java.nio.file.Files.readAllBytes(file));
+            } catch (java.io.IOException ex) {
+                error.setText("Could not read " + file.getFileName() + ": " + ex.getMessage());
+                return;
+            }
+            sa.net.ConnectionPackage.Server s = servers.stream()
+                .filter(x -> x.protocol().equals("ssl") || x.protocol().equals("tcp")).findFirst().orElse(null);
+            if (s == null) {
+                error.setText(file.getFileName() + " has no TAK server connection TAS II can use");
+                return;
+            }
+            boolean secure = s.protocol().equals("ssl");
+            name.setText(s.description());
+            host.setText(s.host());
+            tls.setSelected(secure);
+            port.setValue(s.port());
+            checkName.setSelected(false);
+            cert.setText("");
+            certPass.setText("");
+            if (!secure) {
+                useAuth.setSelected(false);
+                states.run();
+                error.setText("Set up " + s.description() + "; press Connect");
+                return;
+            }
+            if (s.clientCert() == null) {
+                // Packages without a certificate have the device enroll for one with its user name and password.
+                try {
+                    java.nio.file.Path trustCopy = null;
+                    if (s.trustStore() != null) {
+                        java.nio.file.Path dir = sa.app.Product.dataDir().resolve("certs");
+                        java.nio.file.Files.createDirectories(dir);
+                        sa.app.Product.makePrivate(dir);
+                        trustCopy = dir.resolve(s.description().replaceAll("[^A-Za-z0-9._-]", "_") + "-package-trust.p12");
+                        java.nio.file.Files.write(trustCopy, s.trustStore());
+                    }
+                    trust.setText(trustCopy == null ? "" : trustCopy.toString());
+                    trustPass.setText(new String(s.trustStorePassword()));
+                } catch (java.io.IOException ex) {
+                    error.setText("Could not keep the package's trust store: " + ex.getMessage());
+                    return;
+                }
+                useAuth.setSelected(true);
+                enroll.setSelected(true);
+                states.run();
+                error.setText("Set up " + s.description() + "; enter your user name and password, then press Connect");
+                return;
+            }
+            try {
+                TakServerConnection.Config cfg = sa.app.comms.ServerEnrollment.importCertificates(app.settings,
+                    s.description(), s.host().toLowerCase(Locale.ROOT), s.port(), s.clientCert(),
+                    s.clientCertPassword(), s.trustStore(), s.trustStorePassword());
+                app.comms.addServer(cfg);
+                save(app);
+                error.setForeground(Theme.palette().text());
+                error.setText("Imported " + s.description() + "; connecting with its certificate");
+            } catch (java.io.IOException | java.security.GeneralSecurityException ex) {
+                error.setText("Could not use the certificates in " + file.getFileName() + ": " + ex.getMessage());
+            }
+        });
         GridBagConstraints c = new GridBagConstraints();
         c.gridy = r++;
         c.gridx = 1;
         c.anchor = GridBagConstraints.WEST;
         f.add(connect[0], c);
+        c.gridy = r++;
+        f.add(importPackage, c);
         c.gridy = r;
         c.gridx = 0;
         c.gridwidth = 2;

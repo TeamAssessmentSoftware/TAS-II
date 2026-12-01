@@ -40,6 +40,14 @@ public final class TakServerConnection implements AutoCloseable {
 
     public enum State { STOPPED, CONNECTING, CONNECTED, WAITING_TO_RETRY }
 
+    /** The server's certificate is not signed by an authority this connection trusts, so retrying cannot help. */
+    public static final class UntrustedServer extends SSLHandshakeException {
+        UntrustedServer(String host, int port) {
+            super("the server at " + host + ":" + port + " is not signed by an authority this connection trusts; "
+                + "if the server changed, enroll with it again");
+        }
+    }
+
     /** Connection settings, with PKCS#12 key and trust stores. */
     public record Config(String name, String host, int port, boolean tls, Path clientCert, char[] clientCertPassword,
                          Path trustStore, char[] trustStorePassword, boolean checkName) {
@@ -149,6 +157,10 @@ public final class TakServerConnection implements AutoCloseable {
                 negotiating = false;
                 setState(State.CONNECTED);
                 session(s);
+            } catch (UntrustedServer e) {
+                lastError = e.getMessage();
+                LOG.warn("{}: {}", config.label(), lastError);
+                running = false;
             } catch (IOException | GeneralSecurityException | CotFormatException e) {
                 lastError = e.getMessage() == null ? e.toString() : e.getMessage();
                 if (running) {
@@ -202,9 +214,23 @@ public final class TakServerConnection implements AutoCloseable {
                 throw new SSLHandshakeException("the server's certificate does not name " + config.host()
                     + "; connect by the name on its certificate, or turn off the name check for this server");
             }
+            if (notTrusted(e)) {
+                throw new UntrustedServer(config.host(), config.port());
+            }
             throw e;
         }
         return s;
+    }
+
+    // True when no trusted authority signed the server's certificate chain.
+    private static boolean notTrusted(Throwable e) {
+        for (Throwable t = e; t != null; t = t.getCause()) {
+            if (t instanceof java.security.cert.CertPathBuilderException
+                || t instanceof java.security.cert.CertPathValidatorException) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Matches Java's name check failure messages.
