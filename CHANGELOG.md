@@ -1,6 +1,6 @@
 # Changes
 
-## 0.1.2, 29 November 2026
+## 0.1.2, 30 November 2026
 
 - Drawing works like TAKX: arrows, squares, rectangles, circles, ellipses and the R&B circle draw with a press and drag, new shapes are blue with a cyan fill and no label, and a new shape opens in Properties, where its name, line color, width and fill opacity can be changed.
 - Bullseye draws spokes every 30 degrees and a north arrow. Measure lines are red arrows with the range and bearing along the line.
