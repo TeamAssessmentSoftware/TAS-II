@@ -20,6 +20,8 @@ public final class ServerEnrollment {
                           boolean checkName) {
     }
 
+    private static final SecureRandom RANDOM = new SecureRandom();
+
     private ServerEnrollment() {
     }
 
@@ -30,7 +32,7 @@ public final class ServerEnrollment {
             new CertEnrollment.Login(r.host(), r.enrollPort(), r.user(), r.password(), selfUid, Product.userAgent()),
             new CertEnrollment.Trust(r.trustStore(), r.trustStorePassword(), r.pinnedSha256(), r.checkName()));
         byte[] random = new byte[24];
-        new SecureRandom().nextBytes(random);
+        RANDOM.nextBytes(random);
         char[] filePassword = Base64.getUrlEncoder().withoutPadding().encodeToString(random).toCharArray();
         Path dir = folder();
         Files.createDirectories(dir);
@@ -80,7 +82,7 @@ public final class ServerEnrollment {
             throw new GeneralSecurityException("the package has no authority to check the server against");
         }
         byte[] random = new byte[24];
-        new SecureRandom().nextBytes(random);
+        RANDOM.nextBytes(random);
         char[] filePassword = Base64.getUrlEncoder().withoutPadding().encodeToString(random).toCharArray();
         java.security.KeyStore out = java.security.KeyStore.getInstance("PKCS12");
         out.load(null, null);

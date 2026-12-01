@@ -1,6 +1,6 @@
 # TAS II
 
-A desktop TAK client for Windows, Linux and macOS. It works like TAKX, with two map workspaces side by side, and talks to ATAK, iTAK, WinTAK, TAKX and TAK Server.
+A desktop TAK client for Windows, Linux and macOS. It works like TAKX, with two map workspaces side by side, and talks to ATAK, iTAK, WinTAK, TAKX, TAK Server, OpenTAKServer and FreeTAKServer.
 
 <p align="center">
   <img src="screenshots/main.jpg" width="49%" alt="Main window with Overlays and an imported plan">
