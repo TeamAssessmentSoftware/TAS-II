@@ -80,6 +80,7 @@ public final class Main {
         }
 
         MainFrame frame = new MainFrame(app);
+        sa.app.ui.Touch.install();
         workspace.addGlobe();
         // Default basemap.
         layers.addCatalog("usgsImagery");

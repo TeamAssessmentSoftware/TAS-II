@@ -293,6 +293,7 @@ public final class Workspace extends JPanel {
                     closeGlobe(pane);
                 }
             });
+            Keys.clickable(close, () -> closeGlobe(pane));
             tab.add(close);
             bar.add(right, BorderLayout.EAST);
             bar.addMouseListener(new MouseAdapter() {
@@ -331,6 +332,10 @@ public final class Workspace extends JPanel {
                     activate(Holder.this);
                     action.run();
                 }
+            });
+            Keys.clickable(l, () -> {
+                activate(Holder.this);
+                action.run();
             });
             return l;
         }

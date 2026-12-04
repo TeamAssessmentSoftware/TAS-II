@@ -111,6 +111,16 @@ final class RadialMenu {
         hover = indexAt(x, y);
     }
 
+    /** Moves the highlight to the next wedge clockwise, or back for a negative step. */
+    void step(int by) {
+        hover = hover < 0 ? 0 : Math.floorMod(hover + by, actions.size());
+    }
+
+    /** Returns the highlighted action, or null. */
+    Action highlighted() {
+        return hover < 0 ? null : actions.get(hover);
+    }
+
     private int indexAt(double x, double y) {
         double r = Math.hypot(x - cx, y - cy);
         if (r < INNER || r > OUTER) {

@@ -199,7 +199,8 @@ public final class MainFrame extends JFrame {
                 toggleFullscreen();
                 return true;
             }
-            return false;
+            return e.getID() == java.awt.event.KeyEvent.KEY_PRESSED
+                && javax.swing.SwingUtilities.getWindowAncestor(e.getComponent()) == this && moveFocus(e);
         });
         getRootPane().registerKeyboardAction(e -> {
             if (fullscreen) {
@@ -446,6 +447,7 @@ public final class MainFrame extends JFrame {
                 JOptionPane.showMessageDialog(this, app.engine == null ? "The globe did not start." : app.engine.rendererInfo()
                     + "\n\n" + tileTraffic(app.engine.networkStats()), "OpenGL Info", JOptionPane.INFORMATION_MESSAGE,
                     Icons.picture("opengl", 96, 48)))
+            .button("keys", "Keyboard Shortcuts", "keyboard", "List the keys (F1)", () -> sa.app.dialogs.ShortcutsDialog.show(this))
             .button("help", Product.NAME + " Help", "support", "Open the " + Product.NAME + " guide", () -> openPage(HELP_URL))
             .button("report", "Report Issue", "warning", "Report a problem or ask for a feature", () -> openPage(ISSUE_URL));
 
@@ -1188,6 +1190,45 @@ public final class MainFrame extends JFrame {
         String name = Product.NAME.replace(' ', '_') + "_" + DateTimeFormatter.ofPattern("yyyy_MM_dd_HH_mm_ss",
             Locale.ROOT).withZone(ZoneOffset.UTC).format(Instant.now()) + "." + ext;
         return Path.of(System.getProperty("user.home"), "Pictures").resolve(name);
+    }
+
+    // Keys that move between the map, the ribbon and the panels.
+    private boolean moveFocus(java.awt.event.KeyEvent e) {
+        int code = e.getKeyCode();
+        boolean ctrl = e.getModifiersEx() == java.awt.event.InputEvent.CTRL_DOWN_MASK;
+        if (code == java.awt.event.KeyEvent.VK_F1 && e.getModifiersEx() == 0) {
+            sa.app.dialogs.ShortcutsDialog.show(this);
+        } else if (code == java.awt.event.KeyEvent.VK_F6) {
+            nextRegion(e.isShiftDown() ? -1 : 1);
+        } else if (code == java.awt.event.KeyEvent.VK_F10 && e.getModifiersEx() == 0) {
+            ribbon.focusSelectedTab();
+        } else if (ctrl && code >= java.awt.event.KeyEvent.VK_1 && code <= java.awt.event.KeyEvent.VK_9) {
+            ribbon.focusTab(code - java.awt.event.KeyEvent.VK_1);
+        } else if (code == java.awt.event.KeyEvent.VK_ESCAPE && getFocusOwner() != null
+            && javax.swing.SwingUtilities.isDescendingFrom(getFocusOwner(), ribbon)) {
+            app.workspace.active().requestFocusInWindow();
+        } else {
+            return false;
+        }
+        return true;
+    }
+
+    private void nextRegion(int by) {
+        java.util.List<java.awt.Container> regions = java.util.List.of(app.workspace.active(), ribbon,
+            app.docks.side(Pane.Side.LEFT), app.docks.side(Pane.Side.RIGHT), app.docks.side(Pane.Side.BOTTOM), status);
+        java.awt.Component now = getFocusOwner();
+        int at = 0;
+        for (int i = 0; i < regions.size(); i++) {
+            if (now != null && javax.swing.SwingUtilities.isDescendingFrom(now, regions.get(i))) {
+                at = i;
+            }
+        }
+        for (int i = 1; i <= regions.size(); i++) {
+            java.awt.Container next = regions.get(Math.floorMod(at + by * i, regions.size()));
+            if (next == app.workspace.active() ? next.requestFocusInWindow() : sa.app.ui.Keys.focusFirst(next)) {
+                return;
+            }
+        }
     }
 
     private void about() {

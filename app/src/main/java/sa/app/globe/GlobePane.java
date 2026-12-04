@@ -50,7 +50,7 @@ import sa.engine.Frame;
 import sa.engine.GlobeView;
 
 /** One globe on screen with its navigation controls, readouts and input handling. */
-public final class GlobePane extends JComponent {
+public final class GlobePane extends JComponent implements sa.app.ui.Touch.Pinchable {
 
     public interface PointerListener {
         void pointer(Optional<GeoPoint> where);
@@ -142,6 +142,10 @@ public final class GlobePane extends JComponent {
     }
 
 
+    private final Mouse mouse = new Mouse();
+    // The keyboard points at the middle of the map.
+    private boolean keyAim;
+
     public GlobePane(GlobeView view, String failure, MapItemStore store, Self self, Drawings drawings) {
         this.view = view;
         this.failure = failure;
@@ -176,7 +180,7 @@ public final class GlobePane extends JComponent {
             Widgets.addListener(() -> view.setAtmosphere(Widgets.on(Widgets.Tool.ATMOSPHERE)));
         }
         self.addListener(() -> SwingUtilities.invokeLater(this::repaint));
-        Mouse m = new Mouse();
+        Mouse m = mouse;
         addMouseListener(m);
         addMouseMotionListener(m);
         addMouseWheelListener(m);
@@ -446,6 +450,9 @@ public final class GlobePane extends JComponent {
         }
         if (banner != null) {
             drawBanner(g, banner);
+        }
+        if (keyAim && isFocusOwner() && radial == null) {
+            drawAim(g);
         }
         if (radial != null) {
             radial.paint(g, this);
@@ -1358,17 +1365,48 @@ public final class GlobePane extends JComponent {
                 cancelInteraction();
             }
         });
-        key("ENTER", this::finishDrawing);
+        key("ENTER", () -> {
+            if (radial != null) {
+                chooseHighlighted();
+            } else {
+                finishDrawing();
+            }
+        });
+        key("SPACE", () -> {
+            if (radial != null) {
+                chooseHighlighted();
+            } else {
+                aim();
+                mouse.tap(middle(), 1);
+            }
+        });
+        for (String stroke : new String[] {"shift F10", "CONTEXT_MENU"}) {
+            key(stroke, () -> {
+                aim();
+                rightClick(middle());
+            });
+        }
+        key("HOME", () -> {
+            if (controller != null) {
+                controller.resetHeadingAndTilt();
+            }
+        });
+        key("PAGE_UP", () -> zoomCenter(0.7));
+        key("PAGE_DOWN", () -> zoomCenter(1.4));
+        key("ctrl LEFT", () -> arrow(-0.01, 0));
+        key("ctrl RIGHT", () -> arrow(0.01, 0));
+        key("ctrl UP", () -> arrow(0, -0.01));
+        key("ctrl DOWN", () -> arrow(0, 0.01));
         key("BACK_SPACE", () -> {
             if (!drawPoints.isEmpty()) {
                 drawPoints.remove(drawPoints.size() - 1);
                 repaint();
             }
         });
-        key("LEFT", () -> panBy(-0.1, 0));
-        key("RIGHT", () -> panBy(0.1, 0));
-        key("UP", () -> panBy(0, -0.1));
-        key("DOWN", () -> panBy(0, 0.1));
+        key("LEFT", () -> arrow(-0.1, 0));
+        key("RIGHT", () -> arrow(0.1, 0));
+        key("UP", () -> arrow(0, -0.1));
+        key("DOWN", () -> arrow(0, 0.1));
         key("shift LEFT", () -> orbit(-5, 0));
         key("shift RIGHT", () -> orbit(5, 0));
         key("shift UP", () -> orbit(0, -5));
@@ -1389,6 +1427,82 @@ public final class GlobePane extends JComponent {
                 r.run();
             }
         });
+    }
+
+    // Arrow keys step through an open menu, and move the map otherwise.
+    private void arrow(double fx, double fy) {
+        if (radial != null) {
+            radial.step(fx + fy > 0 ? 1 : -1);
+            repaint();
+            return;
+        }
+        panBy(fx, fy);
+        aim();
+    }
+
+    private void aim() {
+        keyAim = true;
+        Point p = middle();
+        pointer = geoAt(p.x, p.y);
+        pointerListeners.forEach(l -> l.pointer(pointer));
+        repaint();
+    }
+
+    private Point middle() {
+        return new Point(getWidth() / 2, getHeight() / 2);
+    }
+
+    private void chooseHighlighted() {
+        RadialMenu.Action a = radial.highlighted();
+        if (a != null && a.enabled()) {
+            MapItem item = radialItem;
+            radial = null;
+            radialHandler.act(a.id(), item, this);
+            repaint();
+        }
+    }
+
+    private void drawAim(Graphics2D g) {
+        Point p = middle();
+        for (int pass = 0; pass < 2; pass++) {
+            g.setColor(pass == 0 ? Color.BLACK : Color.WHITE);
+            g.setStroke(new java.awt.BasicStroke(pass == 0 ? 4f : 2f));
+            g.drawLine(p.x - 16, p.y, p.x - 5, p.y);
+            g.drawLine(p.x + 5, p.y, p.x + 16, p.y);
+            g.drawLine(p.x, p.y - 16, p.x, p.y - 5);
+            g.drawLine(p.x, p.y + 5, p.x, p.y + 16);
+        }
+    }
+
+    @Override
+    public void pinchStarted() {
+        mouse.stopHold();
+        moved = true;
+        orbiting = false;
+        rubberFrom = null;
+        if (rubber) {
+            rubber = false;
+            drawPoints.clear();
+        }
+        repaint();
+    }
+
+    @Override
+    public void pinched(sa.app.ui.TwoFingers.Step s) {
+        if (controller == null) {
+            return;
+        }
+        if (s.tilt() != 0) {
+            controller.orbit(0, s.tilt() * 0.25);
+            return;
+        }
+        controller.pan(s.from().x, s.from().y, s.to().x, s.to().y);
+        if (s.scale() != 1) {
+            controller.zoom(1 / s.scale(), s.to().x, s.to().y);
+        }
+        if (s.turn() != 0) {
+            controller.orbit(-s.turn(), 0);
+        }
     }
 
     private void panBy(double fx, double fy) {
@@ -1440,6 +1554,7 @@ public final class GlobePane extends JComponent {
         @Override
         public void mousePressed(MouseEvent e) {
             requestFocusInWindow();
+            keyAim = false;
             pressAt = e.getPoint();
             lastDrag = e.getPoint();
             moved = false;
@@ -1513,6 +1628,10 @@ public final class GlobePane extends JComponent {
             if (lastDrag == null || controller == null) {
                 return;
             }
+            if (sa.app.ui.Touch.several()) {
+                lastDrag = e.getPoint();
+                return;
+            }
             if (pressAt != null && pressAt.distance(e.getPoint()) > TOUCH_SLOP) {
                 moved = true;
                 if (holdTimer != null && holdTimer.isRunning()) {
@@ -1552,6 +1671,7 @@ public final class GlobePane extends JComponent {
 
         @Override
         public void mouseMoved(MouseEvent e) {
+            keyAim = false;
             if (radial != null) {
                 radial.hover(e.getX(), e.getY());
                 repaint();
@@ -1588,7 +1708,10 @@ public final class GlobePane extends JComponent {
             if (!SwingUtilities.isLeftMouseButton(e) || moved) {
                 return;
             }
-            Point p = e.getPoint();
+            tap(e.getPoint(), e.getClickCount());
+        }
+
+        private void tap(Point p, int clicks) {
             if (radial != null) {
                 RadialMenu.Action a = radial.at(p.x, p.y);
                 MapItem item = radialItem;
@@ -1606,7 +1729,7 @@ public final class GlobePane extends JComponent {
             }
             if (drawKind != null) {
                 if (!freehand) {
-                    if (e.getClickCount() == 2) {
+                    if (clicks == 2) {
                         finishDrawing();
                     } else {
                         geoAt(p.x, p.y).ifPresent(GlobePane.this::addDrawPoint);
@@ -1646,7 +1769,7 @@ public final class GlobePane extends JComponent {
                 openRadial(under.get(0), p);
                 return;
             }
-            if (e.getClickCount() == 2 && controller != null) {
+            if (clicks == 2 && controller != null) {
                 controller.zoom(0.5, p.x, p.y);
             } else {
                 store.select(null);

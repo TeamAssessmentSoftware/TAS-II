@@ -62,7 +62,7 @@ public final class StatusBar extends JPanel {
         left.add(bell);
         grid.setText(format.name());
         grid.setToolTipText("Grid type for positions");
-        grid.setFocusable(false);
+        Keys.tabOnly(grid);
         grid.addActionListener(e -> {
             JPopupMenu m = new JPopupMenu();
             for (CoordFormat f : CoordFormat.values()) {
@@ -141,7 +141,7 @@ public final class StatusBar extends JPanel {
 
     private static void flat(JButton b) {
         b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        b.setFocusable(false);
+        Keys.tabOnly(b);
     }
 
     static String distance(double m) {

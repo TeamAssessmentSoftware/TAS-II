@@ -359,6 +359,7 @@ public final class DockManager {
                 action.run();
             }
         });
+        sa.app.ui.Keys.clickable(l, action);
         return l;
     }
 
@@ -637,6 +638,8 @@ public final class DockManager {
                         close(p.id());
                     }
                 });
+                sa.app.ui.Keys.clickable(x, () -> close(p.id()));
+                sa.app.ui.Keys.clickable(this, () -> showPane(p.id()));
                 add(name);
                 add(x);
                 setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
@@ -665,11 +668,7 @@ public final class DockManager {
                 addMouseListener(new MouseAdapter() {
                     @Override
                     public void mousePressed(MouseEvent e) {
-                        if (pane.id().equals(shown)) {
-                            setOpen(pane.id(), false);
-                        } else {
-                            flyout(pane.id());
-                        }
+                        press();
                     }
 
                     @Override
@@ -684,6 +683,18 @@ public final class DockManager {
                         repaint();
                     }
                 });
+                sa.app.ui.Keys.clickable(this, () -> {
+                    press();
+                    SwingUtilities.invokeLater(() -> sa.app.ui.Keys.focusFirst(body));
+                });
+            }
+
+            private void press() {
+                if (pane.id().equals(shown)) {
+                    setOpen(pane.id(), false);
+                } else {
+                    flyout(pane.id());
+                }
             }
 
             @Override

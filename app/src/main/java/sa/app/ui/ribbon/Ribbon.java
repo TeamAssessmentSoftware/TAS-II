@@ -29,6 +29,7 @@ import javax.swing.JToggleButton;
 import javax.swing.ScrollPaneConstants;
 import javax.swing.SwingConstants;
 import sa.app.ui.Icons;
+import sa.app.ui.Keys;
 import sa.app.ui.Palette;
 import sa.app.ui.Theme;
 
@@ -117,6 +118,25 @@ public final class Ribbon extends JPanel {
         tabs.values().forEach(TabLabel::repaint);
     }
 
+    /** Opens a tab by its place and puts the focus on it. */
+    public void focusTab(int index) {
+        List<String> names = List.copyOf(tabs.keySet());
+        if (index >= 0 && index < names.size()) {
+            select(names.get(index));
+            tabs.get(selected).requestFocusInWindow();
+        }
+    }
+
+    public void focusSelectedTab() {
+        tabs.get(selected).requestFocusInWindow();
+    }
+
+    private void arrows(AbstractButton b) {
+        Keys.bind(b, "LEFT", b::transferFocusBackward);
+        Keys.bind(b, "RIGHT", b::transferFocus);
+        Keys.bind(b, "UP", this::focusSelectedTab);
+    }
+
     public String selectedTab() {
         return selected;
     }
@@ -178,6 +198,7 @@ public final class Ribbon extends JPanel {
             JButton b = new JButton();
             style(b, label, icon, tip);
             b.addActionListener(e -> action.run());
+            arrows(b);
             put(id, b);
             return this;
         }
@@ -187,6 +208,7 @@ public final class Ribbon extends JPanel {
             JToggleButton b = new JToggleButton();
             style(b, label, icon, tip);
             b.addActionListener(e -> action.accept(b.isSelected()));
+            arrows(b);
             put(id, b);
             return this;
         }
@@ -196,9 +218,11 @@ public final class Ribbon extends JPanel {
             JButton b = new JButton();
             style(b, label, icon, tip);
             b.addActionListener(e -> action.run());
+            arrows(b);
             JButton arrow = new JButton(Icons.get("keyboard_arrow_down", 14, Theme.palette().textDim()));
             arrow.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-            arrow.setFocusable(false);
+            Keys.tabOnly(arrow);
+            arrows(arrow);
             arrow.setToolTipText(tip);
             arrow.setMargin(new java.awt.Insets(0, 0, 0, 0));
             arrow.addActionListener(e -> menu.get().show(arrow, 0, arrow.getHeight()));
@@ -267,7 +291,7 @@ public final class Ribbon extends JPanel {
         b.setVerticalTextPosition(SwingConstants.BOTTOM);
         b.setHorizontalTextPosition(SwingConstants.CENTER);
         b.setFont(b.getFont().deriveFont(Font.PLAIN, Theme.size(12f)));
-        b.setFocusable(false);
+        Keys.tabOnly(b);
         b.setMargin(new java.awt.Insets(2, 5, 2, 5));
         b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
         b.putClientProperty(FlatClientProperties.STYLE,
@@ -290,6 +314,20 @@ public final class Ribbon extends JPanel {
                     select(TabLabel.this.name);
                 }
             });
+            Keys.clickable(this, () -> {
+                select(name);
+                Keys.focusFirst(rows.get(name));
+            });
+            Keys.bind(this, "DOWN", () -> {
+                select(name);
+                Keys.focusFirst(rows.get(name));
+            });
+            Keys.bind(this, "LEFT", () -> focusTab(place() - 1));
+            Keys.bind(this, "RIGHT", () -> focusTab(place() + 1));
+        }
+
+        private int place() {
+            return List.copyOf(tabs.keySet()).indexOf(name);
         }
 
         @Override
@@ -310,7 +348,7 @@ public final class Ribbon extends JPanel {
     public static JButton appMenuButton(Supplier<JPopupMenu> menu) {
         JButton b = new JButton(Icons.get("menu", 18));
         b.putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        b.setFocusable(false);
+        Keys.tabOnly(b);
         b.setToolTipText("Application menu");
         b.addActionListener(e -> menu.get().show(b, 0, b.getHeight()));
         return b;

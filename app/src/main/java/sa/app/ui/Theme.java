@@ -52,6 +52,7 @@ public final class Theme {
         UIManager.put("LabelUI", PlainLabelUI.class.getName());
         Font f = UIManager.getFont("defaultFont");
         base = f != null ? f.getSize2D() : 12f;
+        Keys.enterPressesButtons();
         FlatLaf.updateUI();
     }
 

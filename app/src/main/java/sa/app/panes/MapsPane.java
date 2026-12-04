@@ -382,7 +382,7 @@ public final class MapsPane {
         b.add(name, BorderLayout.CENTER);
         b.add(more, BorderLayout.SOUTH);
         b.setToolTipText(tip);
-        b.setFocusable(false);
+        sa.app.ui.Keys.tabOnly(b);
         b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(Theme.palette().line()),
             BorderFactory.createEmptyBorder(6, 1, arrow ? 2 : 14, 1)));
         b.setPreferredSize(new java.awt.Dimension(Math.round(Theme.size(70f)), Math.round(Theme.size(70f))));

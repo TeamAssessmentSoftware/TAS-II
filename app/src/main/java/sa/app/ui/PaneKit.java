@@ -139,7 +139,7 @@ public final class PaneKit {
         b.setToolTipText(action == null ? tip + ". " + LATER : tip);
         b.putClientProperty(com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE,
             com.formdev.flatlaf.FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON);
-        b.setFocusable(false);
+        Keys.tabOnly(b);
         if (label != null) {
             b.setVerticalTextPosition(javax.swing.SwingConstants.BOTTOM);
             b.setHorizontalTextPosition(javax.swing.SwingConstants.CENTER);
