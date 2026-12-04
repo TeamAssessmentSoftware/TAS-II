@@ -1,0 +1,16 @@
+.gradle/
+build/
+buildSrc/.kotlin/
+native/build/
+*.class
+*.log
+.idea/
+*.iml
+.vscode/
+out/
+
+# Secret files.
+.env
+*.pem
+*.key
+__pycache__/

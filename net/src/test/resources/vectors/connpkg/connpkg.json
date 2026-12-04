@@ -1,0 +1,31 @@
+{
+  "generator": "FreeTAKServer FreeTAKServer-2.2.1",
+  "cases": [
+    {
+      "file": "fts-mobile.zip",
+      "description": "FreeTAKServer_127.0.0.1",
+      "host": "127.0.0.1",
+      "port": 8089,
+      "protocol": "ssl",
+      "trustStoreName": "127-0-0-1_FreeTAKServer-2-2-1_kabv9gvh5c62o1jk0204511nlfx4bgc6.p12",
+      "trustStore": "placeholder 127-0-0-1_FreeTAKServer-2-2-1_kabv9gvh5c62o1jk0204511nlfx4bgc6.p12",
+      "trustStorePassword": "supersecret",
+      "clientCertName": "vectoruser.p12",
+      "clientCert": "placeholder vectoruser.p12",
+      "clientCertPassword": "supersecret"
+    },
+    {
+      "file": "fts-wintak.zip",
+      "description": "FreeTAKServer_127.0.0.1",
+      "host": "127.0.0.1",
+      "port": 8089,
+      "protocol": "ssl",
+      "trustStoreName": "127-0-0-1_FreeTAKServer-2-2-1_kabv9gvh5c62o1jk0204511nlfx4bgc6.p12",
+      "trustStore": "placeholder 127-0-0-1_FreeTAKServer-2-2-1_kabv9gvh5c62o1jk0204511nlfx4bgc6.p12",
+      "trustStorePassword": "supersecret",
+      "clientCertName": "vectorwintak.p12",
+      "clientCert": "placeholder vectorwintak.p12",
+      "clientCertPassword": "supersecret"
+    }
+  ]
+}

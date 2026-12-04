@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<event version="2.0" uid="ANDROID-0123456789abcdef-9-1-1" type="b-a-o-tbl" time="2026-11-28T09:40:27.579Z" start="2026-11-28T09:40:27.579Z" stale="2026-11-28T09:40:37.579Z" how="h-e" access="Undefined"><point lat="38.8888308" lon="-77.0353" hae="-24.421" ce="9999999.0" le="9999999.0"/><detail><link uid="ANDROID-0123456789abcdef" type="a-f-G-U-C" relation="p-p"/><contact callsign="BADER-Alert"/><emergency type="911 Alert">BADER</emergency></detail></event>

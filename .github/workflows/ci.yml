@@ -1,0 +1,46 @@
+name: ci
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
+      # Throwaway keyring for the keychain test on Linux.
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends gnome-keyring dbus-daemon
+      # Runs the unit and architecture tests, including the keychain test.
+      - if: runner.os != 'Linux'
+        run: ./gradlew test --console=plain
+        shell: bash
+        env:
+          SA_TEST_KEYCHAIN: '1'
+      - if: runner.os == 'Linux'
+        run: >-
+          dbus-run-session -- sh -c
+          'printf ci | gnome-keyring-daemon --unlock --components=secrets > /dev/null && ./gradlew test --console=plain'
+        env:
+          SA_TEST_KEYCHAIN: '1'
+      # Keeps each system's test results.
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-results-${{ runner.os }}
+          path: '*/build/test-results/test/*.xml'
+          retention-days: 7

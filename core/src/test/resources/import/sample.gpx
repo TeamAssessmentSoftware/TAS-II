@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="sample" xmlns="http://www.topografix.com/GPX/1/1">
+  <wpt lat="38.8895" lon="-77.0353"><ele>12.5</ele><name>Monument</name><desc>Washington &amp; Lincoln</desc></wpt>
+  <wpt lat="-33.8568" lon="151.2153"><name>Opera</name></wpt>
+  <wpt lat="0" lon="0"></wpt>
+  <rte><name>Mall walk</name><desc>east to west</desc>
+    <rtept lat="38.8899" lon="-77.0091"><name>Capitol</name></rtept>
+    <rtept lat="38.8895" lon="-77.0353"/>
+    <rtept lat="38.8893" lon="-77.0502"><ele>7</ele></rtept>
+  </rte>
+  <trk><name>Morning run</name>
+    <trkseg>
+      <trkpt lat="46.8529" lon="-121.7604"><ele>4392.0</ele><time>2026-11-28T10:00:00Z</time></trkpt>
+      <trkpt lat="46.8500" lon="-121.7550"><ele>4300.4</ele></trkpt>
+    </trkseg>
+    <trkseg>
+      <trkpt lat="46.8400" lon="-121.7400"/>
+      <trkpt lat="46.8390" lon="-121.7350"/>
+      <trkpt lat="46.8380" lon="-121.7300"/>
+    </trkseg>
+  </trk>
+</gpx>
