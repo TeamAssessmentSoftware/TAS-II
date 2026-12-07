@@ -23,13 +23,13 @@ Windows, in PowerShell:
 irm https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.ps1 | iex
 ```
 
-On Linux the command picks the package for your distribution (deb, rpm or pacman, or the tar.gz elsewhere), checks it against the release's SHA256SUMS and opens TAS II's ports in UFW or firewalld: UDP 6969 and 17012, TCP 4242 to 4251. Remove it with `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sudo sh -s remove`.
+On Linux the command picks the package for your distribution (deb, rpm, pacman, Alpine apk or Void xbps, or the tar.gz elsewhere) on x86_64 or ARM64, with glibc or musl. It checks the package against the release's SHA256SUMS and opens TAS II's ports in UFW, firewalld, iptables or nftables: UDP 6969 and 17012, TCP 4242 to 4251. Remove it with `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sudo sh -s remove`.
 
 On read-only (atomic) Linux, such as Fedora Silverblue and Kinoite, Bazzite, Bluefin, SteamOS, openSUSE Aeon and NixOS, the command installs the AppImage for your user account in `~/.local/opt/tas-ii`, adds it to the app menu and opens the ports when a firewall is running. To ask for that install on any Linux, run `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sh -s atomic`. Remove it with `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sh -s remove`.
 
 On macOS 13.3 or later it puts TAS II in Applications, or in your own Applications folder when the shared one is not writable. The build is for Intel Macs and runs on Apple silicon through Rosetta 2. Remove it with `curl -fsSL https://github.com/TeamAssessmentSoftware/TAS-II/releases/latest/download/install.sh | sh -s remove`.
 
-On 64-bit Windows it installs for your user only, in `%LOCALAPPDATA%\Programs\TAS II`, with a Start menu shortcut and an entry in Settings, Apps, where Uninstall removes it. Computers without OpenGL 4.1, such as virtual machines, draw the map with the Mesa software renderer that comes with it. Windows on Arm should run the x64 build through emulation, but that is not tested yet.
+On 64-bit Windows it installs for your user only, in `%LOCALAPPDATA%\Programs\TAS II`, with a Start menu shortcut and an entry in Settings, Apps, where Uninstall removes it. Computers without OpenGL 4.1, such as virtual machines, draw the map with the Mesa software renderer that comes with it. Windows on Arm gets the native ARM64 build, which has not been tested on Arm hardware yet. It has no software renderer, so it needs a graphics driver with OpenGL 4.1.
 
 Settings are in `~/.config/tas2` on Linux, `%APPDATA%\Team Assessment Software\TAS II` on Windows and `~/Library/Application Support/TAS II` on macOS. Map tiles are cached in `~/.cache/tas2` on Linux, `%LOCALAPPDATA%\Team Assessment Software\TAS II\cache` on Windows and `~/Library/Caches/TAS II` on macOS.
 
