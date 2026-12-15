@@ -23,22 +23,15 @@ class ArchitectureTest {
     void coreIsPure() {
         noClasses().that().resideInAPackage("sa.core..")
             .should().dependOnClassesThat().resideInAnyPackage("java.awt..", "javax.swing..", "java.lang.foreign..",
-                "org.lwjgl..", "sa.engine..", "sa.net..", "sa.app..")
+                "sa.engine..", "sa.net..", "sa.app..")
             .check(classes);
     }
 
-    // Only the Cesium binding and keychains may use native code.
+    // Only the engine binding and keychains may use native code.
     @Test
-    void onlyTheCesiumBindingAndKeychainsUseForeignMemory() {
-        noClasses().that().resideOutsideOfPackages("sa.engine.cesium..", "sa.app.keychain..")
+    void onlyTheEngineBindingAndKeychainsUseForeignMemory() {
+        noClasses().that().resideOutsideOfPackages("sa.engine.bridge..", "sa.app.keychain..")
             .should().dependOnClassesThat().resideInAPackage("java.lang.foreign..")
-            .check(classes);
-    }
-
-    @Test
-    void onlyTheRendererUsesLwjgl() {
-        noClasses().that().resideOutsideOfPackage("sa.engine.gl..")
-            .should().dependOnClassesThat().resideInAPackage("org.lwjgl..")
             .check(classes);
     }
 

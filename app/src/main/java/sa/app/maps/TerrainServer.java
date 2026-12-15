@@ -20,7 +20,11 @@ public final class TerrainServer implements AutoCloseable {
     // One level below the height tiles' zoom 15.
     private static final int MAX_LEVEL = 14;
     private static final int GRID = 65;
-    private static final Pattern TILE = Pattern.compile("^/terrain/(\\d{1,2})/(\\d{1,6})/(\\d{1,6})\\.terrain$");
+    // Changes whenever meshes are built differently, so tiles cached from older builds are not reused.
+    private static final int MESH_VERSION = 2;
+    private static final Pattern LAYER = Pattern.compile("^/terrain/v[0-9a-f-]{1,40}/layer\\.json$");
+    private static final Pattern TILE =
+        Pattern.compile("^/terrain/v[0-9a-f-]{1,40}/(\\d{1,2})/(\\d{1,6})/(\\d{1,6})\\.terrain$");
 
     private final HttpServer http;
     private final Elevation elevation;
@@ -34,9 +38,10 @@ public final class TerrainServer implements AutoCloseable {
         LOG.info("terrain on {}", layerUrl());
     }
 
-    /** Address of the terrain's layer.json. */
+    /** Address of the terrain's layer.json, which names the mesh version and the user's loaded elevation files. */
     public String layerUrl() {
-        return "http://127.0.0.1:" + http.getAddress().getPort() + "/terrain/layer.json";
+        return "http://127.0.0.1:" + http.getAddress().getPort() + "/terrain/v" + MESH_VERSION + "-"
+            + elevation.localVersion() + "/layer.json";
     }
 
     private void handle(HttpExchange x) throws IOException {
@@ -44,7 +49,7 @@ public final class TerrainServer implements AutoCloseable {
             String path = x.getRequestURI().getPath();
             if (!"GET".equals(x.getRequestMethod())) {
                 send(x, 405, "text/plain", new byte[0], null);
-            } else if (path.equals("/terrain/layer.json")) {
+            } else if (LAYER.matcher(path).matches()) {
                 send(x, 200, "application/json", layer().getBytes(StandardCharsets.UTF_8), "max-age=86400");
             } else {
                 Matcher m = TILE.matcher(path);
@@ -68,8 +73,8 @@ public final class TerrainServer implements AutoCloseable {
         double size = 180.0 / (1 << z);
         double west = -180 + col * size;
         double south = -90 + row * size;
-        // The 65 by 65 mesh gets two height pixels per sample from the tile's own zoom.
-        int heightZoom = Math.min(15, z);
+        // One zoom below the tile's own gives one height pixel per mesh sample, all the detail 65 samples can show.
+        int heightZoom = Math.max(0, z - 1);
         try {
             // Tiles the user's elevation files cover need nothing from the network.
             if (!elevation.coveredLocally(west, south, west + size, south + size)) {

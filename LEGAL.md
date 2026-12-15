@@ -31,8 +31,6 @@ These parts keep their own licenses:
 | Part | License |
 | --- | --- |
 | Cesium Native, by Cesium GS, Inc., and the libraries it uses | Apache 2.0, and each library's own license |
-| LWJGL | BSD 3-Clause |
-| JOML | MIT |
 | FlatLaf | Apache 2.0 |
 | JSVG | MIT |
 | Gson | Apache 2.0 |
@@ -41,7 +39,8 @@ These parts keep their own licenses:
 | SQLite | Public domain |
 | SLF4J | MIT |
 | Material Symbols icons, by Google | Apache 2.0 |
-| Eclipse Temurin Java runtime, in the installers | GPL 2.0 with the Classpath Exception |
+| Eclipse Temurin Java runtime, in the installers other than the musl Linux packages | GPL 2.0 with the Classpath Exception |
+| BellSoft Liberica Java runtime, in the musl Linux packages | GPL 2.0 with the Classpath Exception |
 | Blue Marble world image, by NASA Earth Observatory | Public domain |
 
 ## Maps, elevation and search

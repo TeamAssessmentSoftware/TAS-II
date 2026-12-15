@@ -2,6 +2,7 @@
 build/
 buildSrc/.kotlin/
 native/build/
+native/build-arm64/
 *.class
 *.log
 .idea/

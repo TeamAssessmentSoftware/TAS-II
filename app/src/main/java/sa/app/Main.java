@@ -41,7 +41,7 @@ public final class Main {
         Product.clearCacheIfAsked();
         Product.makePrivate(Product.dataDir(), Product.cacheDir());
         Settings settings = Settings.load();
-        sa.engine.gl.XWindows.allowFrameless();
+        sa.engine.XWindows.allowFrameless();
         Theme.install(Palette.TAKX);
         // Standard detail lets each imagery texel cover two screen pixels, halving the data for a softer map.
         if (System.getProperty("sa.imagery.sse") == null) {
@@ -109,7 +109,7 @@ public final class Main {
         }
         // Restores the last project before adding anything new.
         if (app.terrain != null) {
-            layers.setTerrainUrl(app.terrain.layerUrl());
+            layers.setTerrainUrl(app.terrain::layerUrl);
         }
         layers.restoreSurface();
         app.projects.loadCurrent();

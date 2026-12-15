@@ -5,9 +5,19 @@ import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
 import java.awt.Graphics2D;
+import java.awt.RenderingHints;
+import java.awt.Shape;
+import java.awt.font.FontRenderContext;
+import java.awt.geom.AffineTransform;
 import java.awt.geom.Path2D;
 import java.awt.geom.Point2D;
+import java.awt.geom.Rectangle2D;
+import java.awt.image.BufferedImage;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.function.BiFunction;
 import sa.core.coord.Gars;
@@ -21,8 +31,51 @@ final class Grids {
     private static final double[] DEGREE_STEPS = {30, 15, 10, 5, 2, 1, 0.5, 0.25, 1 / 6.0, 1 / 12.0, 1 / 30.0,
         1 / 60.0, 1 / 120.0, 1 / 360.0};
     private static final int SAMPLES = 48;
+    private static final int MAX_LABELS = 2048;
+    // Room around a label's text for its dark outline.
+    private static final int LABEL_PAD_PX = 2;
+    private static final float OUTLINE_WIDTH_PX = 2.5f;
+    private static final Color OUTLINE = new Color(0, 0, 0, 200);
+    // Dark band under every grid line so it reads on bright imagery.
+    private static final Color CASING = new Color(0, 0, 0, 90);
+    private static final float CASING_EXTRA_PX = 2f;
+    private static final Color SQUARE_LABEL = new Color(120, 240, 255);
+    // Meters along one degree of latitude, near enough for choosing a grid spacing.
+    private static final double METERS_PER_DEGREE_LAT = 111_320.0;
+    // Wanted screen distance between lines of latitude and longitude.
+    private static final double LAT_LON_SPACING_PX = 140;
+    // Gap between a line and its label, how far top labels sit below the edge, and how far in left labels start.
+    private static final double LABEL_GAP_PX = 3;
+    private static final double TOP_LABEL_DROP_PX = 14;
+    private static final double LEFT_LABEL_INSET_PX = 60;
+    // GARS cells are 30 minutes, quadrants 15 minutes and keypads 5 minutes, named with 5, 6 and 7 characters.
+    private static final double GARS_CELL_DEG = 0.5;
+    private static final double GARS_QUADRANT_DEG = 0.25;
+    private static final double GARS_KEYPAD_DEG = 1 / 12.0;
+    private static final int GARS_CELL_NAME_LENGTH = 5;
+    private static final int GARS_QUADRANT_NAME_LENGTH = 6;
+    private static final int GARS_KEYPAD_NAME_LENGTH = 7;
+    // Screen width of a GARS cell from which quadrants, then keypads, are drawn and named.
+    private static final double GARS_QUADRANTS_FROM_PX = 220;
+    private static final double GARS_KEYPADS_FROM_PX = 900;
+
+    // Labels already drawn with their outline, reused on every frame that shows them.
+    private static final Map<LabelKey, BufferedImage> LABELS = new LinkedHashMap<>(256, 0.75f, true) {
+        @Override
+        protected boolean removeEldestEntry(Map.Entry<LabelKey, BufferedImage> eldest) {
+            return size() > MAX_LABELS;
+        }
+    };
 
     private Grids() {
+    }
+
+    /** What a drawn label depends on. */
+    private record LabelKey(String text, int rgb, Font font, double scale) {
+    }
+
+    /** A label waiting to be drawn over the grid lines, with its baseline start. */
+    private record Placed(String text, double x, double y) {
     }
 
     /** Visible area of the globe in degrees as south, north, west and east, with east possibly past 180. */
@@ -82,48 +135,61 @@ final class Grids {
 
     /** Draws lines of latitude and longitude, each labeled once along the top or left edge. */
     static void latLon(Graphics2D g, Surface s, View v) {
-        double step = pick(v.metersPerPixel() * 140 / 111_320.0);
+        double step = pick(v.metersPerPixel() * LAT_LON_SPACING_PX / METERS_PER_DEGREE_LAT);
         Color line = new Color(255, 255, 255, 170);
         BasicStroke stroke = new BasicStroke(1.2f);
         g.setFont(g.getFont().deriveFont(Font.BOLD, 11f));
+        Path2D.Double lines = new Path2D.Double();
+        List<Placed> labels = new ArrayList<>();
         for (double lon = Math.ceil(v.west() / step) * step; lon <= v.east(); lon += step) {
             double lo = lon;
-            Point2D.Double top = polyline(g, s, (t, u) -> GeoPoint.of(v.south() + (v.north() - v.south()) * t, lo),
-                line, stroke, (a, b) -> true, true);
+            Point2D.Double top = trace(lines, s, (t, u) -> GeoPoint.of(v.south() + (v.north() - v.south()) * t, lo),
+                (a, b) -> true, true);
             if (top != null) {
-                label(g, degrees(lo, false, step), top.x + 3, Math.max(top.y, 0) + 14, Color.WHITE);
+                labels.add(new Placed(degrees(lo, false, step), top.x + LABEL_GAP_PX, Math.max(top.y, 0) + TOP_LABEL_DROP_PX));
             }
         }
         for (double lat = Math.ceil(v.south() / step) * step; lat <= v.north(); lat += step) {
             double la = lat;
-            Point2D.Double left = polyline(g, s, (t, u) -> GeoPoint.of(la, v.west() + (v.east() - v.west()) * t),
-                line, stroke, (a, b) -> true, false);
+            Point2D.Double left = trace(lines, s, (t, u) -> GeoPoint.of(la, v.west() + (v.east() - v.west()) * t),
+                (a, b) -> true, false);
             if (left != null) {
-                label(g, degrees(la, true, step), Math.max(left.x, 0) + 60, left.y - 3, Color.WHITE);
+                labels.add(new Placed(degrees(la, true, step), Math.max(left.x, 0) + LEFT_LABEL_INSET_PX, left.y - LABEL_GAP_PX));
             }
+        }
+        stroke(g, lines, line, stroke);
+        for (Placed l : labels) {
+            label(g, l.text(), l.x(), l.y(), Color.WHITE);
         }
     }
 
     /** Draws GARS 30 minute cells, then quadrants and keypads as the view closes in, with cell names. */
     static void gars(Graphics2D g, Surface s, View v) {
-        double cellPx = 0.5 * 111_320.0 / v.metersPerPixel();
+        double cellPx = GARS_CELL_DEG * METERS_PER_DEGREE_LAT / v.metersPerPixel();
         if (cellPx < 25) {
             return;
         }
         Color line = new Color(255, 214, 0, 200);
-        lines(g, s, v, 0.5, 0.5, line, 1.6f);
-        if (cellPx > 220) {
-            lines(g, s, v, 0.25, 0.25, new Color(255, 214, 0, 150), 1f);
+        lines(g, s, v, GARS_CELL_DEG, GARS_CELL_DEG, line, 1.6f);
+        if (cellPx > GARS_QUADRANTS_FROM_PX) {
+            lines(g, s, v, GARS_QUADRANT_DEG, GARS_QUADRANT_DEG, new Color(255, 214, 0, 150), 1f);
         }
-        if (cellPx > 900) {
-            lines(g, s, v, 1 / 12.0, 1 / 12.0, new Color(255, 214, 0, 110), 0.8f);
+        if (cellPx > GARS_KEYPADS_FROM_PX) {
+            lines(g, s, v, GARS_KEYPAD_DEG, GARS_KEYPAD_DEG, new Color(255, 214, 0, 110), 0.8f);
         }
         if (cellPx < 60) {
             return;
         }
         g.setFont(g.getFont().deriveFont(Font.BOLD, 12f));
-        double labelStep = cellPx > 900 ? 1 / 12.0 : cellPx > 220 ? 0.25 : 0.5;
-        int len = cellPx > 900 ? 7 : cellPx > 220 ? 6 : 5;
+        double labelStep = GARS_CELL_DEG;
+        int len = GARS_CELL_NAME_LENGTH;
+        if (cellPx > GARS_KEYPADS_FROM_PX) {
+            labelStep = GARS_KEYPAD_DEG;
+            len = GARS_KEYPAD_NAME_LENGTH;
+        } else if (cellPx > GARS_QUADRANTS_FROM_PX) {
+            labelStep = GARS_QUADRANT_DEG;
+            len = GARS_QUADRANT_NAME_LENGTH;
+        }
         for (double lat = Math.floor(v.south() / labelStep) * labelStep; lat < v.north(); lat += labelStep) {
             for (double lon = Math.floor(v.west() / labelStep) * labelStep; lon < v.east(); lon += labelStep) {
                 double cLat = lat + labelStep / 2;
@@ -143,18 +209,19 @@ final class Grids {
             return;
         }
         BasicStroke stroke = new BasicStroke(1.8f);
+        Path2D.Double zones = new Path2D.Double();
         // Zone edges, with the Norway and Svalbard exceptions.
         for (double lon = Math.floor(v.west() / 6) * 6; lon <= v.east(); lon += 6) {
             double lo = lon;
-            polyline(g, s, (t, u) -> GeoPoint.of(south + (north - south) * t, lo), zoneLine, stroke,
-                (la, x) -> !hiddenZoneEdge(la, GeoPoint.normalizeLongitude(lo)));
+            trace(zones, s, (t, u) -> GeoPoint.of(south + (north - south) * t, lo),
+                (la, x) -> !hiddenZoneEdge(la, GeoPoint.normalizeLongitude(lo)), true);
         }
         for (double[] extra : new double[][] {{56, 64, 3}, {72, 84, 9}, {72, 84, 21}, {72, 84, 33}}) {
             double lo = extra[2];
             double a = Math.max(extra[0], south);
             double b = Math.min(extra[1], north);
             if (a < b) {
-                polyline(g, s, (t, u) -> GeoPoint.of(a + (b - a) * t, lo), zoneLine, stroke, (la, x) -> true);
+                trace(zones, s, (t, u) -> GeoPoint.of(a + (b - a) * t, lo), (la, x) -> true, true);
             }
         }
         for (double lat = -80; lat <= 84; lat = lat == 72 ? 84 : lat + 8) {
@@ -162,10 +229,10 @@ final class Grids {
                 continue;
             }
             double la = lat;
-            polyline(g, s, (t, u) -> GeoPoint.of(la, v.west() + (v.east() - v.west()) * t), zoneLine, stroke,
-                (x, y) -> true);
+            trace(zones, s, (t, u) -> GeoPoint.of(la, v.west() + (v.east() - v.west()) * t), (x, y) -> true, true);
         }
-        double zonePx = 6 * 111_320.0 / v.metersPerPixel();
+        stroke(g, zones, zoneLine, stroke);
+        double zonePx = 6 * METERS_PER_DEGREE_LAT / v.metersPerPixel();
         g.setFont(g.getFont().deriveFont(Font.BOLD, 13f));
         if (zonePx > 60 && zonePx < 4000) {
             for (double lat = -76; lat < 84; lat += 8) {
@@ -207,6 +274,8 @@ final class Grids {
         double south = Math.max(v.south(), -80);
         double north = Math.min(v.north(), 84);
         BasicStroke stroke = new BasicStroke(width);
+        Path2D.Double lines = new Path2D.Double();
+        List<Placed> names = new ArrayList<>();
         for (double zw = Math.floor(v.west() / 6) * 6; zw < v.east(); zw += 6) {
             double west = Math.max(zw, v.west());
             double east = Math.min(zw + 6, v.east());
@@ -237,14 +306,13 @@ final class Grids {
             };
             for (double x = Math.ceil(e[0] / size) * size; x <= e[1]; x += size) {
                 double xx = x;
-                polyline(g, s, (t, u) -> at.apply(xx, n[0] + (n[1] - n[0]) * t), color, stroke, inside);
+                trace(lines, s, (t, u) -> at.apply(xx, n[0] + (n[1] - n[0]) * t), inside, true);
             }
             for (double y = Math.ceil(n[0] / size) * size; y <= n[1]; y += size) {
                 double yy = y;
-                polyline(g, s, (t, u) -> at.apply(e[0] + (e[1] - e[0]) * t, yy), color, stroke, inside);
+                trace(lines, s, (t, u) -> at.apply(e[0] + (e[1] - e[0]) * t, yy), inside, true);
             }
             if (labels) {
-                g.setFont(g.getFont().deriveFont(Font.BOLD, 12f));
                 for (double x = Math.floor(e[0] / size) * size; x < e[1]; x += size) {
                     for (double y = Math.floor(n[0] / size) * size; y < n[1]; y += size) {
                         GeoPoint c = at.apply(x + size / 2, y + size / 2);
@@ -252,44 +320,40 @@ final class Grids {
                             continue;
                         }
                         String name = Mgrs.format(c.latitude(), c.longitude(), 0).replace(" ", "");
-                        s.project(c).ifPresent(p -> centered(g, name, p, new Color(120, 240, 255)));
+                        s.project(c).ifPresent(p -> names.add(new Placed(name, p.x, p.y)));
                     }
                 }
             }
+        }
+        stroke(g, lines, color, stroke);
+        g.setFont(g.getFont().deriveFont(Font.BOLD, 12f));
+        for (Placed name : names) {
+            centered(g, name.text(), new Point2D.Double(name.x(), name.y()), SQUARE_LABEL);
         }
     }
 
     // Draws parallels and meridians at the given spacing across the view.
     private static void lines(Graphics2D g, Surface s, View v, double latStep, double lonStep, Color color,
                               float width) {
-        BasicStroke stroke = new BasicStroke(width);
+        Path2D.Double lines = new Path2D.Double();
         for (double lon = Math.ceil(v.west() / lonStep) * lonStep; lon <= v.east(); lon += lonStep) {
             double lo = lon;
-            polyline(g, s, (t, u) -> GeoPoint.of(v.south() + (v.north() - v.south()) * t, lo), color, stroke,
-                (a, b) -> true);
+            trace(lines, s, (t, u) -> GeoPoint.of(v.south() + (v.north() - v.south()) * t, lo), (a, b) -> true, true);
         }
         for (double lat = Math.ceil(v.south() / latStep) * latStep; lat <= v.north(); lat += latStep) {
             double la = lat;
-            polyline(g, s, (t, u) -> GeoPoint.of(la, v.west() + (v.east() - v.west()) * t), color, stroke,
-                (a, b) -> true);
+            trace(lines, s, (t, u) -> GeoPoint.of(la, v.west() + (v.east() - v.west()) * t), (a, b) -> true, true);
         }
+        stroke(g, lines, color, new BasicStroke(width));
     }
 
-    private static void polyline(Graphics2D g, Surface s, BiFunction<Double, Double, GeoPoint> curve, Color color,
-                                 BasicStroke stroke, BiFunction<Double, Double, Boolean> keep) {
-        polyline(g, s, curve, color, stroke, keep, true);
-    }
-
-    // Samples a curve, draws the parts that face the camera and pass the keep test, and returns its top or left end.
-    private static Point2D.Double polyline(Graphics2D g, Surface s, BiFunction<Double, Double, GeoPoint> curve,
-                                           Color color, BasicStroke stroke, BiFunction<Double, Double, Boolean> keep,
-                                           boolean topmost) {
+    // Samples a curve into the path, keeping the parts that face the camera and pass the keep test, and returns its top or left end.
+    private static Point2D.Double trace(Path2D.Double path, Surface s, BiFunction<Double, Double, GeoPoint> curve,
+                                        BiFunction<Double, Double, Boolean> keep, boolean topmost) {
         Point2D.Double end = null;
         int w = s.camera().width();
         int h = s.camera().height();
-        Path2D.Double path = new Path2D.Double();
         boolean down = false;
-        boolean any = false;
         for (int i = 0; i <= SAMPLES; i++) {
             GeoPoint p = curve.apply(i / (double) SAMPLES, 0.0);
             Optional<Point2D.Double> at = keep.apply(p.latitude(), p.longitude()) ? s.project(p) : Optional.empty();
@@ -303,22 +367,26 @@ final class Grids {
                 end = q;
             }
             if (down) {
-                path.lineTo(at.get().x, at.get().y);
+                path.lineTo(q.x, q.y);
             } else {
-                path.moveTo(at.get().x, at.get().y);
+                path.moveTo(q.x, q.y);
                 down = true;
             }
-            any = true;
-        }
-        if (any) {
-            g.setStroke(new BasicStroke(stroke.getLineWidth() + 2f));
-            g.setColor(new Color(0, 0, 0, 90));
-            g.draw(path);
-            g.setStroke(stroke);
-            g.setColor(color);
-            g.draw(path);
         }
         return end;
+    }
+
+    // Draws all lines of one style at once, casing first, since every separate draw rasterizes its whole bounding box.
+    private static void stroke(Graphics2D g, Path2D.Double lines, Color color, BasicStroke stroke) {
+        if (lines.getCurrentPoint() == null) {
+            return;
+        }
+        g.setStroke(new BasicStroke(stroke.getLineWidth() + CASING_EXTRA_PX));
+        g.setColor(CASING);
+        g.draw(lines);
+        g.setStroke(stroke);
+        g.setColor(color);
+        g.draw(lines);
     }
 
     // Grid spacing in degrees closest to the wanted one.
@@ -334,7 +402,12 @@ final class Grids {
     // Degree label with minutes or seconds when the spacing needs them.
     private static String degrees(double value, boolean lat, double step) {
         double v = lat ? value : GeoPoint.normalizeLongitude(value);
-        char hemi = lat ? (v < 0 ? 'S' : 'N') : (v < 0 ? 'W' : 'E');
+        char hemi;
+        if (lat) {
+            hemi = v < 0 ? 'S' : 'N';
+        } else {
+            hemi = v < 0 ? 'W' : 'E';
+        }
         double a = Math.abs(v);
         int d = (int) Math.floor(a + 1e-9);
         if (step >= 1) {
@@ -353,14 +426,36 @@ final class Grids {
         label(g, text, p.x - fm.stringWidth(text) / 2.0, p.y + fm.getAscent() / 2.0 - 1, color);
     }
 
-    // Text with a dark outline so it reads on any imagery.
+    // Text with a dark outline so it reads on any imagery, with its baseline starting at x and y.
     private static void label(Graphics2D g, String text, double x, double y, Color color) {
-        java.awt.Shape outline = g.getFont().createGlyphVector(g.getFontRenderContext(), text)
-            .getOutline((float) x, (float) y);
-        g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(new Color(0, 0, 0, 200));
+        double scale = g.getTransform().getScaleX();
+        Font font = g.getFont();
+        BufferedImage img = LABELS.computeIfAbsent(new LabelKey(text, color.getRGB(), font, scale), Grids::drawLabel);
+        int ascent = g.getFontMetrics().getAscent();
+        g.drawImage(img, (int) Math.round(x) - LABEL_PAD_PX, (int) Math.round(y) - ascent - LABEL_PAD_PX,
+            (int) Math.ceil(img.getWidth() / scale), (int) Math.ceil(img.getHeight() / scale), null);
+    }
+
+    // Draws one label and its outline into an image at the screen's pixel scale.
+    private static BufferedImage drawLabel(LabelKey key) {
+        FontRenderContext frc = new FontRenderContext(AffineTransform.getScaleInstance(key.scale(), key.scale()), true, true);
+        Rectangle2D bounds = key.font().getStringBounds(key.text(), frc);
+        float ascent = key.font().getLineMetrics(key.text(), frc).getAscent();
+        double width = bounds.getWidth() + 2 * LABEL_PAD_PX;
+        double height = bounds.getHeight() + 2 * LABEL_PAD_PX;
+        BufferedImage img = new BufferedImage((int) Math.ceil(width * key.scale()), (int) Math.ceil(height * key.scale()),
+            BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.scale(key.scale(), key.scale());
+        Shape outline = key.font().createGlyphVector(g.getFontRenderContext(), key.text())
+            .getOutline(LABEL_PAD_PX, LABEL_PAD_PX + ascent);
+        g.setStroke(new BasicStroke(OUTLINE_WIDTH_PX, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(OUTLINE);
         g.draw(outline);
-        g.setColor(color);
+        g.setColor(new Color(key.rgb(), true));
         g.fill(outline);
+        g.dispose();
+        return img;
     }
 }

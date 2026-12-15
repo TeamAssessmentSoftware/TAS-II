@@ -88,7 +88,7 @@ class UpdaterTest {
     void appImageUpdateReplacesTheFileAndStartsIt() throws Exception {
         Path marker = tmp.resolve("started");
         byte[] fresh = ("#!/bin/sh\necho new > '" + marker + "'\n").getBytes(StandardCharsets.UTF_8);
-        String name = "TAS_II-0.1.3-x86_64.AppImage";
+        String name = "TAS_II-0.1.3-" + ("aarch64".equals(System.getProperty("os.arch")) ? "aarch64" : "x86_64") + ".AppImage";
         HttpServer server = release(Map.of(name, fresh));
         try {
             Path app = tmp.resolve("TAS_II.AppImage");

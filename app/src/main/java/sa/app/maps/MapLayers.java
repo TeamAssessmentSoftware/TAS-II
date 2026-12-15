@@ -5,6 +5,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.function.Supplier;
 import sa.app.Settings;
 import sa.app.globe.GlobePane;
 import sa.engine.GlobeEngine;
@@ -71,7 +72,7 @@ public final class MapLayers {
     private List<String> paneOrder = List.of();
     private String surface = "ellipsoid";
     // Terrain server address, or null.
-    private String terrainUrl;
+    private Supplier<String> terrainUrl;
     // Borders, which stay above every listed layer.
     private LayerId borders;
 
@@ -314,8 +315,8 @@ public final class MapLayers {
         return surface;
     }
 
-    /** Sets the terrain server address. */
-    public void setTerrainUrl(String url) {
+    /** Sets where the terrain server address comes from, asked again each time terrain is applied. */
+    public void setTerrainUrl(Supplier<String> url) {
         terrainUrl = url;
     }
 
@@ -335,7 +336,7 @@ public final class MapLayers {
         if ("ellipsoid".equals(applied)) {
             engine.setSurface(new TilesetSource.Ellipsoid("Ellipsoid"));
         } else if ("terrain".equals(applied)) {
-            engine.setSurface(new TilesetSource.Url("World Terrain", terrainUrl, java.util.Map.of()));
+            engine.setSurface(new TilesetSource.Url("World Terrain", terrainUrl.get(), java.util.Map.of()));
         } else {
             engine.setSurface(MapCatalog.tileset(applied, settings));
         }

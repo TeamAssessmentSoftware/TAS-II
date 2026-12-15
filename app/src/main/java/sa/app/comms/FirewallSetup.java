@@ -1,5 +1,6 @@
 package sa.app.comms;
 
+import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -94,13 +95,13 @@ public final class FirewallSetup {
             return Result.NOT_NEEDED;
         }
         boolean ufw = Files.isExecutable(Path.of("/usr/sbin/ufw")) && ufwEnabled();
-        boolean firewalld = run(List.of("systemctl", "is-active", "--quiet", "firewalld"), 10) == 0;
+        boolean firewalld = run(List.of("firewall-cmd", "--state"), 10) == 0;
         if (!ufw && !firewalld) {
             return Result.NOT_NEEDED;
         }
         // The helper script ships in the app's lib folder.
         Path lib = app.toAbsolutePath().getParent().getParent().resolve("lib");
-        if (!Files.isRegularFile(lib.resolve("tas-ii-firewall")) || run(List.of("which", "pkexec"), 10) != 0) {
+        if (!Files.isRegularFile(lib.resolve("tas-ii-firewall")) || !onPath("pkexec")) {
             return Result.UNSUPPORTED;
         }
         // Root cannot read an AppImage mount, so pkexec runs a private copy.
@@ -172,6 +173,20 @@ public final class FirewallSetup {
             + "\" with administrator privileges";
         int rc = run(List.of("/usr/bin/osascript", "-e", script), 600);
         return rc == 0 ? Result.OPENED : Result.DECLINED;
+    }
+
+    // Checks whether an executable with this name is on PATH.
+    static boolean onPath(String name) {
+        String path = System.getenv("PATH");
+        if (path == null) {
+            return false;
+        }
+        for (String dir : path.split(File.pathSeparator)) {
+            if (!dir.isEmpty() && Files.isExecutable(Path.of(dir, name))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     // Runs a command quietly and returns its exit code, or -1 on failure.

@@ -23,7 +23,7 @@ public final class SystemMessages {
     }
 
     private static final int MAX = 1000;
-    // A simple-logger line such as "[sa-render] WARN sa.engine.GlobeEngine - tile failed".
+    // A simple-logger line such as "[sa-frames] WARN sa.engine.GlobeEngine - tile failed".
     private static final Pattern LINE = Pattern.compile("^\\[([^\\]]*)] (TRACE|DEBUG|INFO|WARN|ERROR) (\\S+) - (.*)$");
     // The first line of a stack trace, such as "java.util.zip.ZipException: bad header".
     private static final Pattern CAUSE = Pattern.compile("^(?:Caused by: )?([\\w.$]+(?:Exception|Error|Throwable))(?::.*)?$");

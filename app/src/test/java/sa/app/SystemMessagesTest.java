@@ -12,7 +12,7 @@ class SystemMessagesTest {
     void keepsWarningsAndErrorsWithTheExceptionThatFollows() throws Exception {
         SystemMessages log = new SystemMessages();
         log.line("[main] INFO sa.app.Main - started");
-        log.line("[sa-render] WARN sa.engine.GlobeEngine - tile failed for 3/4/5");
+        log.line("[sa-frames] WARN sa.engine.GlobeEngine - tile failed for 3/4/5");
         log.line("[gps] ERROR sa.app.gps.GpsService - port vanished");
         log.line("java.io.IOException: No such device");
         log.line("\tat sa.app.gps.SerialGps.read(SerialGps.java:88)");

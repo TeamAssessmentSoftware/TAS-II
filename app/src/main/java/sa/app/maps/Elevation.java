@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -20,6 +21,7 @@ import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.zip.CRC32;
 import javax.imageio.ImageIO;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -59,6 +61,27 @@ public final class Elevation {
     public boolean coveredLocally(double west, double south, double east, double north) {
         ElevationFiles f = local;
         return f != null && f.covers(west, south, east, north);
+    }
+
+    /** Short hex name for the user's loaded elevation files, which changes whenever they do. */
+    public String localVersion() {
+        ElevationFiles f = local;
+        CRC32 crc = new CRC32();
+        if (f != null) {
+            for (ElevationFiles.Model m : f.models()) {
+                crc.update((m.source() + "|" + modifiedMillis(m.source())).getBytes(StandardCharsets.UTF_8));
+            }
+        }
+        return Long.toHexString(crc.getValue());
+    }
+
+    // When a file or folder last changed, or zero when that cannot be read.
+    private static long modifiedMillis(Path p) {
+        try {
+            return Files.getLastModifiedTime(p).toMillis();
+        } catch (IOException e) {
+            return 0;
+        }
     }
 
     private double localHeight(double lat, double lon) {

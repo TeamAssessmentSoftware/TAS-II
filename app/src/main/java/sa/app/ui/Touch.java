@@ -17,7 +17,7 @@ import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JViewport;
 import javax.swing.SwingUtilities;
-import sa.engine.gl.XTouch;
+import sa.engine.XTouch;
 
 /** Touch screen input that Java itself reports only as a mouse. */
 public final class Touch {

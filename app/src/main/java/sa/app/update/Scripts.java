@@ -18,7 +18,8 @@ final class Scripts {
         if get "$base/SHA256SUMS" "$dir/SHA256SUMS"; then
             case "$kind" in
                 APPIMAGE)
-                    name="TAS_II-$version-x86_64.AppImage"
+                    case "$(uname -m)" in aarch64|arm64) cpu=aarch64 ;; *) cpu=x86_64 ;; esac
+                    name="TAS_II-$version-$cpu.AppImage"
                     get "$base/$name" "$dir/$name" && check "$name" && chmod 755 "$dir/$name" \
                         && cp "$dir/$name" "$app.new" && mv -f "$app.new" "$app" && ok=0 ;;
                 LINUX_SYSTEM)
