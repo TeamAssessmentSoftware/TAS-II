@@ -9,7 +9,7 @@ assertj = "3.27.7"
 archunit = "1.5.1"
 gson = "2.15.0"
 jserialcomm = "2.11.4"
-sqlite = "3.54.1.0"
+sqlite = "3.55.0.0"
 
 [libraries]
 flatlaf = { module = "com.formdev:flatlaf", version.ref = "flatlaf" }
